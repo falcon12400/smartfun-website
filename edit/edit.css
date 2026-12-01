@@ -111,3 +111,15 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .ed-on #plays > .play.ed-sel .ed-tag{background:#ffc23d;color:#4a2d00}
 .ed-on #plays > .play.ed-sel .ed-tag .ed-pen{background:rgba(74,45,0,.15)}
 @media (max-width:760px){.ed-on #plays > .play .ed-tag{left:16px;top:-16px;font-size:15px;padding:8px 12px}}
+
+/* 資料庫連線狀態（頂端細條） */
+.ed-cloud{border:0;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.ed-cloud.cta{background:#ffc23d;color:#4a2d00}.ed-cloud.ok{background:#2f8f5b;color:#fff}.ed-cloud.wait{background:#555;color:#fff}
+.ed-cloud.warn{background:#c4381f;color:#fff}.ed-cloud.off{background:#444;color:#ccc}
+#ed-bar{flex-wrap:wrap}
+#ed-menu .ed-cm{display:block;width:100%;text-align:left;padding:11px 12px;border-radius:8px;font-size:14px;background:transparent;color:#4a352a;border:0;cursor:pointer}
+#ed-menu button.ed-cm:hover{background:#fff1de}
+#ed-menu .ed-uid{font-size:12px;line-height:1.6;color:#7a4a1f;background:#fff1de;margin:4px 0;white-space:normal;user-select:text}
+#ed-menu .ed-uid b{display:block;margin-top:4px;word-break:break-all;user-select:all;font-size:13px}
+#ed-menu .ed-uid.err{background:#fde4de;color:#c4381f}
+#ed-menu{max-width:min(320px,92vw)}

@@ -13,7 +13,7 @@
     data: { products: {}, plays: {}, folderMap: {}, updatedAt: null },
     undo: [],
     load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = { folderMap: {}, ...d }; } catch { /* 不給存也能用 */ } },
-    save() { this.data.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* */ } Ui.status(); },
+    save() { this.data.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* */ } Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
     undoOne() { const s = this.undo.pop(); if (!s) return false; this.data = JSON.parse(s); this.save(); return true; },
     resetAll() { this.data = { products: {}, plays: {}, folderMap: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
@@ -71,7 +71,7 @@
     download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); },
     bar(afterChange, hint) {
       const bar = $("#ed-bar"); if (!bar) return;
-      bar.innerHTML = `<span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}・沒連資料庫<span class="ed-h1">，修改只存在這台裝置</span></span><span id="ed-status" class="ed-st"></span>
+      bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・登入後修改會存到資料庫，沒登入只存在這台裝置</span></span><span id="ed-status" class="ed-st"></span>
         <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
         <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入 JSON</button><button type="button" id="ed-reset" class="warn">全部重設</button></div>
         <input type="file" id="ed-file" accept="application/json,.json" hidden>`;
@@ -83,7 +83,7 @@
       $("#ed-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { pushUndo(); Store.importJson(await f.text()); afterChange(); } catch (err) { Ui.toast("匯入失敗：" + err.message); } e.target.value = ""; };
       $("#ed-reset").onclick = () => { if (confirm("把所有教具與關卡的修改都清掉、回到原本內容？（可以按「復原」救回）")) { pushUndo(); Store.resetAll(); afterChange(); } };
       window.__afterChange = afterChange;
-      Ui.status();
+      Ui.status(); window.SmartFunCloud?.render();
     },
   };
   function doUndo() {
@@ -459,5 +459,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { Store, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive };
+  window.SmartFunEdit = { Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive, productOf, playsOf, pushUndo };
 })();
