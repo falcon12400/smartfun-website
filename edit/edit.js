@@ -280,7 +280,7 @@
       const useDrive = Drive.ready();
       sheet.innerHTML = `<div class="ed-sh"><b>${esc(title)}</b>
         ${useDrive ? `<div class="ed-tabs"><button type="button" data-tab="drive" class="on">從雲端硬碟選</button><button type="button" data-tab="paste">貼連結</button></div>` : ""}
-        <div class="ed-pane" data-pane="drive" ${useDrive ? "" : "hidden"}><div class="ed-crumb"></div><div class="ed-drv"><p class="ed-load">讀取中…</p></div></div>
+        <div class="ed-pane" data-pane="drive" ${useDrive ? "" : "hidden"}>${useDrive && !Drive.folderFor(productOf(id).name) ? `<p class="ed-nofold">雲端硬碟裡還沒有「${esc(productOf(id).name)}」的相簿，下面是其他器材的照片；等這個教具的照片上傳、清單更新後，這裡就會直接顯示它的照片。</p>` : ""}<div class="ed-crumb"></div><div class="ed-drv"><p class="ed-load">讀取中…</p></div></div>
         <div class="ed-pane" data-pane="paste" ${useDrive ? "hidden" : ""}><textarea rows="3" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea>
         <small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small></div>
         <div class="ed-shb"><button type="button" data-s="cancel">取消</button><button type="button" data-s="ok" class="ok">新增</button></div></div>`;

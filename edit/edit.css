@@ -69,3 +69,5 @@
 .ed-th.on{border-color:#e8663d}.ed-th.on span{display:flex}
 .ed-load{color:#9a8574;text-align:center;padding:24px 8px;font-size:14px}.ed-load.err{color:#c4381f}
 @media (min-width:761px){.ed-thumbs{grid-template-columns:repeat(5,1fr)}}
+
+.ed-nofold{background:#fff1de;color:#7a4a1f;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin:0 0 10px}
