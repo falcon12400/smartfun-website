@@ -112,8 +112,11 @@ footer{text-align:center;color:#c0ab98;padding:26px;font-size:14px}
 <script src="../assets/plays.js?v=20261129a"></script>
 <script src="../assets/mobile-nav.js"></script>
 <script>initMobileNav();</script>
+<script src="../assets/firebase-config.js"></script>
+<script src="../assets/live-data.js"></script>
 <script type="module">
 import { initItem } from "../assets/item.js";
+await SmartFunLive.ready;
 const p = PRODUCTS.find(x => x.id === new URLSearchParams(location.search).get("id")) || PRODUCTS[0];
 if (!p.star) document.getElementById("star").hidden = true;
 initItem({

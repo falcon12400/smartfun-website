@@ -1,0 +1,26 @@
+// 正式網站：從資料庫（smartfunTest/，公開可讀）取得「教具編輯」頁修改過的內容，蓋在程式內建的內容上。
+// - 資料庫還沒初始化（seeded 不是 true）、讀取失敗或超過 4 秒：維持程式內建內容，網站照常顯示。
+// - 頁面要在 SmartFunLive.ready 之後才畫（catalog.js／plays.js 要先載入）。
+(() => {
+  const cfg = window.SMARTFUN_FIREBASE_CONFIG;
+  const apply = v => {
+    if (!v || v.seeded !== true) return;
+    const eq = v.equipment || {}, acts = v.activities || {};
+    PRODUCTS.forEach(p => {
+      const e = eq[p.id]; if (!e) return;
+      ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) p[k] = e[k]; });
+      if (e.image && e.image !== p.image) p.image = e.image;
+      const list = Object.values(acts).filter(a => a && a.equipmentId === p.id).sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999))
+        .map(a => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
+      if (list.length) PLAYS[p.id] = list;
+    });
+  };
+  const load = async () => {
+    if (!cfg?.databaseURL || typeof PRODUCTS === "undefined") return;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+    try { const r = await fetch(cfg.databaseURL + "/smartfunTest.json", { signal: ctl.signal }); if (r.ok) apply(await r.json()); }
+    catch { /* 讀不到就用內建內容 */ }
+    clearTimeout(t);
+  };
+  window.SmartFunLive = { ready: load() };
+})();

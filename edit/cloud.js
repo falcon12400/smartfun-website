@@ -52,7 +52,7 @@
       const { get, ref } = this.api;
       const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 9000))]);
       const v = snap.val() || {};
-      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {} };
+      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, seeded: v.seeded === true };
     },
 
     // 資料庫內容 → 編輯資料（記憶體內）
@@ -64,8 +64,9 @@
         const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
         if (e.image && e.image !== base.image) patch.cover = e.image;
         S.products[id] = patch;
-        S.plays[id] = Object.entries(acts).filter(([, a]) => a && a.equipmentId === id).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
+        const list = Object.entries(acts).filter(([, a]) => a && a.equipmentId === id).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
           .map(([, a]) => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
+        if (list.length) S.plays[id] = list;   // 資料庫沒有關卡時沿用網站原本內容（避免玩法消失）
       });
       this.lastFolder = JSON.stringify(S.folderMap);
       PRODUCTS.forEach(p => { this.lastPushed[p.id] = this.sig(p.id); });
@@ -161,6 +162,22 @@
       return ok;
     },
 
+    // ---------- 初始化：把網站原本（程式裡）的內容整批寫進資料庫，並開啟「正式網站讀資料庫」----------
+    async seedAll() {
+      if (this.state !== "admin" || this.busy) return;
+      if (!confirm("用網站原本的內容覆蓋資料庫裡所有器材與關卡，並讓正式網站改讀資料庫？\n（資料庫現有的修改會被覆蓋，通常只在第一次上線時做一次）")) return;
+      const S = E().Store.data; S.products = {}; S.plays = {};
+      const upd = {}; PRODUCTS.forEach(p => Object.assign(upd, this.buildPush(p.id)));
+      upd.seeded = true; upd.seededAt = new Date().toISOString();
+      this.busy = true; this.render();
+      try {
+        await this.api.update(this.api.ref(this.db, "smartfunTest"), upd);
+        await this.loadRemote(); this.applyRemote(); this.lastSync = new Date();
+        E().Ui.toast("已初始化資料庫，正式網站現在讀資料庫"); setTimeout(() => location.reload(), 900);
+      } catch (e) { E().Ui.toast("初始化失敗：" + (e.message || e)); }
+      this.busy = false; this.render();
+    },
+
     // ---------- 頂端細條的小元件 ----------
     gateUi() {
       let g = $("#ed-gate");
@@ -192,6 +209,7 @@
       menu.querySelectorAll(".ed-cm").forEach(x => x.remove());
       const items = [];
       if (this.state === "admin") items.push(["全部儲存到資料庫", () => this.pushDirty(true)]);
+      if (this.state === "admin") items.push([this.remote.seeded ? "重新初始化（用網站原本內容覆蓋）" : "⚠ 初始化資料庫並讓正式網站改讀資料庫", () => this.seedAll()]);
       if (this.user) items.push([`登出 ${this.user.email || ""}`, () => this.logout()]);
       menu.insertAdjacentHTML("afterbegin", items.map((x, i) => `<button type="button" class="ed-cm" data-ci="${i}">${esc(x[0])}</button>`).join("")
         + (this.state === "noadmin" ? `<div class="ed-cm ed-uid">${esc(this.user?.email || "")}<br>這個帳號還沒有後台權限。請把下面這串代碼交給管理員加入白名單：<br><b id="ed-uid-v">${esc(this.user?.uid || "")}</b></div>` : "")
