@@ -49,3 +49,6 @@
  #ed-bar{padding:6px 10px;font-size:12px}#ed-bar .ed-st,#ed-bar .ed-h1{display:none}
  #ed-tb button{padding:13px 14px;font-size:15px}
 }
+
+#ed-tb button.alt{background:#555;color:#fff}
+#ed-tb .ed-row2{display:flex;gap:8px;flex:1 1 100%}#ed-tb .ed-row2 button{flex:1;background:#ffd98a}

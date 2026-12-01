@@ -109,10 +109,16 @@
     const tb = document.createElement("div"); tb.id = "ed-tb"; tb.hidden = true; body.appendChild(tb);
     const sheet = document.createElement("div"); sheet.id = "ed-sheet"; sheet.hidden = true; body.appendChild(sheet);
 
+    $("#plays-more")?.click();   // 編輯時一律展開全部關卡
     let sel = null;     // { kind, el, label, ...定位資訊 }
     const cards = () => $$("#plays > .play");
     const mut = fn => { pushUndo(); fn(); Store.save(); };
-    const reloadWith = desc => { try { sessionStorage.setItem(RESTORE, JSON.stringify({ y: scrollY, desc })); } catch { /* */ } location.reload(); };
+    const reloadWith = desc => {
+      const open = [], views = {};
+      cards().forEach((c, i) => { if ($(".detail", c) && !$(".detail", c).hidden) open.push(i); const v = photoIndexOf(c); if (v) views[i] = v; });
+      try { sessionStorage.setItem(RESTORE, JSON.stringify({ y: scrollY, desc, open, views })); } catch { /* */ }
+      location.reload();
+    };
     const photoIndexOf = card => { const imgs = $$(".gallery-image", card); const i = imgs.findIndex(x => x.classList.contains("on")); return Math.max(0, i); };
     const showPhoto = (card, n) => {   // 和原本相簿切換一致
       const imgs = $$(".gallery-image", card); if (!imgs.length) return;
@@ -165,7 +171,12 @@
       if (d.kind === "ptext" || d.kind === "ptxt" || d.kind === "dtext") b = btn("edit", "✎ 編輯文字");
       if (d.kind === "ptxt" && d.f === "name") b += btn("edit-tagline", "✎ 一句話介紹") + btn("edit-desc", "✎ 說明");
       if (d.kind === "step") b = btn("edit", "✎ 編輯") + btn("up", "↑", d.s === 0 ? "off" : "") + btn("down", "↓") + btn("add", "＋ 下面加一步") + btn("del", "🗑 刪除", "danger");
-      if (d.kind === "photo") { const n = (playsOf(id)[d.idx]?.photos || []).length; b = btn("left", "◀", d.ph === 0 ? "off" : "") + btn("right", "▶", d.ph >= n - 1 ? "off" : "") + btn("addphoto", "＋ 新增照片") + (n ? btn("delphoto", "🗑 刪除這張", "danger") : ""); }
+      if (d.kind === "photo") {
+        const n = (playsOf(id)[d.idx]?.photos || []).length;
+        b = btn("prev", "◀", d.ph === 0 ? "off" : "") + btn("next", "▶", d.ph >= n - 1 ? "off" : "") + btn("addphoto", "＋ 新增照片")
+          + (n > 1 ? btn("sort", d.sort ? "排序 ▴" : "排序 ▾", "alt") : "") + (n ? btn("delphoto", "🗑 刪除", "danger") : "")
+          + (d.sort ? `<span class="ed-row2">${btn("moveleft", "⇠ 往前排", d.ph === 0 ? "off" : "")}${btn("moveright", "往後排 ⇢", d.ph >= n - 1 ? "off" : "")}</span>` : "");
+      }
       if (d.kind === "play") b = btn("up", "↑ 上移", d.idx === 0 ? "off" : "") + btn("down", "↓ 下移", d.idx >= total - 1 ? "off" : "") + btn("dup", "⧉ 複製") + btn("addplay", "＋ 新增關卡") + btn("del", "🗑 刪除", "danger");
       if (d.kind === "cover") b = btn("setcover", "🖼 更換封面") + (Store.data.products[id]?.cover ? btn("clearcover", "還原封面") : "");
       tb.innerHTML = `<span class="ed-tl">${esc(d.label)}</span><span class="ed-tbtn">${b}</span><button type="button" data-a="close" class="x" aria-label="取消選取">✕</button>`;
@@ -232,8 +243,14 @@
       }
       if (d.kind === "photo") {
         const arr = () => (P()[d.idx].photos ||= []);
-        if (a === "left" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1 }); }
-        if (a === "right" && d.ph < arr().length - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1 }); }
+        const card = cards()[d.idx], n = arr().length;
+        if (a === "prev" || a === "next") {      // 只切換目前看的照片，不重繪、不改順序
+          const to = d.ph + (a === "next" ? 1 : -1); if (to < 0 || to >= n) return;
+          showPhoto(card, to); d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; return renderTb();
+        }
+        if (a === "sort") { d.sort = !d.sort; return renderTb(); }
+        if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1, sort: true }); }
+        if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1, sort: true }); }
         if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
         if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); });
       }
@@ -267,16 +284,25 @@
     document.addEventListener("focusout", e => { if (sel && e.target === sel.el && sel.el.isContentEditable) { commitText(sel); renderTb(); } });
     $$(".viewer-photo, .gallery-image").forEach(img => img.addEventListener("error", () => { img.alt = "看不到這張照片：請確認雲端硬碟分享設成「知道連結的人可檢視」"; }));
 
+    // 用原本相簿的箭頭或圓點換照片時，選取的照片編號跟著更新
+    $("#plays")?.addEventListener("click", e => {
+      if (!e.target.closest("[data-gallery-step],.gallery-dot") || !sel || sel.kind !== "photo") return;
+      const card = e.target.closest(".play"); if (cards()[sel.idx] !== card) return;
+      setTimeout(() => { sel.ph = photoIndexOf(card); sel.label = `第 ${sel.idx + 1} 關・照片 ${sel.ph + 1}`; renderTb(); }, 0);
+    });
+
     // ----- 重新載入後，回到剛剛的位置並重新選取 -----
     try {
       const r = JSON.parse(sessionStorage.getItem(RESTORE) || "null"); sessionStorage.removeItem(RESTORE);
       if (r) {
         const d = r.desc || {}, card = d.idx != null ? cards()[d.idx] : null;
-        if (card && (d.kind === "step" || d.open)) $(".more", card)?.click();
+        (r.open || []).forEach(i => { const c = cards()[i]; if (c && $(".detail", c)?.hidden) $(".more", c)?.click(); });
+        if (card && (d.kind === "step" || d.open) && $(".detail", card)?.hidden) $(".more", card)?.click();
+        Object.entries(r.views || {}).forEach(([i, v]) => { const c = cards()[+i]; if (c) showPhoto(c, v); });
         if (card && d.kind === "photo") showPhoto(card, d.ph);
         let target = null;
         if (d.kind === "play" && card) target = { kind: "play", idx: d.idx, el: card, label: `第 ${d.idx + 1} 關` };
-        else if (d.kind === "photo" && card) target = { kind: "photo", idx: d.idx, ph: d.ph, el: $(".im", card), label: `第 ${d.idx + 1} 關・照片 ${d.ph + 1}` };
+        else if (d.kind === "photo" && card) target = { kind: "photo", idx: d.idx, ph: d.ph, sort: !!d.sort, el: $(".im", card), label: `第 ${d.idx + 1} 關・照片 ${d.ph + 1}` };
         else if (d.kind === "step" && card) { const li = $$(".detail ol li", card)[d.s]; if (li) target = { kind: "step", idx: d.idx, s: d.s, el: li, label: `第 ${d.idx + 1} 關・步驟 ${d.s + 1}` }; }
         else if (d.kind === "cover") target = { kind: "cover", el: $(".frame"), label: "教具封面照片" };
         scrollTo(0, r.y || 0);
