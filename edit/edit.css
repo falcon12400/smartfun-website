@@ -123,3 +123,11 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 #ed-menu .ed-uid b{display:block;margin-top:4px;word-break:break-all;user-select:all;font-size:13px}
 #ed-menu .ed-uid.err{background:#fde4de;color:#c4381f}
 #ed-menu{max-width:min(320px,92vw)}
+
+/* 登入畫面（沒登入、不在白名單時蓋住整頁） */
+#ed-gate{position:fixed;inset:0;z-index:200;background:#fff8ee;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,"Noto Sans TC",sans-serif}
+#ed-gate .ed-gbox{max-width:420px;width:100%;background:#fff;border-radius:16px;padding:24px;box-shadow:0 8px 30px rgba(0,0,0,.12);text-align:center;color:#333;line-height:1.6}
+#ed-gate h2{margin:0 0 10px;font-size:20px}
+#ed-gate p{margin:8px 0;font-size:14px;word-break:break-all}
+#ed-gate .err{color:#c0392b}
+#ed-gate button{margin-top:10px;background:#f5a623;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:16px;cursor:pointer}

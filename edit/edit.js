@@ -1,7 +1,6 @@
 // 編輯測試版 v2：畫面和正式的教具頁一模一樣，點到哪個元件，下面才跳出該元件的選項。
-// 重要：沒有連資料庫。所有修改只存在這台裝置的瀏覽器（localStorage）；照片不上傳，只記 Google 雲端硬碟分享連結。
+// 重要：資料只存在 Firebase 資料庫（全部帳號共用同一份）；本機不留資料。一定要用白名單帳號登入才看得到、改得了。照片不上傳，只記 Google 雲端硬碟分享連結。
 (() => {
-  const KEY = "smartfunEditTest.v1";
   const RESTORE = "smartfunEditRestore";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -12,17 +11,9 @@
   const Store = {
     data: { products: {}, plays: {}, folderMap: {}, updatedAt: null },
     undo: [],
-    load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = { folderMap: {}, ...d }; } catch { /* 不給存也能用 */ } },
-    save() { this.data.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* */ } Ui.status(); window.SmartFunCloud?.changed(); },
+    save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
     undoOne() { const s = this.undo.pop(); if (!s) return false; this.data = JSON.parse(s); this.save(); return true; },
-    resetAll() { this.data = { products: {}, plays: {}, folderMap: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
-    exportJson() { return JSON.stringify({ app: "smartfun-edit-test", version: 1, ...this.data }, null, 2); },
-    importJson(text) {
-      const d = JSON.parse(text);
-      if (!d || typeof d !== "object" || !d.products || !d.plays) throw new Error("格式不對：需要 products 與 plays");
-      this.data = { products: d.products, plays: d.plays, folderMap: d.folderMap || {}, updatedAt: null }; this.save();
-    },
   };
   // 復原需要跨頁面重新載入：把「上一步」存在 sessionStorage
   const UNDO_KEY = "smartfunEditUndo";
@@ -61,7 +52,7 @@
   // ───────── 共用 UI（頂端細條、提示）─────────
   const Ui = {
     timer: null,
-    status() { const el = $("#ed-status"); if (!el) return; const t = Store.data.updatedAt ? new Date(Store.data.updatedAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""; el.textContent = t ? `已存在本機 ${t}` : ""; },
+    status() { /* 狀態改由雲端小元件顯示 */ },
     toast(msg, undo) {
       let el = $("#ed-toast"); if (!el) { el = document.createElement("div"); el.id = "ed-toast"; document.body.appendChild(el); }
       el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button" id="ed-undo-now">復原</button>' : ""}`; el.classList.add("show");
@@ -71,17 +62,12 @@
     download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); },
     bar(afterChange, hint) {
       const bar = $("#ed-bar"); if (!bar) return;
-      bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・登入後修改會存到資料庫，沒登入只存在這台裝置</span></span><span id="ed-status" class="ed-st"></span>
+      bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・修改會自動存到資料庫（全部帳號共用同一份）</span></span><span id="ed-status" class="ed-st"></span>
         <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
-        <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入 JSON</button><button type="button" id="ed-reset" class="warn">全部重設</button></div>
-        <input type="file" id="ed-file" accept="application/json,.json" hidden>`;
+        <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a></div>`;
       $("#ed-undo").onclick = () => doUndo();
       $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };
       document.addEventListener("click", e => { if (!e.target.closest("#ed-menu,#ed-more")) $("#ed-menu").hidden = true; });
-      $("#ed-export").onclick = () => { Ui.download(`smartfun-edit-test-${new Date().toISOString().slice(0, 10)}.json`, Store.exportJson()); Ui.toast("已匯出 JSON"); };
-      $("#ed-import").onclick = () => $("#ed-file").click();
-      $("#ed-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { pushUndo(); Store.importJson(await f.text()); afterChange(); } catch (err) { Ui.toast("匯入失敗：" + err.message); } e.target.value = ""; };
-      $("#ed-reset").onclick = () => { if (confirm("把所有教具與關卡的修改都清掉、回到原本內容？（可以按「復原」救回）")) { pushUndo(); Store.resetAll(); afterChange(); } };
       window.__afterChange = afterChange;
       Ui.status(); window.SmartFunCloud?.render();
     },
@@ -89,7 +75,7 @@
   function doUndo() {
     const prev = popUndo();
     if (!prev) { Ui.toast("沒有可復原的步驟"); return; }
-    Store.data = prev; Store.save(); (window.__afterChange || (() => location.reload()))();
+    Store.data = prev; Store.save(); window.SmartFunCloud?.flush().then(ok => { if (ok) (window.__afterChange || (() => location.reload()))(); });
   }
 
   // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
@@ -139,8 +125,8 @@
 
 
   // ───────── 器材與相簿對應表 ─────────
-  function initMap() {
-    Store.load(); applyOverlay();
+  async function initMap() {
+    await window.SmartFunCloud.gate(); applyOverlay();
     const root = $("#ed-root");
     const render = async () => {
       await Drive.init();
@@ -167,7 +153,7 @@
       $$(".mp-row select", root).forEach(sel0 => sel0.addEventListener("change", () => {
         const pid = sel0.closest(".mp-row").dataset.pid; pushUndo();
         if (sel0.value) Store.data.folderMap[pid] = sel0.value; else delete Store.data.folderMap[pid];
-        Store.save(); render(); Ui.toast("已儲存對應", true);
+        Store.save(); window.SmartFunCloud.flush().then(() => { render(); Ui.toast("已儲存對應", true); });
       }));
     };
     Ui.bar(() => render(), "器材與相簿對應表");
@@ -176,13 +162,14 @@
   }
 
   // ───────── 首頁 ─────────
-  function initHome() { Store.load(); applyOverlay(); Ui.bar(() => location.reload()); }
+  async function initHome() { Ui.bar(() => location.reload()); await window.SmartFunCloud.gate(); applyOverlay(); }
 
   // ───────── 教具頁（畫面照原樣，點選才出現選項）─────────
   function initItemEditor() {
-    Store.load(); applyOverlay();                 // 先改資料，原本的教具頁程式就會畫出修改後的內容
+    // 先登入並從資料庫載入、再改資料，原本的教具頁程式（等 ready）才會畫出修改後的內容
     const id = new URLSearchParams(location.search).get("id") || PRODUCTS[0].id;
-    document.addEventListener("DOMContentLoaded", () => setup(id));
+    window.SmartFunEdit.ready = (async () => { await window.SmartFunCloud.gate(); applyOverlay(); })();
+    window.SmartFunEdit.ready.then(() => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setup(id)); else setup(id); });
   }
 
   function setup(id) {
@@ -201,7 +188,7 @@
       const open = [], views = {};
       cards().forEach((c, i) => { if ($(".detail", c) && !$(".detail", c).hidden) open.push(i); const v = photoIndexOf(c); if (v) views[i] = v; });
       try { sessionStorage.setItem(RESTORE, JSON.stringify({ y: scrollY, desc, open, views })); } catch { /* */ }
-      location.reload();
+      (window.SmartFunCloud ? window.SmartFunCloud.flush() : Promise.resolve(true)).then(ok => { if (ok) location.reload(); });
     };
     const photoIndexOf = card => { const imgs = $$(".gallery-image", card); const i = imgs.findIndex(x => x.classList.contains("on")); return Math.max(0, i); };
     const showPhoto = (card, n) => {   // 和原本相簿切換一致
@@ -459,5 +446,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive, productOf, playsOf, pushUndo };
+  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive, productOf, playsOf, pushUndo };
 })();

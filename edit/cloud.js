@@ -1,6 +1,6 @@
 // 編輯測試版 ↔ Firebase 資料庫（smartfunTest/）。
-// - 不登入也能「從資料庫載入」（資料庫的 smartfunTest 本來就公開可讀）。
-// - 用 Google 登入、且帳號在 smartfunAdmins 白名單裡，修改會自動存到資料庫（equipment／activities）。
+// - 一定要用 Google 登入、且帳號在 smartfunAdmins 白名單裡才能看與修改（沒登入只看到登入畫面）。
+// - 全部帳號共用同一份資料（smartfunTest/）；本機不留資料：每次開頁面都從資料庫載入，修改會自動存回資料庫。
 // - 照片仍是雲端硬碟連結，資料庫只存連結文字。正式網站 /g/ 不受影響（/test/ 會顯示資料庫內容）。
 (() => {
   const SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
@@ -17,18 +17,31 @@
   const C = {
     state: "off",            // off | connecting | ready | admin | noadmin | error
     user: null, msg: "", lastSync: null, remote: { equipment: {}, activities: {} },
-    lastPushed: {}, timer: null, busy: false, api: null,
+    lastPushed: {}, timer: null, busy: false, again: false, api: null, started: false, gateP: null, gateRes: null, lastFolder: "{}",
+
+    // 登入並載入資料庫後才放行；沒登入／不在白名單就一直顯示登入畫面
+    gate() {
+      if (!this.gateP) { this.gateP = new Promise(res => { this.gateRes = res; }); this.init(); }
+      return this.gateP;
+    },
+    pending() { return !!this.timer || this.busy; },
+    async flush() {
+      clearTimeout(this.timer); this.timer = null;
+      while (this.busy) await new Promise(r => setTimeout(r, 80));
+      if (this.state !== "admin") return false;
+      return this.pushDirty();
+    },
 
     async init() {
+      if (this.started) return; this.started = true;
       const cfg = window.SMARTFUN_FIREBASE_CONFIG;
-      if (!cfg?.databaseURL) { this.state = "off"; return this.render(); }
+      if (!cfg?.databaseURL) { this.state = "off"; this.msg = "還沒設定資料庫，無法編輯"; return this.render(); }
       this.state = "connecting"; this.render();
       try {
         const [app, auth, dbm] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-database.js")]);
         this.api = { ...app, ...auth, ...dbm };
         this.app = app.initializeApp(cfg, "smartfun-edit");
         this.auth = auth.getAuth(this.app); this.db = dbm.getDatabase(this.app);
-        await this.loadRemote();
         auth.onAuthStateChanged(this.auth, u => this.onUser(u));
         if (this.state === "connecting") this.state = "ready";
       } catch (e) { this.state = "error"; this.msg = "連線失敗：" + (e.message || e); }
@@ -39,23 +52,37 @@
       const { get, ref } = this.api;
       const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 9000))]);
       const v = snap.val() || {};
-      this.remote = { equipment: v.equipment || {}, activities: v.activities || {} };
+      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {} };
+    },
+
+    // 資料庫內容 → 編輯資料（記憶體內）
+    applyRemote() {
+      const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
+      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap };
+      Object.entries(eq).forEach(([id, e]) => {
+        const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
+        const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
+        if (e.image && e.image !== base.image) patch.cover = e.image;
+        S.products[id] = patch;
+        S.plays[id] = Object.entries(acts).filter(([, a]) => a && a.equipmentId === id).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
+          .map(([, a]) => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
+      });
+      this.lastFolder = JSON.stringify(S.folderMap);
+      PRODUCTS.forEach(p => { this.lastPushed[p.id] = this.sig(p.id); });
     },
 
     async onUser(u) {
       this.user = u; this.msg = "";
       if (!u) { this.state = "ready"; return this.render(); }
+      this.state = "connecting"; this.render();
       try {
         const { get, ref } = this.api;
         const ok = (await get(ref(this.db, `smartfunAdmins/${u.uid}`))).val() === true;
-        this.state = ok ? "admin" : "noadmin";
-        if (ok) {
-          this.render(); this.changed(true);
-          const local = PRODUCTS.reduce((t, p) => t + E().playsOf(p.id).length, 0), remote = Object.keys(this.remote.activities).length;
-          if (local !== remote) E().Ui.toast(`資料庫有 ${remote} 個關卡、這裡有 ${local} 個；要同步請按「⋯」→「全部儲存到資料庫」`);
-        }
-      } catch (e) { this.state = "noadmin"; this.msg = e.message || String(e); }
-      this.render();
+        if (!ok) { this.state = "noadmin"; return this.render(); }
+        await this.loadRemote(); this.applyRemote();
+        this.state = "admin"; this.render();
+        if (this.gateRes) { this.gateRes(); this.gateRes = null; }
+      } catch (e) { this.state = "noadmin"; this.msg = e.message || String(e); this.render(); }
     },
 
     // ---------- 登入／登出 ----------
@@ -97,48 +124,46 @@
       clearTimeout(this.timer); this.timer = setTimeout(() => this.pushDirty(), now ? 100 : 1400);
     },
     async pushDirty(all) {
-      if (this.state !== "admin" || this.busy) return;
+      if (this.state !== "admin") return false;
+      if (this.busy) { this.again = true; return false; }
+      this.timer = null;
       const S = E().Store.data;
       const ids = all ? PRODUCTS.map(p => p.id) : [...new Set([...Object.keys(S.products), ...Object.keys(S.plays), ...Object.keys(this.lastPushed)])];
       const todo = ids.filter(id => PRODUCTS.some(p => p.id === id) && this.sig(id) !== this.lastPushed[id]);
-      if (!todo.length) { if (all) E().Ui.toast("資料庫已經是最新的"); return; }
-      this.busy = true; this.render();
+      const fm = JSON.stringify(S.folderMap || {}), fmDirty = fm !== this.lastFolder;
+      if (!todo.length && !fmDirty) { if (all) E().Ui.toast("資料庫已經是最新的"); return true; }
+      this.busy = true; this.render(); let ok = true;
       try {
         const { update, ref } = this.api, upd = {};
         for (const id of todo) Object.assign(upd, this.buildPush(id));
+        if (fmDirty) upd.folderMap = Object.keys(S.folderMap || {}).length ? clean(S.folderMap) : null;
         await update(ref(this.db, "smartfunTest"), upd);
         await this.loadRemote();
-        todo.forEach(id => { this.lastPushed[id] = this.sig(id); });
+        todo.forEach(id => { this.lastPushed[id] = this.sig(id); }); this.lastFolder = fm;
         this.lastSync = new Date(); this.msg = "";
         if (all) E().Ui.toast(`已把 ${todo.length} 個器材存到資料庫`);
-      } catch (e) { this.msg = /PERMISSION_DENIED/i.test(e.message || "") ? "沒有寫入權限（帳號不在 smartfunAdmins 白名單）" : "儲存到資料庫失敗：" + (e.message || e); E().Ui.toast(this.msg); }
+      } catch (e) { this.msg = /PERMISSION_DENIED/i.test(e.message || "") ? "沒有寫入權限（帳號不在 smartfunAdmins 白名單）" : "儲存到資料庫失敗：" + (e.message || e); E().Ui.toast(this.msg); ok = false; }
       this.busy = false; this.render();
-    },
-
-    // ---------- 資料庫 → 本機（不用登入）----------
-    async pull() {
-      try { await this.loadRemote(); } catch (e) { return E().Ui.toast("讀取資料庫失敗：" + (e.message || e)); }
-      const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
-      const n = Object.keys(eq).length;
-      if (!n) return E().Ui.toast("資料庫裡還沒有器材資料");
-      E().pushUndo();
-      Object.entries(eq).forEach(([id, e]) => {
-        if (!PRODUCTS.some(p => p.id === id)) return;
-        const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
-        if (e.image) patch.cover = e.image;
-        S.products[id] = patch;
-        const list = Object.entries(acts).filter(([, a]) => a && a.equipmentId === id).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
-          .map(([, a]) => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
-        S.plays[id] = list;
-        this.lastPushed[id] = null;
-      });
-      E().Store.save();
-      PRODUCTS.forEach(p => { this.lastPushed[p.id] = null; });
-      location.reload();
+      if (ok && this.again) { this.again = false; return this.pushDirty(); }
+      return ok;
     },
 
     // ---------- 頂端細條的小元件 ----------
+    gateUi() {
+      let g = $("#ed-gate");
+      if (this.state === "admin") { g?.remove(); return; }
+      if (!g) { g = document.createElement("div"); g.id = "ed-gate"; document.body.appendChild(g); }
+      const s = this.state, busy = s === "connecting";
+      const body = s === "noadmin" ? `<p>${esc(this.user?.email || "")} 這個帳號還沒有編輯權限。<br>請把下面這串代碼交給管理員加入白名單，或換一個帳號登入：</p><p><b>${esc(this.user?.uid || "")}</b></p><button type="button" id="ed-g-out">換帳號登入</button>`
+        : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
+        : s === "off" ? `<p>${esc(this.msg)}</p>`
+        : busy ? "<p>連線中…</p>" : `<p>為了讓所有人看到同一份資料，編輯前請先用 Google 帳號登入（需要是管理員名單內的帳號）。</p><button type="button" id="ed-g-go">☁ 用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
+      g.innerHTML = `<div class="ed-gbox"><h2>✏️ 編輯測試版</h2>${body}</div>`;
+      const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
+      const out = $("#ed-g-out", g); if (out) out.onclick = async () => { await this.logout(); this.login(); };
+    },
     render() {
+      this.gateUi();
       const chip = $("#ed-cloud"); if (!chip) return;
       const t = this.lastSync ? this.lastSync.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : "";
       const map = {
@@ -152,7 +177,6 @@
       menu.querySelectorAll(".ed-cm").forEach(x => x.remove());
       const items = [];
       if (this.state === "admin") items.push(["全部儲存到資料庫", () => this.pushDirty(true)]);
-      if (this.api && this.state !== "off" && this.state !== "error") items.push(["從資料庫載入（覆蓋這台的修改）", () => { if (confirm("用資料庫的內容覆蓋這台裝置的修改？（可以按「復原」救回）")) this.pull(); }]);
       if (this.user) items.push([`登出 ${this.user.email || ""}`, () => this.logout()]);
       menu.insertAdjacentHTML("afterbegin", items.map((x, i) => `<button type="button" class="ed-cm" data-ci="${i}">${esc(x[0])}</button>`).join("")
         + (this.state === "noadmin" ? `<div class="ed-cm ed-uid">${esc(this.user?.email || "")}<br>這個帳號還沒有後台權限。請把下面這串代碼交給管理員加入白名單：<br><b id="ed-uid-v">${esc(this.user?.uid || "")}</b></div>` : "")
@@ -162,5 +186,5 @@
   };
 
   window.SmartFunCloud = C;
-  document.addEventListener("DOMContentLoaded", () => C.init());
+  window.addEventListener("beforeunload", e => { if (C.pending()) { e.preventDefault(); e.returnValue = ""; } });
 })();
