@@ -244,7 +244,7 @@
     // ----- 每個可編輯元件周圍的淡淡虛線框（點選後才出現按鈕）-----
     function markEditable() {
       // 每個關卡外框左上角加一個「第 N 關」標籤：點它（或卡片空白處）就是選整個關卡
-      cards().forEach((c, i) => { let t = $(":scope > .ed-tag", c); if (!t) { t = document.createElement("span"); t.className = "ed-tag"; c.prepend(t); } t.textContent = `第 ${i + 1} 關`; });
+      cards().forEach((c, i) => { let t = $(":scope > .ed-tag", c); if (!t) { t = document.createElement("span"); t.className = "ed-tag"; c.prepend(t); } t.innerHTML = `第 ${i + 1} 關<span class="ed-pen" aria-hidden="true">✎</span>`; });
       ["#name", "#desc", "#tagline", "#facts .f:nth-child(2) b", ".frame", "#plays > .play", "#plays .play h3", "#plays .play p.in", "#plays .play .im",
         "#plays .detail ol li", "#plays .detail p", "#plays .detail ul li"].forEach(q => $$(q).forEach(el => {
         if (q === "#tagline" && !el.textContent.trim()) return;
