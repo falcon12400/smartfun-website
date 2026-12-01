@@ -240,24 +240,25 @@
     // ----- 照片連結面板 -----
     // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
     const Drive = {
-      cfg: () => window.SMARTFUN_DRIVE || {},
-      ready() { const c = this.cfg(); return !!(c.folderId && c.apiKey); },
-      cache: new Map(),
+      // 免金鑰：照片清單（檔名＋檔案代碼）放在 edit/drive-manifest.json，上傳照片到雲端硬碟時一併更新
+      manifest: null, nodes: new Map(),
+      async init() {
+        try {
+          const r = await fetch("drive-manifest.json", { cache: "no-cache" }); if (!r.ok) return;
+          const m = await r.json(); this.manifest = m;
+          const reg = n => { this.nodes.set(n.id, n); (n.folders || []).forEach(reg); }; reg(m.root);
+        } catch { /* 沒有清單就維持貼連結 */ }
+      },
+      ready() { return !!this.manifest; },
+      rootId() { return this.manifest.root.id; },
+      rootName() { return this.manifest.root.name; },
       async list(parentId, kind) {
-        const key = parentId + "|" + kind; if (this.cache.has(key)) return this.cache.get(key);
-        const c = this.cfg(), out = []; let token = "";
-        const mt = kind === "folder" ? "mimeType='application/vnd.google-apps.folder'" : "mimeType contains 'image/'";
-        do {
-          const q = encodeURIComponent(`'${parentId}' in parents and trashed=false and ${mt}`);
-          const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${encodeURIComponent("nextPageToken,files(id,name)")}&orderBy=name&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true&key=${encodeURIComponent(c.apiKey)}${token ? "&pageToken=" + encodeURIComponent(token) : ""}`;
-          const r = await fetch(url);
-          if (!r.ok) { let m = ""; try { m = (await r.json()).error?.message || ""; } catch { /* */ } throw new Error(`雲端硬碟讀取失敗（${r.status}）${m ? "：" + m : ""}`); }
-          const j = await r.json(); out.push(...(j.files || [])); token = j.nextPageToken || "";
-        } while (token);
-        this.cache.set(key, out); return out;
+        const n = this.nodes.get(parentId); if (!n) throw new Error("清單裡找不到這個資料夾");
+        return kind === "folder" ? n.folders.map(f => ({ id: f.id, name: f.name })) : n.files;
       },
       thumb: (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`,
     };
+    Drive.init();
 
     function openSheet(title, onAdd, opts = {}) {
       const useDrive = Drive.ready();
@@ -271,7 +272,7 @@
       const ta = $("textarea", sheet), picked = new Set(); let tab = useDrive ? "drive" : "paste";
       const okBtn = $("[data-s=ok]", sheet), crumb = $(".ed-crumb", sheet), grid = $(".ed-drv", sheet);
       const setOk = () => { okBtn.textContent = tab === "drive" ? (picked.size ? `新增 ${picked.size} 張` : "新增") : "新增"; };
-      let path = useDrive ? [{ id: Drive.cfg().folderId, name: Drive.cfg().rootName || "聰明動器材網頁" }] : [];
+      let path = useDrive ? [{ id: Drive.rootId(), name: Drive.rootName() }] : [];
       async function show() {
         crumb.innerHTML = path.map((x, i) => `<button type="button" data-crumb="${i}" ${i === path.length - 1 ? "class=cur" : ""}>${esc(x.name)}</button>`).join('<i>›</i>');
         grid.innerHTML = '<p class="ed-load">讀取中…</p>';
@@ -281,7 +282,7 @@
           grid.innerHTML = (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
             + (imgs.length ? `<div class="ed-thumbs">${imgs.map(f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><span>✓</span></button>`).join("")}</div>`
               : (folders.length ? "" : '<p class="ed-load">這個資料夾沒有照片。</p>'));
-        } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」，且 API 金鑰允許本網站使用 Drive API。可先改用「貼連結」。</small></p>`; }
+        } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」。可先改用「貼連結」。</small></p>`; }
       }
       if (useDrive) show(); else setTimeout(() => ta.focus(), 50);
       setOk();

@@ -75,3 +75,4 @@ node serve.mjs            # http://127.0.0.1:8720/
 - 版面與正式教具頁完全相同（`edit/item.html` 是 `g/item.html` 加上編輯層，沿用 `assets/item.js` 畫面），**點到哪個元件，畫面底部才出現該元件的選項**：文字（教具名稱／一句話介紹／說明／適合年齡、關卡名稱／簡介、步驟、安全提醒、難度、能力）可編輯；關卡可上移／下移／複製／新增／刪除；照片可前後移／新增／刪除（貼 Google 雲端硬碟分享連結，不上傳）；步驟可上下移／新增／刪除；封面可更換。
 - **沒有連資料庫**：所有修改只存在該裝置的 localStorage（key `smartfunEditTest.v1`），頂端細條有復原、匯出／匯入 JSON、全部重設；不會改到正式 /g/ 網站。
 - 檔案：`edit/index.html`（首頁，同正式版）、`edit/item.html`、`edit/edit.js`、`edit/edit.css`。與 Firebase 的 `/test/`、`/admin/` 互不相干。
+- **照片清單（編輯頁「新增照片」從雲端硬碟挑）**：dit/drive-manifest.json 由 py -3 _tools/drive_manifest.py 讀本機 Google Drive for Desktop 快取產生（免金鑰），列出 聰明動器材網頁 底下的圖片（檔名＋檔案代碼）。**每次把新照片上傳到雲端硬碟後執行一次（加 --wait 300 等同步），再發布**。因為清單進公開倉庫，工具不列入「修改前」資料夾（LINE 相簿原照）與檔名含 LINE_ALBUM／總覽／比對 的檔案。
