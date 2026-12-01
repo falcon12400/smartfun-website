@@ -106,7 +106,7 @@
     Ui.bar(() => location.reload(), "點文字、照片或關卡就能修改");
     const body = document.body; body.classList.add("ed-on");
     // 底部選項列與照片連結面板
-    const tb = document.createElement("div"); tb.id = "ed-tb"; tb.hidden = true; body.appendChild(tb);
+    const tb = document.createElement("div"); tb.id = "ed-tb"; tb.hidden = true; body.appendChild(tb);   // 浮在選取元件旁邊的小按鈕
     const sheet = document.createElement("div"); sheet.id = "ed-sheet"; sheet.hidden = true; body.appendChild(sheet);
 
     $("#plays-more")?.click();   // 編輯時一律展開全部關卡
@@ -157,31 +157,55 @@
       return null;
     }
 
-    // ----- 選取與選項列 -----
+    // ----- 每個可編輯元件周圍的淡淡虛線框（點選後才出現按鈕）-----
+    function markEditable() {
+      ["#name", "#desc", "#tagline", "#facts .f:nth-child(2) b", ".frame", "#plays > .play", "#plays .play h3", "#plays .play p.in", "#plays .play .im",
+        "#plays .detail ol li", "#plays .detail p", "#plays .detail ul li"].forEach(q => $$(q).forEach(el => {
+        if (q === "#tagline" && !el.textContent.trim()) return;
+        if (findTarget(el)) el.classList.add("ed-ed");
+      }));
+    }
+
+    // ----- 選取：元件旁邊浮出小按鈕；較少用的功能收在「⋯」裡 -----
     function clearSel() { if (sel) { sel.el.classList.remove("ed-sel"); if (sel.el.isContentEditable) commitText(sel, true); } sel = null; tb.hidden = true; closeSheet(); }
     function select(d) {
       if (sel && sel.el === d.el) return;
       clearSel(); sel = d; d.el.classList.add("ed-sel");
-      renderTb(); if (d.el.getBoundingClientRect().bottom > innerHeight - 120 || d.el.getBoundingClientRect().top < 40) d.el.scrollIntoView({ block: "center", behavior: "smooth" });
+      const r0 = d.el.getBoundingClientRect();
+      if (r0.bottom > innerHeight - 60 || r0.top < 90) d.el.scrollIntoView({ block: "center", behavior: "smooth" });
+      renderTb(); setTimeout(place, 380);
     }
-    const btn = (key, text, cls = "") => `<button type="button" data-a="${key}" class="${cls}">${text}</button>`;
-    function renderTb() {
-      const d = sel; if (!d) return; let b = "";
+    const spec = d => {
       const total = playsOf(id).length;
-      if (d.kind === "ptext" || d.kind === "ptxt" || d.kind === "dtext") b = btn("edit", "✎ 編輯文字");
-      if (d.kind === "ptxt" && d.f === "name") b += btn("edit-tagline", "✎ 一句話介紹") + btn("edit-desc", "✎ 說明");
-      if (d.kind === "step") b = btn("edit", "✎ 編輯") + btn("up", "↑", d.s === 0 ? "off" : "") + btn("down", "↓") + btn("add", "＋ 下面加一步") + btn("del", "🗑 刪除", "danger");
-      if (d.kind === "photo") {
-        const n = (playsOf(id)[d.idx]?.photos || []).length;
-        b = btn("prev", "◀", d.ph === 0 ? "off" : "") + btn("next", "▶", d.ph >= n - 1 ? "off" : "") + btn("addphoto", "＋ 新增照片")
-          + (n > 1 ? btn("sort", d.sort ? "排序 ▴" : "排序 ▾", "alt") : "") + (n ? btn("delphoto", "🗑 刪除", "danger") : "")
-          + (d.sort ? `<span class="ed-row2">${btn("moveleft", "⇠ 往前排", d.ph === 0 ? "off" : "")}${btn("moveright", "往後排 ⇢", d.ph >= n - 1 ? "off" : "")}</span>` : "");
+      switch (d.kind) {
+        case "ptext": case "dtext": return { primary: [["edit", "✎ 編輯"]], menu: [] };
+        case "ptxt": return { primary: [["edit", "✎ 編輯"]], menu: d.f === "name" ? [["edit-tagline", "✎ 一句話介紹"], ["edit-desc", "✎ 說明"]] : [] };
+        case "step": return { primary: [["edit", "✎ 編輯"], ["up", "↑", "", d.s === 0], ["down", "↓"]], menu: [["add", "＋ 下面加一步"], ["del", "🗑 刪除這一步", "danger"]] };
+        case "photo": { const n = (playsOf(id)[d.idx]?.photos || []).length;
+          return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ["addphoto", "＋ 照片"]],
+            menu: [["moveleft", "⇠ 往前排", "", d.ph === 0], ["moveright", "往後排 ⇢", "", d.ph >= n - 1]].concat(n ? [["delphoto", "🗑 刪除這張", "danger"]] : []) }; }
+        case "play": return { primary: [["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
+          menu: [["dup", "⧉ 複製這一關"], ["addplay", "＋ 在下面新增關卡"], ["del", "🗑 刪除這一關", "danger"]] };
+        case "cover": return { primary: [["setcover", "🖼 換封面"]], menu: Store.data.products[id]?.cover ? [["clearcover", "還原原本封面"]] : [] };
       }
-      if (d.kind === "play") b = btn("up", "↑ 上移", d.idx === 0 ? "off" : "") + btn("down", "↓ 下移", d.idx >= total - 1 ? "off" : "") + btn("dup", "⧉ 複製") + btn("addplay", "＋ 新增關卡") + btn("del", "🗑 刪除", "danger");
-      if (d.kind === "cover") b = btn("setcover", "🖼 更換封面") + (Store.data.products[id]?.cover ? btn("clearcover", "還原封面") : "");
-      tb.innerHTML = `<span class="ed-tl">${esc(d.label)}</span><span class="ed-tbtn">${b}</span><button type="button" data-a="close" class="x" aria-label="取消選取">✕</button>`;
-      tb.hidden = false;
+      return { primary: [], menu: [] };
+    };
+    const mb = x => `<button type="button" data-a="${x[0]}" class="${x[2] || ""}${x[3] ? " off" : ""}" aria-label="${esc(x[1])}">${x[1]}</button>`;
+    function renderTb() {
+      const d = sel; if (!d) return;
+      if (d.el.isContentEditable) { tb.hidden = true; return; }      // 正在打字時不擋住文字
+      const s = spec(d);
+      tb.innerHTML = s.primary.map(mb).join("") + (s.menu.length ? `<button type="button" data-a="menu" class="mo" aria-label="更多功能">⋯</button><div class="ed-pop" hidden>${s.menu.map(mb).join("")}</div>` : "");
+      tb.hidden = false; place();
     }
+    function place() {   // 貼在選取元件的右上角；上方放不下就放進元件裡面
+      if (!sel || tb.hidden) return;
+      const r = sel.el.getBoundingClientRect(), w = tb.offsetWidth, h = tb.offsetHeight, vw = document.documentElement.clientWidth;
+      let top = r.top + scrollY - h - 8; if (r.top - h - 8 < 80) top = Math.max(r.top, 80) + scrollY + 6;
+      const left = Math.max(8, Math.min(r.right + scrollX - w, vw - w - 8));
+      tb.style.top = top + "px"; tb.style.left = left + "px";
+    }
+    addEventListener("resize", place);
 
     // ----- 文字編輯 -----
     function fieldValue(d) {
@@ -231,8 +255,9 @@
     function act(a) {
       const d = sel; if (!d) return;
       if (a === "close") return clearSel();
-      if (a === "edit") return startEdit(d);
-      if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); return startEdit(sel); }
+      if (a === "menu") { const pop = $(".ed-pop", tb); if (pop) { pop.hidden = !pop.hidden; place(); } return; }
+      if (a === "edit") { startEdit(d); return renderTb(); }
+      if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); startEdit(sel); return renderTb(); }
       const P = () => ensurePlays(id);
       if (d.kind === "play") {
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return reloadWith({ kind: "play", idx: d.idx - 1 }); }
@@ -248,7 +273,6 @@
           const to = d.ph + (a === "next" ? 1 : -1); if (to < 0 || to >= n) return;
           showPhoto(card, to); d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; return renderTb();
         }
-        if (a === "sort") { d.sort = !d.sort; return renderTb(); }
         if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1, sort: true }); }
         if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1, sort: true }); }
         if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
@@ -283,6 +307,8 @@
     });
     document.addEventListener("focusout", e => { if (sel && e.target === sel.el && sel.el.isContentEditable) { commitText(sel); renderTb(); } });
     $$(".viewer-photo, .gallery-image").forEach(img => img.addEventListener("error", () => { img.alt = "看不到這張照片：請確認雲端硬碟分享設成「知道連結的人可檢視」"; }));
+
+    markEditable();
 
     // 用原本相簿的箭頭或圓點換照片時，選取的照片編號跟著更新
     $("#plays")?.addEventListener("click", e => {
