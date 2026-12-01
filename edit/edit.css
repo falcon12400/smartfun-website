@@ -63,10 +63,15 @@
 .ed-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:8px;font-size:13px}.ed-crumb button{border:0;background:transparent;color:#d9552e;font-weight:700;padding:4px 6px;cursor:pointer}.ed-crumb button.cur{color:#4a352a}.ed-crumb i{font-style:normal;color:#b09888}
 .ed-fold{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.ed-fold button{border:0;background:#fff1de;color:#7a4a1f;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
 .ed-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.ed-th{position:relative;border:3px solid transparent;border-radius:12px;padding:0;background:#f3ece2;aspect-ratio:1;overflow:hidden;cursor:pointer}
-.ed-th img{width:100%;height:100%;object-fit:cover;display:block}
-.ed-th span{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:#e8663d;color:#fff;font-weight:900;display:none;align-items:center;justify-content:center}
-.ed-th.on{border-color:#e8663d}.ed-th.on span{display:flex}
+.ed-th{position:relative;border:0;padding:0;background:transparent;cursor:pointer;text-align:left}
+.ed-ti{position:relative;display:block;border:3px solid transparent;border-radius:12px;background:#f3ece2;aspect-ratio:1;overflow:hidden}
+.ed-ti img{width:100%;height:100%;object-fit:cover;display:block}
+.ed-ti i{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:#e8663d;color:#fff;font-style:normal;font-weight:900;display:none;align-items:center;justify-content:center}
+.ed-th em{display:block;font-style:normal;font-size:11px;color:#8a6a55;margin-top:3px;line-height:1.3;word-break:break-all}
+.ed-th.on .ed-ti{border-color:#e8663d}.ed-th.on .ed-ti i{display:flex}
+.ed-gh{margin:14px 0 6px;font-size:15px;color:#4a352a;display:flex;align-items:center;gap:8px}
+.ed-gh small{background:#e8663d;color:#fff;border-radius:10px;padding:2px 8px;font-size:11px}
+.ed-gh.cur{color:#d9552e}
 .ed-load{color:#9a8574;text-align:center;padding:24px 8px;font-size:14px}.ed-load.err{color:#c4381f}
 @media (min-width:761px){.ed-thumbs{grid-template-columns:repeat(5,1fr)}}
 

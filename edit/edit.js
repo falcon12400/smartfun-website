@@ -341,9 +341,16 @@
         try {
           const cur = path[path.length - 1].id;
           const [folders, imgs] = await Promise.all([Drive.list(cur, "folder"), Drive.list(cur, "image")]);
+          const nm = f => { const base = f.name.replace(/\.[^.]+$/, ""), parts = base.split("_"); return { play: parts.length > 1 ? parts[0] : "其他", rest: parts.length > 1 ? parts.slice(1).join(" ") : base }; };
+          const curPlay = String(opts.playName || "").trim();
+          const isCur = g => curPlay && g !== "其他" && (g.includes(curPlay) || curPlay.includes(g));
+          const groups = new Map();
+          imgs.forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+          const order = [...groups.keys()].sort((a, b) => (isCur(b) ? 1 : 0) - (isCur(a) ? 1 : 0));   // 這一關的照片排最前面
+          const th = f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i></span><em>${esc(nm(f).rest)}</em></button>`;
           grid.innerHTML = (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
-            + (imgs.length ? `<div class="ed-thumbs">${imgs.map(f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><span>✓</span></button>`).join("")}</div>`
-              : (folders.length ? "" : '<p class="ed-load">這個資料夾沒有照片。</p>'));
+            + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(k)}${isCur(k) ? "<small>這一關</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).map(th).join("")}</div>`).join("")
+            + (!imgs.length && !folders.length ? '<p class="ed-load">這個資料夾沒有照片。</p>' : "");
         } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」。可先改用「貼連結」。</small></p>`; }
       }
       if (useDrive) show(); else setTimeout(() => ta.focus(), 50);
@@ -389,7 +396,7 @@
         if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1, sort: true }); }
         if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1, sort: true }); }
         if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
-        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); });
+        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); }, { playName: P()[d.idx].name });
       }
       if (d.kind === "step") {
         const arr = () => P()[d.idx].steps;
