@@ -238,13 +238,63 @@
     }
 
     // ----- 照片連結面板 -----
-    function openSheet(title, onAdd) {
-      sheet.innerHTML = `<div class="ed-sh"><b>${esc(title)}</b><textarea rows="3" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea>
-        <small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small><div class="ed-shb"><button type="button" data-s="cancel">取消</button><button type="button" data-s="ok" class="ok">新增</button></div></div>`;
-      sheet.hidden = false; const ta = $("textarea", sheet); setTimeout(() => ta.focus(), 50);
+    // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
+    const Drive = {
+      cfg: () => window.SMARTFUN_DRIVE || {},
+      ready() { const c = this.cfg(); return !!(c.folderId && c.apiKey); },
+      cache: new Map(),
+      async list(parentId, kind) {
+        const key = parentId + "|" + kind; if (this.cache.has(key)) return this.cache.get(key);
+        const c = this.cfg(), out = []; let token = "";
+        const mt = kind === "folder" ? "mimeType='application/vnd.google-apps.folder'" : "mimeType contains 'image/'";
+        do {
+          const q = encodeURIComponent(`'${parentId}' in parents and trashed=false and ${mt}`);
+          const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${encodeURIComponent("nextPageToken,files(id,name)")}&orderBy=name&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true&key=${encodeURIComponent(c.apiKey)}${token ? "&pageToken=" + encodeURIComponent(token) : ""}`;
+          const r = await fetch(url);
+          if (!r.ok) { let m = ""; try { m = (await r.json()).error?.message || ""; } catch { /* */ } throw new Error(`雲端硬碟讀取失敗（${r.status}）${m ? "：" + m : ""}`); }
+          const j = await r.json(); out.push(...(j.files || [])); token = j.nextPageToken || "";
+        } while (token);
+        this.cache.set(key, out); return out;
+      },
+      thumb: (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`,
+    };
+
+    function openSheet(title, onAdd, opts = {}) {
+      const useDrive = Drive.ready();
+      sheet.innerHTML = `<div class="ed-sh"><b>${esc(title)}</b>
+        ${useDrive ? `<div class="ed-tabs"><button type="button" data-tab="drive" class="on">從雲端硬碟選</button><button type="button" data-tab="paste">貼連結</button></div>` : ""}
+        <div class="ed-pane" data-pane="drive" ${useDrive ? "" : "hidden"}><div class="ed-crumb"></div><div class="ed-drv"><p class="ed-load">讀取中…</p></div></div>
+        <div class="ed-pane" data-pane="paste" ${useDrive ? "hidden" : ""}><textarea rows="3" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea>
+        <small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small></div>
+        <div class="ed-shb"><button type="button" data-s="cancel">取消</button><button type="button" data-s="ok" class="ok">新增</button></div></div>`;
+      sheet.hidden = false;
+      const ta = $("textarea", sheet), picked = new Set(); let tab = useDrive ? "drive" : "paste";
+      const okBtn = $("[data-s=ok]", sheet), crumb = $(".ed-crumb", sheet), grid = $(".ed-drv", sheet);
+      const setOk = () => { okBtn.textContent = tab === "drive" ? (picked.size ? `新增 ${picked.size} 張` : "新增") : "新增"; };
+      let path = useDrive ? [{ id: Drive.cfg().folderId, name: Drive.cfg().rootName || "聰明動器材網頁" }] : [];
+      async function show() {
+        crumb.innerHTML = path.map((x, i) => `<button type="button" data-crumb="${i}" ${i === path.length - 1 ? "class=cur" : ""}>${esc(x.name)}</button>`).join('<i>›</i>');
+        grid.innerHTML = '<p class="ed-load">讀取中…</p>';
+        try {
+          const cur = path[path.length - 1].id;
+          const [folders, imgs] = await Promise.all([Drive.list(cur, "folder"), Drive.list(cur, "image")]);
+          grid.innerHTML = (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
+            + (imgs.length ? `<div class="ed-thumbs">${imgs.map(f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><span>✓</span></button>`).join("")}</div>`
+              : (folders.length ? "" : '<p class="ed-load">這個資料夾沒有照片。</p>'));
+        } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」，且 API 金鑰允許本網站使用 Drive API。可先改用「貼連結」。</small></p>`; }
+      }
+      if (useDrive) show(); else setTimeout(() => ta.focus(), 50);
+      setOk();
       sheet.onclick = e => {
+        const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; $$("[data-tab]", sheet).forEach(x => x.classList.toggle("on", x === t)); $$("[data-pane]", sheet).forEach(x => x.hidden = x.dataset.pane !== tab); setOk(); if (tab === "paste") ta.focus(); return; }
+        const cr = e.target.closest("[data-crumb]"); if (cr) { path = path.slice(0, +cr.dataset.crumb + 1); return show(); }
+        const fo = e.target.closest("[data-fold]"); if (fo) { path.push({ id: fo.dataset.fold, name: fo.dataset.name }); return show(); }
+        const im = e.target.closest("[data-img]"); if (im) { const id = im.dataset.img; picked.has(id) ? picked.delete(id) : picked.add(id); im.classList.toggle("on", picked.has(id)); return setOk(); }
         const a = e.target.closest("[data-s]")?.dataset.s; if (e.target === sheet || a === "cancel") return closeSheet();
-        if (a === "ok") { const rs = parsePhotos(ta.value); if (!rs.length) return Ui.toast("請先貼上照片連結"); const bad = rs.find(r => r.error); if (bad) return Ui.toast(bad.error); closeSheet(); onAdd(rs.map(r => r.src)); }
+        if (a === "ok") {
+          if (tab === "drive") { if (!picked.size) return Ui.toast("請先點選要加入的照片"); const srcs = [...picked].map(id => Drive.thumb(id, 1600)); closeSheet(); return onAdd(srcs); }
+          const rs = parsePhotos(ta.value); if (!rs.length) return Ui.toast("請先貼上照片連結"); const bad = rs.find(r => r.error); if (bad) return Ui.toast(bad.error); closeSheet(); onAdd(rs.map(r => r.src));
+        }
       };
     }
     function closeSheet() { sheet.hidden = true; sheet.innerHTML = ""; }
