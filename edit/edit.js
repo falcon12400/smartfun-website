@@ -10,18 +10,18 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, updatedAt: null },
     undo: [],
-    load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = d; } catch { /* 不給存也能用 */ } },
+    load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = { folderMap: {}, ...d }; } catch { /* 不給存也能用 */ } },
     save() { this.data.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* */ } Ui.status(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
     undoOne() { const s = this.undo.pop(); if (!s) return false; this.data = JSON.parse(s); this.save(); return true; },
-    resetAll() { this.data = { products: {}, plays: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
+    resetAll() { this.data = { products: {}, plays: {}, folderMap: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
     exportJson() { return JSON.stringify({ app: "smartfun-edit-test", version: 1, ...this.data }, null, 2); },
     importJson(text) {
       const d = JSON.parse(text);
       if (!d || typeof d !== "object" || !d.products || !d.plays) throw new Error("格式不對：需要 products 與 plays");
-      this.data = { products: d.products, plays: d.plays, updatedAt: null }; this.save();
+      this.data = { products: d.products, plays: d.plays, folderMap: d.folderMap || {}, updatedAt: null }; this.save();
     },
   };
   // 復原需要跨頁面重新載入：把「上一步」存在 sessionStorage
@@ -73,7 +73,7 @@
       const bar = $("#ed-bar"); if (!bar) return;
       bar.innerHTML = `<span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}・沒連資料庫<span class="ed-h1">，修改只存在這台裝置</span></span><span id="ed-status" class="ed-st"></span>
         <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
-        <div id="ed-menu" hidden><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入 JSON</button><button type="button" id="ed-reset" class="warn">全部重設</button></div>
+        <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入 JSON</button><button type="button" id="ed-reset" class="warn">全部重設</button></div>
         <input type="file" id="ed-file" accept="application/json,.json" hidden>`;
       $("#ed-undo").onclick = () => doUndo();
       $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };
@@ -92,6 +92,89 @@
     Store.data = prev; Store.save(); (window.__afterChange || (() => location.reload()))();
   }
 
+  // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
+  const Drive = {
+    // 免金鑰：照片清單（檔名＋檔案代碼）放在 edit/drive-manifest.json，上傳照片到雲端硬碟時一併更新
+    manifest: null, nodes: new Map(),
+    async init() {
+      try {
+        const r = await fetch("drive-manifest.json", { cache: "no-cache" }); if (!r.ok) return;
+        const m = await r.json(); this.manifest = m;
+        const reg = n => { this.nodes.set(n.id, n); (n.folders || []).forEach(reg); }; reg(m.root);
+      } catch { /* 沒有清單就維持貼連結 */ }
+    },
+    ready() { return !!this.manifest; },
+    rootId() { return this.manifest.root.id; },
+    rootName() { return this.manifest.root.name; },
+    async list(parentId, kind) {
+      const n = this.nodes.get(parentId); if (!n) throw new Error("清單裡找不到這個資料夾");
+      return kind === "folder" ? n.folders.map(f => ({ id: f.id, name: f.name })) : n.files;
+    },
+    // 器材名稱和相簿（資料夾）名稱是對應的：不用再選資料夾，直接開該器材的照片
+    norm: t => String(t || "").replace(/瑪/g, "馬").replace(/伽/g, "珈").replace(/\s+/g, "").toLowerCase(),
+    autoFolder(name) {
+      const n = this.norm(name); if (!n || !this.manifest) return null;
+      return this.manifest.root.folders.find(f => { const k = this.norm(f.name); return k === n || k.includes(n) || n.includes(k); }) || null;
+    },
+    // 先看對應表（使用者指定），沒指定才用名稱自動對應；指定 "-" 表示這個器材不對應任何相簿
+    folderFor(name, pid) {
+      const m = pid && Store.data.folderMap ? Store.data.folderMap[pid] : null;
+      if (m === "-") return null;
+      if (m && this.nodes.has(m)) return this.nodes.get(m);
+      return this.autoFolder(name);
+    },
+    count(n) { return (n.files || []).length + (n.folders || []).reduce((t, f) => t + this.count(f), 0); },
+    startPath(productName, pid) {
+      const path = [{ id: this.rootId(), name: this.rootName() }];
+      let node = this.folderFor(productName, pid);
+      while (node) {
+        path.push({ id: node.id, name: node.name });
+        node = !node.files.length && node.folders.length === 1 ? node.folders[0] : null;   // 只有一個子資料夾（修改後）就直接進去
+      }
+      return path;
+    },
+    thumb: (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`,
+  };
+
+
+
+  // ───────── 器材與相簿對應表 ─────────
+  function initMap() {
+    Store.load(); applyOverlay();
+    const root = $("#ed-root");
+    const render = async () => {
+      await Drive.init();
+      if (!Drive.ready()) { root.innerHTML = '<p class="ed-empty">還沒有雲端硬碟的照片清單（edit/drive-manifest.json）。</p>'; return; }
+      const albums = Drive.manifest.root.folders;
+      const used = new Set();
+      const rows = PRODUCTS.map(p => {
+        const m = Store.data.folderMap[p.id], auto = Drive.autoFolder(p.name), cur = Drive.folderFor(p.name, p.id);
+        if (cur) used.add(cur.id);
+        const mode = m === "-" ? "none" : (m && Drive.nodes.has(m)) ? "manual" : (auto ? "auto" : "none");
+        const status = mode === "manual" ? '<span class="mp-b manual">手動指定</span>' : mode === "auto" ? '<span class="mp-b auto">自動對應</span>' : '<span class="mp-b none">未對應</span>';
+        const opts = [`<option value="" ${!m ? "selected" : ""}>自動（${auto ? esc(auto.name) : "找不到同名相簿"}）</option>`]
+          .concat(albums.map(a => `<option value="${esc(a.id)}" ${m === a.id ? "selected" : ""}>${esc(a.name)}（${Drive.count(a)} 張）</option>`))
+          .concat([`<option value="-" ${m === "-" ? "selected" : ""}>不對應任何相簿</option>`]).join("");
+        return `<div class="mp-row" data-pid="${esc(p.id)}"><img src="${esc(IMG(p, "../"))}" alt="" loading="lazy"><div class="mp-n"><b>${esc(p.name)}</b><small>${esc(p.cat)}</small></div>
+          <label class="mp-s"><span>對應的相簿</span><select>${opts}</select></label>${status}</div>`;
+      }).join("");
+      const unused = albums.filter(a => !used.has(a.id));
+      root.innerHTML = `<h2 class="mp-h">器材與相簿對應表</h2>
+        <p class="mp-p">「新增照片」會依這張表，直接顯示該器材對應相簿的縮圖。平常自動用名稱對應（瑪卡龍＝馬卡龍萬象組、瑜伽滾筒＝瑜珈滾筒），對不上的在這裡指定。</p>
+        <div class="mp-list">${rows}</div>
+        <h3 class="mp-h3">還沒有對應到器材的相簿</h3>
+        ${unused.length ? `<ul class="mp-un">${unused.map(a => `<li><b>${esc(a.name)}</b>（${Drive.count(a)} 張）<small>到上面選一個器材，在它的「對應的相簿」選這個相簿</small></li>`).join("")}</ul>` : '<p class="mp-p">所有相簿都有對應的器材了。</p>'}`;
+      $$(".mp-row select", root).forEach(sel0 => sel0.addEventListener("change", () => {
+        const pid = sel0.closest(".mp-row").dataset.pid; pushUndo();
+        if (sel0.value) Store.data.folderMap[pid] = sel0.value; else delete Store.data.folderMap[pid];
+        Store.save(); render(); Ui.toast("已儲存對應", true);
+      }));
+    };
+    Ui.bar(() => render(), "器材與相簿對應表");
+    window.__afterChange = () => render();
+    render();
+  }
+
   // ───────── 首頁 ─────────
   function initHome() { Store.load(); applyOverlay(); Ui.bar(() => location.reload()); }
 
@@ -103,6 +186,7 @@
   }
 
   function setup(id) {
+    Drive.init();
     Ui.bar(() => location.reload(), "點文字、照片或關卡就能修改");
     const body = document.body; body.classList.add("ed-on");
     // 底部選項列與照片連結面板
@@ -238,49 +322,11 @@
     }
 
     // ----- 照片連結面板 -----
-    // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
-    const Drive = {
-      // 免金鑰：照片清單（檔名＋檔案代碼）放在 edit/drive-manifest.json，上傳照片到雲端硬碟時一併更新
-      manifest: null, nodes: new Map(),
-      async init() {
-        try {
-          const r = await fetch("drive-manifest.json", { cache: "no-cache" }); if (!r.ok) return;
-          const m = await r.json(); this.manifest = m;
-          const reg = n => { this.nodes.set(n.id, n); (n.folders || []).forEach(reg); }; reg(m.root);
-        } catch { /* 沒有清單就維持貼連結 */ }
-      },
-      ready() { return !!this.manifest; },
-      rootId() { return this.manifest.root.id; },
-      rootName() { return this.manifest.root.name; },
-      async list(parentId, kind) {
-        const n = this.nodes.get(parentId); if (!n) throw new Error("清單裡找不到這個資料夾");
-        return kind === "folder" ? n.folders.map(f => ({ id: f.id, name: f.name })) : n.files;
-      },
-      // 器材名稱和相簿（資料夾）名稱是對應的：不用再選資料夾，直接開該器材的照片
-      norm: t => String(t || "").replace(/瑪/g, "馬").replace(/伽/g, "珈").replace(/\s+/g, "").toLowerCase(),
-      folderFor(name) {
-        const n = this.norm(name); if (!n || !this.manifest) return null;
-        return this.manifest.root.folders.find(f => { const k = this.norm(f.name); return k === n || k.includes(n) || n.includes(k); }) || null;
-      },
-      startPath(productName) {
-        const path = [{ id: this.rootId(), name: this.rootName() }];
-        let node = this.folderFor(productName);
-        while (node) {
-          path.push({ id: node.id, name: node.name });
-          node = !node.files.length && node.folders.length === 1 ? node.folders[0] : null;   // 只有一個子資料夾（修改後）就直接進去
-        }
-        return path;
-      },
-      thumb: (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`,
-    };
-    Drive.init();
-    window.SmartFunEdit.drive = Drive;   // 測試用
-
     function openSheet(title, onAdd, opts = {}) {
       const useDrive = Drive.ready();
       sheet.innerHTML = `<div class="ed-sh"><b>${esc(title)}</b>
         ${useDrive ? `<div class="ed-tabs"><button type="button" data-tab="drive" class="on">從雲端硬碟選</button><button type="button" data-tab="paste">貼連結</button></div>` : ""}
-        <div class="ed-pane" data-pane="drive" ${useDrive ? "" : "hidden"}>${useDrive && !Drive.folderFor(productOf(id).name) ? `<p class="ed-nofold">雲端硬碟裡還沒有「${esc(productOf(id).name)}」的相簿，下面是其他器材的照片；等這個教具的照片上傳、清單更新後，這裡就會直接顯示它的照片。</p>` : ""}<div class="ed-crumb"></div><div class="ed-drv"><p class="ed-load">讀取中…</p></div></div>
+        <div class="ed-pane" data-pane="drive" ${useDrive ? "" : "hidden"}>${useDrive && !Drive.folderFor(productOf(id).name, id) ? `<p class="ed-nofold">雲端硬碟裡還沒有「${esc(productOf(id).name)}」對應的相簿，下面是其他器材的照片。可以到<a href="map.html">器材與相簿對應表</a>指定，或等照片上傳、清單更新。</p>` : ""}<div class="ed-crumb"></div><div class="ed-drv"><p class="ed-load">讀取中…</p></div></div>
         <div class="ed-pane" data-pane="paste" ${useDrive ? "hidden" : ""}><textarea rows="3" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea>
         <small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small></div>
         <div class="ed-shb"><button type="button" data-s="cancel">取消</button><button type="button" data-s="ok" class="ok">新增</button></div></div>`;
@@ -288,7 +334,7 @@
       const ta = $("textarea", sheet), picked = new Set(); let tab = useDrive ? "drive" : "paste";
       const okBtn = $("[data-s=ok]", sheet), crumb = $(".ed-crumb", sheet), grid = $(".ed-drv", sheet);
       const setOk = () => { okBtn.textContent = tab === "drive" ? (picked.size ? `新增 ${picked.size} 張` : "新增") : "新增"; };
-      let path = useDrive ? Drive.startPath(productOf(id).name) : [];
+      let path = useDrive ? Drive.startPath(productOf(id).name, id) : [];
       async function show() {
         crumb.innerHTML = path.map((x, i) => `<button type="button" data-crumb="${i}" ${i === path.length - 1 ? "class=cur" : ""}>${esc(x.name)}</button>`).join('<i>›</i>');
         grid.innerHTML = '<p class="ed-load">讀取中…</p>';
@@ -404,5 +450,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { Store, parsePhoto, parsePhotos, initHome, initItemEditor, esc };
+  window.SmartFunEdit = { Store, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive };
 })();
