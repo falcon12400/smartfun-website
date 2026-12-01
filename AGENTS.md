@@ -69,3 +69,9 @@
 ```
 node serve.mjs            # http://127.0.0.1:8720/
 ```
+
+## 編輯測試頁 /edit/（2026-12-01）
+
+- 版面同首頁，點教具進入編輯頁：可改教具名稱／說明／分類／年齡／訓練能力、改關卡名稱與內容、新增刪除調整關卡與步驟、新增刪除照片（貼 Google 雲端硬碟分享連結，不上傳）。
+- **沒有連資料庫**：所有修改只存在該裝置的 localStorage（key smartfunEditTest.v1），可匯出／匯入 JSON、復原、全部重設；不會改到正式 /g/ 網站。
+- 檔案：dit/index.html、dit/item.html、dit/edit.js、dit/edit.css；沿用 ssets/catalog.js、ssets/plays.js 當預設資料。與 Firebase 的 /test/、/admin/ 互不相干。

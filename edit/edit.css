@@ -1,0 +1,107 @@
+/* 編輯測試版（暖色品牌風格，和 g/ 一致）。手機（760px 以下）與電腦分開排版。 */
+:root{--teal:#d9552e;--coral:#f2874f;--sun:#ffc23d;--accent:#e8663d;--ink:#4a352a;--cream:#fff8ee;--line:#f1ece4;--ok:#2f8f5b;--bad:#c4381f}
+body{background:var(--cream);color:var(--ink);font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.ed-wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+
+/* 頂端工具列（兩頁共用） */
+#ed-bar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#2b2b2b;color:#fff;padding:8px 16px;font-size:13px}
+#ed-bar .ed-note{flex:1 1 280px;opacity:.95}
+#ed-bar .ed-st{color:#ffd98a}
+#ed-bar .ed-btns{display:flex;gap:6px;flex-wrap:wrap}
+#ed-bar button{background:#444;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+#ed-bar button:hover{background:#555}#ed-bar button.warn{background:#7a2e22}
+.ed-header{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.ed-header .ed-wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.ed-header .logo b{font-size:24px;color:var(--teal);letter-spacing:2px;display:block;line-height:1.05}.ed-header .logo small{font-size:11px;color:var(--coral);font-weight:900;letter-spacing:3px}
+.ed-header .tag{background:var(--sun);color:#5a3d00;font-weight:800;border-radius:14px;padding:4px 12px;font-size:13px}
+
+/* 教具編輯頁 */
+.ed-back{display:inline-block;margin:18px 0 6px;color:var(--teal);font-weight:700;text-decoration:none}
+.ed-prod{display:grid;grid-template-columns:300px 1fr;gap:28px;background:#fff;border:2px solid var(--line);border-radius:22px;padding:24px;margin-top:6px}
+.ed-cover img{width:100%;aspect-ratio:1;object-fit:contain;background:#fbf6ee;border-radius:16px;padding:10px}
+.ed-cover textarea{width:100%;margin-top:10px}
+.ed-cover button{margin-top:6px;margin-right:6px}
+.ed-f{display:block;margin-bottom:14px}.ed-f>span{display:block;font-size:13px;color:#8a6a55;font-weight:700;margin-bottom:4px}
+.ed-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+input[type=text],input:not([type]),textarea,select{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:#fffdf8;border:2px solid transparent;border-radius:10px;padding:9px 11px;outline:0;transition:border-color .15s,background .15s}
+input:hover,textarea:hover,select:hover{border-color:#f3dcc2}
+input:focus,textarea:focus,select:focus{border-color:var(--coral);background:#fff}
+textarea{resize:vertical;line-height:1.6;min-height:42px}
+#p-name{font-size:24px;font-weight:900}
+.ed-sub{margin-top:18px}.ed-sub>b{display:block;margin-bottom:8px;font-size:15px}
+.ed-lbl{font-size:12px;color:#8a6a55;font-weight:700;margin-right:4px}
+
+/* 標籤 */
+.ed-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.ed-chip{display:inline-flex;align-items:center;gap:4px;background:#fff1de;border-radius:16px;padding:4px 6px 4px 12px;font-size:14px}
+.ed-chip button{border:0;background:transparent;color:#a05a2c;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:16px;line-height:1}
+.ed-chip button:hover{background:#ffd9ae}
+.ed-chips input{width:150px;flex:0 0 auto;padding:6px 10px;font-size:14px;background:#fff;border:2px dashed #f0cfa8}
+
+/* 照片 */
+.ed-photos{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 14px}
+.ed-ph{margin:0;width:190px}
+.ed-ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#f3ece2;display:block}
+.ed-ph img.broken{object-fit:contain;padding:14px;box-sizing:border-box;font-size:12px;color:var(--bad)}
+.ed-ph figcaption{display:flex;gap:4px;margin-top:6px}
+.ed-ph figcaption button{flex:1;border:0;background:#f3ece2;border-radius:8px;padding:8px 0;cursor:pointer;font-size:13px}
+.ed-ph figcaption button.del{background:#fde4de;color:var(--bad);flex:1.3;font-weight:700}
+.ed-ph figcaption button:disabled{opacity:.35;cursor:default}
+.ed-ph.add{width:250px;background:#fffdf8;border:2px dashed #f0cfa8;border-radius:12px;padding:10px}
+.ed-ph.add textarea{background:#fff;font-size:13px}
+.ed-ph.add button{width:100%;margin-top:6px;border:0;background:var(--coral);color:#fff;border-radius:10px;padding:9px;font-weight:800;cursor:pointer}
+.ed-ph.add small{display:block;margin-top:6px;color:#9a8574;font-size:11px;line-height:1.5}
+
+/* 清單（步驟、安全提醒） */
+.ed-list{list-style:none;margin:0;padding:0;counter-reset:s}
+.ed-list li{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;counter-increment:s}
+.ed-list li::before{content:counter(s);flex:0 0 28px;height:28px;margin-top:6px;border-radius:50%;background:var(--sun);color:#5a3d00;font-weight:900;text-align:center;line-height:28px;font-size:14px}
+.ed-ls{display:inline-flex;gap:4px;flex:0 0 auto}
+.ed-ls button{border:0;background:#f3ece2;border-radius:8px;min-width:34px;height:34px;padding:0 8px;cursor:pointer;font-size:14px}
+.ed-ls button.del{background:#fde4de;color:var(--bad)}
+.ed-ls button:disabled{opacity:.35;cursor:default}
+.ed-mini{border:2px dashed #f0cfa8;background:transparent;color:var(--teal);border-radius:10px;padding:7px 14px;cursor:pointer;font-weight:700}
+
+/* 關卡卡片 */
+.ed-ph-head{display:flex;justify-content:space-between;align-items:center;margin:30px 0 12px}
+.ed-ph-head h2{font-size:24px;margin:0}.ed-ph-head small{color:#9a8574;font-size:14px;font-weight:400}
+.ed-primary{border:0;background:var(--coral);color:#fff;border-radius:24px;padding:11px 22px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 14px rgba(232,102,61,.28)}
+.ed-play{background:#fff;border:2px solid var(--line);border-radius:22px;padding:20px;margin-bottom:20px}
+.ed-play>header{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.ed-no{flex:0 0 auto;background:var(--teal);color:#fff;font-weight:900;border-radius:14px;padding:5px 12px;font-size:14px}
+.ed-pname{font-size:22px;font-weight:900;flex:1 1 auto;min-width:0}
+.ed-empty{color:#9a8574;padding:30px 0;text-align:center}
+.ed-cover button{background:var(--coral);color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer}
+.ed-cover button.ghost{background:#f3ece2;color:var(--ink)}
+
+/* 提示 */
+#ed-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#2b2b2b;color:#fff;border-radius:14px;padding:11px 16px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:92vw;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#ed-toast.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#ed-toast button{border:0;background:var(--sun);color:#4a2d00;border-radius:10px;padding:6px 14px;font-weight:900;cursor:pointer}
+
+/* 編輯首頁的提示橫幅 */
+.ed-banner{background:#fff1de;border-bottom:2px solid #ffd9ae;padding:12px 16px;text-align:center;font-size:15px;color:#7a4a1f}
+.ed-banner b{color:var(--teal)}
+
+/* 手機版（760px 以下）：單欄、按鈕加大、工具列精簡 */
+@media (max-width:760px){
+ .ed-wrap{padding:0 12px}
+ #ed-bar{padding:8px 12px;font-size:12px}#ed-bar .ed-btns{width:100%}#ed-bar .ed-btns button{flex:1;padding:9px 4px}
+ .ed-prod{grid-template-columns:1fr;padding:14px;border-radius:18px}
+ .ed-cover{display:flex;flex-direction:column}.ed-cover img{max-width:240px;margin:0 auto}
+ .ed-row{grid-template-columns:1fr}
+ #p-name{font-size:21px}
+ .ed-ph{width:calc(50% - 6px)}.ed-ph.add{width:100%}
+ .ed-ph figcaption button{padding:11px 0}
+ .ed-play{padding:14px;border-radius:18px}
+ .ed-play>header{flex-wrap:wrap}.ed-pname{flex:1 1 100%;order:3;font-size:20px}.ed-play>header .ed-ls{margin-left:auto}
+ .ed-ls button{min-width:40px;height:40px}
+ .ed-list li::before{flex-basis:24px;height:24px;line-height:24px;font-size:12px;margin-top:8px}
+ .ed-list li{flex-wrap:wrap}.ed-list li textarea{flex:1 1 calc(100% - 40px)}.ed-list li .ed-ls{margin-left:34px}
+ .ed-ph-head{flex-wrap:wrap;gap:10px}.ed-primary{width:100%}
+ .ed-chips input{width:100%}
+}
+
+.ed-mini{margin:4px 0 16px}
+.ed-play .ed-sub{margin-bottom:6px}
+.ed-ph-head{margin-top:34px}
