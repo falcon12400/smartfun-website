@@ -256,9 +256,25 @@
         const n = this.nodes.get(parentId); if (!n) throw new Error("清單裡找不到這個資料夾");
         return kind === "folder" ? n.folders.map(f => ({ id: f.id, name: f.name })) : n.files;
       },
+      // 器材名稱和相簿（資料夾）名稱是對應的：不用再選資料夾，直接開該器材的照片
+      norm: t => String(t || "").replace(/瑪/g, "馬").replace(/伽/g, "珈").replace(/\s+/g, "").toLowerCase(),
+      folderFor(name) {
+        const n = this.norm(name); if (!n || !this.manifest) return null;
+        return this.manifest.root.folders.find(f => { const k = this.norm(f.name); return k === n || k.includes(n) || n.includes(k); }) || null;
+      },
+      startPath(productName) {
+        const path = [{ id: this.rootId(), name: this.rootName() }];
+        let node = this.folderFor(productName);
+        while (node) {
+          path.push({ id: node.id, name: node.name });
+          node = !node.files.length && node.folders.length === 1 ? node.folders[0] : null;   // 只有一個子資料夾（修改後）就直接進去
+        }
+        return path;
+      },
       thumb: (id, w = 400) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`,
     };
     Drive.init();
+    window.SmartFunEdit.drive = Drive;   // 測試用
 
     function openSheet(title, onAdd, opts = {}) {
       const useDrive = Drive.ready();
@@ -272,7 +288,7 @@
       const ta = $("textarea", sheet), picked = new Set(); let tab = useDrive ? "drive" : "paste";
       const okBtn = $("[data-s=ok]", sheet), crumb = $(".ed-crumb", sheet), grid = $(".ed-drv", sheet);
       const setOk = () => { okBtn.textContent = tab === "drive" ? (picked.size ? `新增 ${picked.size} 張` : "新增") : "新增"; };
-      let path = useDrive ? [{ id: Drive.rootId(), name: Drive.rootName() }] : [];
+      let path = useDrive ? Drive.startPath(productOf(id).name) : [];
       async function show() {
         crumb.innerHTML = path.map((x, i) => `<button type="button" data-crumb="${i}" ${i === path.length - 1 ? "class=cur" : ""}>${esc(x.name)}</button>`).join('<i>›</i>');
         grid.innerHTML = '<p class="ed-load">讀取中…</p>';
