@@ -171,7 +171,7 @@
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
         : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "登入中…" : "登入"}</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
-      g.innerHTML = `<div class="ed-gbox"><h2>✏️ 編輯測試版</h2>${body}</div>`;
+      g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
       const fm = $("#ed-g-form", g);
       if (fm) fm.onsubmit = e => { e.preventDefault(); this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value); };
