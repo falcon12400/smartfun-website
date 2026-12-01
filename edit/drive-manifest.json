@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-01T23:20:39+0800",
+ "generatedAt": "2026-12-01T23:37:14+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -159,12 +159,28 @@
         "name": "坐姿平衡搖擺_02_呈現視角.jpg"
        },
        {
+        "id": "1vWidb9y1llU-3MYoQRgXPJNuLlOAE7bJ",
+        "name": "坐姿平衡搖擺_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1x39f5VNhoBEKv4pRFUhLtsuUCKIkUgeu",
+        "name": "坐姿平衡搖擺_04_呈現視角v2比例修正.jpg"
+       },
+       {
         "id": "1qqEFlQEA4BHIIUPs8t3Wi7wCO1v-H8P9",
         "name": "拱橋滾輪平衡走_01_忠實視角.jpg"
        },
        {
         "id": "1UR-tFAfHRrO5ITDEq5Sic_k_qzkrgdW-",
         "name": "拱橋滾輪平衡走_02_呈現視角.jpg"
+       },
+       {
+        "id": "1HrAip8b2U-_23YX_P7tTcIhrRUeXn-YX",
+        "name": "拱橋滾輪平衡走_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1S0YAW0KecAL7_KiO-SQsuS50i5CQxnLB",
+        "name": "拱橋滾輪平衡走_04_呈現視角v2比例修正.jpg"
        },
        {
         "id": "1O8rWqHzJlELLZfHN5Kh_EAc4qFPOp0KQ",
@@ -175,12 +191,24 @@
         "name": "翹翹板控球平衡_02_呈現視角.jpg"
        },
        {
+        "id": "14AcByq9g--oIYcCSbpTXwnwMsmwnX-mt",
+        "name": "翹翹板控球平衡_03_忠實視角v2比例修正.jpg"
+       },
+       {
         "id": "1atMfIEUBsZKIsgeKryPm6uX1zvsZqt5-",
         "name": "雙人面對面翹翹板_01_忠實視角.jpg"
        },
        {
         "id": "1BkV0kSoOH6i9v0To-B0BoaqAaHWLTSI3",
         "name": "雙人面對面翹翹板_02_呈現視角.jpg"
+       },
+       {
+        "id": "1wTc2uuGNtUlEzL9TNh8FrL5Y6BB3yRrc",
+        "name": "雙人面對面翹翹板_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1KI80U_lCmQQL2AQMrRFT-KFXp1qnWnj0",
+        "name": "雙人面對面翹翹板_04_呈現視角v2比例修正.jpg"
        }
       ]
      }
@@ -271,12 +299,28 @@
         "name": "三明治跨欄跳躍_02_呈現視角.jpg"
        },
        {
+        "id": "1quv59HIqgzL4xR4s0Amo72AVtFeW4ltx",
+        "name": "三明治跨欄跳躍_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1SOCuYWyvOaWOkODcwGoCRhvqtggcduYT",
+        "name": "三明治跨欄跳躍_04_呈現視角v2比例修正.jpg"
+       },
+       {
         "id": "1hd0mH10YkEbTZsLmjnwK-O-kkgSYMyYN",
         "name": "山丘跨站平衡走_01_忠實視角.jpg"
        },
        {
         "id": "1tmchdTO590fPzijST-6SguwSL9jrSwbB",
         "name": "山丘跨站平衡走_02_呈現視角.jpg"
+       },
+       {
+        "id": "1BJPhz0Zl0h7MEdcLaHtFpxP68xxnyYnI",
+        "name": "山丘跨站平衡走_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1wuNGRFAm3HGVFlNqBUCsleQsn9Bq38Xq",
+        "name": "山丘跨站平衡走_04_呈現視角v2比例修正.jpg"
        },
        {
         "id": "1VrDHexAC6AcUiC9Bw6qXQIN1ecU-rjsf",
@@ -287,12 +331,28 @@
         "name": "跳島間隔跨步走_02_呈現視角.jpg"
        },
        {
+        "id": "14-6gjL7kHI7J2xU4GChM9hojiYtn0CHJ",
+        "name": "跳島間隔跨步走_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "1kn-3bwSC-5zYbydWR8N8NB8H5BlHYEo_",
+        "name": "跳島間隔跨步走_04_呈現視角v2比例修正.jpg"
+       },
+       {
         "id": "19Z0E03_1IfCD2FkGjM2qleaaFjkeRdzz",
         "name": "連續三明治平衡步道_01_呈現視角.jpg"
        },
        {
         "id": "1Y63xKW-kFxWAoQ__16mEodv6TeeaK_Ke",
         "name": "連續三明治平衡步道_02_忠實視角.jpg"
+       },
+       {
+        "id": "1uKkyx_M21Zd5WPxAm3XgaP-NG3y-bTzg",
+        "name": "連續三明治平衡步道_03_忠實視角v2比例修正.jpg"
+       },
+       {
+        "id": "11O5j6rEszNIrGbTh6La3a2VKNmy6cXpD",
+        "name": "連續三明治平衡步道_04_呈現視角v2比例修正.jpg"
        }
       ]
      }
