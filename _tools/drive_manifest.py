@@ -5,7 +5,7 @@
 
   py -3 _tools/drive_manifest.py [--wait 180] [--out edit/drive-manifest.json]
 
-隱私：不列入「修改前」資料夾（LINE 相簿原照）與檔名含「LINE_ALBUM／總覽／比對」的檔案，因為清單會放進公開倉庫。
+隱私：不列入「修改前」資料夾（若仍存在）、總覽／比對圖（含 00_總覽_*），以及沒有 AI 版本後綴（_v01 等）的原始真人照（LINE_ALBUM_*、原圖-*），因為清單會放進公開倉庫。
 
 做法：讀本機 Google Drive for Desktop 的中繼資料快取（只讀、複製一份來查，不改雲端、不改快取），
 找出資料夾「聰明動器材網頁」底下所有子資料夾與圖片。上傳後 Drive 需要一點時間同步才會有檔案代碼，
@@ -28,9 +28,22 @@ from pathlib import Path
 ROOT_NAME = "聰明動器材網頁"
 LOCAL_ROOT = Path(r"G:\我的雲端硬碟\聰明動") / ROOT_NAME
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
-# 隱私：清單會放進公開倉庫，所以不列入含真人原照的資料夾與檔案（「修改前」是 LINE 相簿原照；總覽／比對圖內含原照抽出的真人）
+# 隱私：清單會放進公開倉庫，所以不列入含真人原照的資料夾與檔案：
+# - 「修改前」子資料夾（防呆保留）
+# - 檔名含「總覽／比對」（含 00_總覽_*，內含原照抽出的真人）
+# - 未帶 AI 版本後綴（_v01、_v02…）的 LINE_ALBUM 或 原圖 檔案（原始真人照）
 EXCLUDE_FOLDERS = {"修改前"}
-EXCLUDE_NAME = re.compile(r"LINE_ALBUM|總覽|比對")
+EXCLUDE_ALWAYS = re.compile(r"總覽|比對")
+RAW_PREFIX = re.compile(r"LINE_ALBUM|原圖")
+AI_VERSION = re.compile(r"_v\d+(?:_|\.)")
+
+
+def is_excluded_name(name: str) -> bool:
+    if EXCLUDE_ALWAYS.search(name):
+        return True
+    if RAW_PREFIX.search(name) and not AI_VERSION.search(name):
+        return True
+    return False
 
 
 def drivefs_dir() -> Path:
@@ -73,7 +86,7 @@ def build(con) -> dict:
                 if (title or "") in EXCLUDE_FOLDERS:
                     continue
                 node["folders"].append(walk(csid, ccid, title or ""))
-            elif ((mime or "").lower().startswith("image/") or Path(title or "").suffix.lower() in IMAGE_EXT) and not EXCLUDE_NAME.search(title or ""):
+            elif ((mime or "").lower().startswith("image/") or Path(title or "").suffix.lower() in IMAGE_EXT) and not is_excluded_name(title or ""):
                 node["files"].append({"id": ccid, "name": title or ""})
         node["folders"].sort(key=lambda x: natural(x["name"]))
         node["files"].sort(key=lambda x: natural(x["name"]))
@@ -97,7 +110,7 @@ def local_images():
     out = set()
     if LOCAL_ROOT.exists():
         for p in LOCAL_ROOT.rglob("*"):
-            if p.is_file() and p.suffix.lower() in IMAGE_EXT and not EXCLUDE_NAME.search(p.name) and not (set(p.relative_to(LOCAL_ROOT).parts[:-1]) & EXCLUDE_FOLDERS):
+            if p.is_file() and p.suffix.lower() in IMAGE_EXT and not is_excluded_name(p.name) and not (set(p.relative_to(LOCAL_ROOT).parts[:-1]) & EXCLUDE_FOLDERS):
                 out.add((tuple(p.relative_to(LOCAL_ROOT).parts[:-1]), p.name))
     return out
 
