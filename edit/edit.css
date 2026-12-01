@@ -103,3 +103,8 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
  .mp-row img{grid-area:i;width:52px;height:52px}.mp-n{grid-area:n}.mp-b{grid-area:b}.mp-s{grid-area:s}
  .mp-un small{display:block;margin:0}
 }
+
+/* 關卡外框左上角的「第 N 關」標籤：告訴你整個關卡要點這裡選取 */
+.ed-on #plays > .play .ed-tag{position:absolute;left:22px;top:-13px;z-index:5;background:#d9552e;color:#fff;font-size:12px;font-weight:800;line-height:1;padding:6px 11px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.18);cursor:pointer;font-family:system-ui,"Noto Sans TC",sans-serif;letter-spacing:.5px}
+.ed-on #plays > .play.ed-sel .ed-tag{background:#ffc23d;color:#4a2d00}
+@media (max-width:760px){.ed-on #plays > .play .ed-tag{left:18px;font-size:12px;padding:6px 10px}}
