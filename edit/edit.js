@@ -1,36 +1,35 @@
-// 編輯測試版：教具與關卡內容都可以直接點著改。
-// 重要：這裡沒有連資料庫。所有修改只存在這台裝置的瀏覽器（localStorage），不會改到正式網站；
-// 照片不上傳，只記「Google 雲端硬碟分享連結」，圖片檔仍在 Google 雲端硬碟裡。
+// 編輯測試版 v2：畫面和正式的教具頁一模一樣，點到哪個元件，下面才跳出該元件的選項。
+// 重要：沒有連資料庫。所有修改只存在這台裝置的瀏覽器（localStorage）；照片不上傳，只記 Google 雲端硬碟分享連結。
 (() => {
   const KEY = "smartfunEditTest.v1";
+  const RESTORE = "smartfunEditRestore";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const clone = o => JSON.parse(JSON.stringify(o));
   const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
   // ───────── 儲存層 ─────────
   const Store = {
     data: { products: {}, plays: {}, updatedAt: null },
     undo: [],
-    load() {
-      try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = d; } catch { /* 瀏覽器不給存也能用，只是不會留住 */ }
-    },
-    save() {
-      this.data.updatedAt = new Date().toISOString();
-      try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
-      Ui.status();
-    },
+    load() { try { const d = JSON.parse(localStorage.getItem(KEY) || "null"); if (d && d.products && d.plays) this.data = d; } catch { /* 不給存也能用 */ } },
+    save() { this.data.updatedAt = new Date().toISOString(); try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* */ } Ui.status(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
     undoOne() { const s = this.undo.pop(); if (!s) return false; this.data = JSON.parse(s); this.save(); return true; },
-    resetAll() { this.snapshot(); this.data = { products: {}, plays: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
+    resetAll() { this.data = { products: {}, plays: {}, updatedAt: null }; try { localStorage.removeItem(KEY); } catch { /* */ } },
     exportJson() { return JSON.stringify({ app: "smartfun-edit-test", version: 1, ...this.data }, null, 2); },
     importJson(text) {
       const d = JSON.parse(text);
       if (!d || typeof d !== "object" || !d.products || !d.plays) throw new Error("格式不對：需要 products 與 plays");
-      this.snapshot(); this.data = { products: d.products, plays: d.plays, updatedAt: null }; this.save();
+      this.data = { products: d.products, plays: d.plays, updatedAt: null }; this.save();
     },
   };
+  // 復原需要跨頁面重新載入：把「上一步」存在 sessionStorage
+  const UNDO_KEY = "smartfunEditUndo";
+  const pushUndo = () => { try { const a = JSON.parse(sessionStorage.getItem(UNDO_KEY) || "[]"); a.push(JSON.stringify(Store.data)); while (a.length > 30) a.shift(); sessionStorage.setItem(UNDO_KEY, JSON.stringify(a)); } catch { /* */ } };
+  const popUndo = () => { try { const a = JSON.parse(sessionStorage.getItem(UNDO_KEY) || "[]"); const s = a.pop(); sessionStorage.setItem(UNDO_KEY, JSON.stringify(a)); return s ? JSON.parse(s) : null; } catch { return null; } };
 
-  // ───────── Google 雲端硬碟連結 → 可顯示的圖片網址 ─────────
+  // ───────── Google 雲端硬碟連結 → 圖片網址 ─────────
   const DRIVE_ID = [/drive\.google\.com\/file\/d\/([\w-]{20,})/, /drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([\w-]{20,})/, /lh3\.googleusercontent\.com\/d\/([\w-]{20,})/, /docs\.google\.com\/[^/]+\/d\/([\w-]{20,})/];
   function parsePhoto(raw) {
     const t = String(raw || "").trim();
@@ -43,201 +42,248 @@
   }
   const parsePhotos = text => String(text || "").split(/[\s,，]+/).filter(Boolean).map(parsePhoto);
 
-  // ───────── 資料取得（預設資料＋本機修改）─────────
+  // ───────── 資料（預設＋本機修改）─────────
   const baseProduct = id => PRODUCTS.find(p => p.id === id);
-  const playsOf = id => {
-    const o = Store.data.plays[id];
-    if (o) return o;
-    return (typeof PLAYS !== "undefined" && PLAYS[id] || []).map(pl => {
-      const c = clone(pl);
-      c.photos = c.photos?.length ? c.photos : (c.photo ? [c.photo] : []);
-      delete c.photo;
-      return c;
-    });
-  };
-  const ensurePlays = id => { if (!Store.data.plays[id]) Store.data.plays[id] = playsOf(id); return Store.data.plays[id]; };
+  const defaultPlays = id => (typeof PLAYS !== "undefined" && PLAYS[id] || []).map(pl => {
+    const c = clone(pl); c.photos = c.photos?.length ? c.photos : (c.photo ? [c.photo] : []); delete c.photo; return c;
+  });
+  const playsOf = id => Store.data.plays[id] || defaultPlays(id);
+  const ensurePlays = id => (Store.data.plays[id] ||= defaultPlays(id));
+  const productPatch = id => (Store.data.products[id] ||= {});
   const productOf = id => ({ ...clone(baseProduct(id) || {}), ...(Store.data.products[id] || {}) });
-  const setProduct = (id, patch) => { Store.data.products[id] = { ...(Store.data.products[id] || {}), ...patch }; Store.save(); };
-
-  // 套用到首頁：名稱、說明、封面、分類、玩法數
-  function applyOverlay() {
+  function applyOverlay() {   // 必須在頁面程式讀資料之前執行
     PRODUCTS.forEach(p => {
       const o = Store.data.products[p.id]; if (o) { Object.assign(p, o); if (o.cover) p.image = o.cover; }
-      if (Store.data.plays[p.id]) PLAYS[p.id] = Store.data.plays[p.id].map(x => ({ ...x }));
+      if (Store.data.plays[p.id]) PLAYS[p.id] = Store.data.plays[p.id].map(x => ({ type: "", age: [], limit: [], skills: [], props: [], steps: [], ...x }));
     });
   }
 
-  // ───────── 共用 UI ─────────
+  // ───────── 共用 UI（頂端細條、提示）─────────
   const Ui = {
-    toastTimer: null,
-    status() {
-      const el = $("#ed-status"); if (!el) return;
-      const t = Store.data.updatedAt ? new Date(Store.data.updatedAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : "";
-      el.textContent = t ? `已存在本機 ${t}` : "尚未修改";
+    timer: null,
+    status() { const el = $("#ed-status"); if (!el) return; const t = Store.data.updatedAt ? new Date(Store.data.updatedAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" }) : ""; el.textContent = t ? `已存在本機 ${t}` : ""; },
+    toast(msg, undo) {
+      let el = $("#ed-toast"); if (!el) { el = document.createElement("div"); el.id = "ed-toast"; document.body.appendChild(el); }
+      el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button" id="ed-undo-now">復原</button>' : ""}`; el.classList.add("show");
+      clearTimeout(this.timer); this.timer = setTimeout(() => el.classList.remove("show"), 4200);
+      if (undo) $("#ed-undo-now").onclick = () => doUndo();
     },
-    toast(msg, undoable) {
-      let el = $("#ed-toast");
-      if (!el) { el = document.createElement("div"); el.id = "ed-toast"; document.body.appendChild(el); }
-      el.innerHTML = `<span>${esc(msg)}</span>${undoable ? '<button type="button" id="ed-undo-now">復原</button>' : ""}`;
-      el.classList.add("show");
-      clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => el.classList.remove("show"), 4200);
-      if (undoable) $("#ed-undo-now").onclick = () => { if (Store.undoOne()) { el.classList.remove("show"); window.EditPage?.render(); } };
-    },
-    download(name, text) {
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    },
-    bar(onChange) {
+    download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); },
+    bar(afterChange, hint) {
       const bar = $("#ed-bar"); if (!bar) return;
-      bar.innerHTML = `<span class="ed-note">✏️ 編輯測試版・沒有連資料庫，修改只存在這台裝置</span><span id="ed-status" class="ed-st"></span>
-        <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入</button><button type="button" id="ed-reset" class="warn">全部重設</button></span>
+      bar.innerHTML = `<span class="ed-note">✏️ 編輯測試版${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}・沒連資料庫<span class="ed-h1">，修改只存在這台裝置</span></span><span id="ed-status" class="ed-st"></span>
+        <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
+        <div id="ed-menu" hidden><button type="button" id="ed-export">匯出 JSON</button><button type="button" id="ed-import">匯入 JSON</button><button type="button" id="ed-reset" class="warn">全部重設</button></div>
         <input type="file" id="ed-file" accept="application/json,.json" hidden>`;
-      $("#ed-undo").onclick = () => { if (Store.undoOne()) { onChange(); Ui.toast("已復原上一步"); } else Ui.toast("沒有可復原的步驟"); };
-      $("#ed-export").onclick = () => { Ui.download(`smartfun-edit-test-${new Date().toISOString().slice(0, 10)}.json`, Store.exportJson()); Ui.toast("已匯出 JSON（內容含 Drive 連結與文字）"); };
+      $("#ed-undo").onclick = () => doUndo();
+      $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };
+      document.addEventListener("click", e => { if (!e.target.closest("#ed-menu,#ed-more")) $("#ed-menu").hidden = true; });
+      $("#ed-export").onclick = () => { Ui.download(`smartfun-edit-test-${new Date().toISOString().slice(0, 10)}.json`, Store.exportJson()); Ui.toast("已匯出 JSON"); };
       $("#ed-import").onclick = () => $("#ed-file").click();
-      $("#ed-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { Store.importJson(await f.text()); onChange(); Ui.toast("已匯入"); } catch (err) { Ui.toast("匯入失敗：" + err.message); } e.target.value = ""; };
-      $("#ed-reset").onclick = () => { if (confirm("把所有教具與關卡的修改都清掉、回到原本內容？（可以按「復原」救回）")) { Store.resetAll(); onChange(); Ui.toast("已全部重設", true); } };
+      $("#ed-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { pushUndo(); Store.importJson(await f.text()); afterChange(); } catch (err) { Ui.toast("匯入失敗：" + err.message); } e.target.value = ""; };
+      $("#ed-reset").onclick = () => { if (confirm("把所有教具與關卡的修改都清掉、回到原本內容？（可以按「復原」救回）")) { pushUndo(); Store.resetAll(); afterChange(); } };
+      window.__afterChange = afterChange;
       Ui.status();
     },
   };
-
-  // ───────── 小元件 ─────────
-  const grow = el => { el.style.height = "auto"; el.style.height = el.scrollHeight + 2 + "px"; };
-  const chips = (arr, name, label) => `<div class="ed-chips" data-chips="${name}"><span class="ed-lbl">${esc(label)}</span>${(arr || []).map((t, i) => `<span class="ed-chip">${esc(t)}<button type="button" data-chip-del="${i}" aria-label="刪除 ${esc(t)}">×</button></span>`).join("")}<input type="text" data-chip-add="${name}" placeholder="＋ 新增，按 Enter" enterkeyhint="done"></div>`;
-  const photoStrip = (photos, key, base) => `<div class="ed-photos" data-photos="${key}">${(photos || []).map((src, i) => `<figure class="ed-ph"><img src="${esc(PHOTO(src, base))}" alt="照片 ${i + 1}" loading="lazy" data-ph-img><figcaption>
-      <button type="button" data-ph-left="${i}" ${i === 0 ? "disabled" : ""} aria-label="往前移">◀</button><button type="button" data-ph-del="${i}" class="del" aria-label="刪除這張照片">刪除</button><button type="button" data-ph-right="${i}" ${i === photos.length - 1 ? "disabled" : ""} aria-label="往後移">▶</button></figcaption></figure>`).join("")}
-    <div class="ed-ph add"><textarea rows="2" data-ph-new="${key}" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea><button type="button" data-ph-add="${key}">＋ 新增照片</button><small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small></div></div>`;
-
-  // ───────── 首頁（教具列表）─────────
-  function initHome() {
-    Store.load();
-    applyOverlay();           // 必須在 initCatalog 之前：把本機修改套到教具與玩法資料
-    Ui.bar(() => location.reload());
+  function doUndo() {
+    const prev = popUndo();
+    if (!prev) { Ui.toast("沒有可復原的步驟"); return; }
+    Store.data = prev; Store.save(); (window.__afterChange || (() => location.reload()))();
   }
 
-  // ───────── 教具編輯頁 ─────────
-  function initItem() {
-    Store.load();
-    const q = new URLSearchParams(location.search);
-    const id = q.get("id"), cat = q.get("cat") || "全部";
-    if (!baseProduct(id)) { $("#ed-root").innerHTML = `<p class="ed-empty">找不到這個教具。<a href="index.html">回編輯首頁</a></p>`; return; }
-    const root = $("#ed-root");
+  // ───────── 首頁 ─────────
+  function initHome() { Store.load(); applyOverlay(); Ui.bar(() => location.reload()); }
 
-    const render = () => {
-      const p = productOf(id), plays = playsOf(id);
-      document.title = `編輯：${p.name}｜聰明動 SMART FUN`;
-      const gallery = Array.isArray(p.photos) ? p.photos : [];
-      root.innerHTML = `
-      <a class="ed-back" href="index.html?cat=${encodeURIComponent(cat)}#catalog">← 回編輯首頁</a>
-      <section class="ed-prod">
-        <div class="ed-cover"><img src="${esc(IMG({ ...p, image: p.cover || p.image }, "../"))}" alt="${esc(p.name)}" data-ph-img>
-          <textarea rows="2" id="cover-new" placeholder="換封面：貼上 Google 雲端硬碟照片連結"></textarea><button type="button" id="cover-set">換封面</button>${Store.data.products[id]?.cover ? '<button type="button" id="cover-clear" class="ghost">還原封面</button>' : ""}</div>
-        <div class="ed-fields">
-          <label class="ed-f"><span>教具名稱</span><input id="p-name" value="${esc(p.name)}"></label>
-          <label class="ed-f"><span>一句話介紹</span><input id="p-tagline" value="${esc(p.tagline || "")}" placeholder="（選填）"></label>
-          <label class="ed-f"><span>說明</span><textarea id="p-desc" rows="3">${esc(p.desc || "")}</textarea></label>
-          <div class="ed-row"><label class="ed-f"><span>適合年齡</span><input id="p-age" value="${esc(p.age || "")}"></label>
-            <label class="ed-f"><span>分類</span><select id="p-cat">${CATS.map(c => `<option ${c === p.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
-          ${chips(p.skills, "p-skills", "訓練能力")}
-          ${Array.isArray(baseProduct(id).photos) ? `<div class="ed-sub"><b>教具照片</b>${photoStrip(gallery, "prod", "../")}</div>` : ""}
-          ${Array.isArray(p.safety) ? `<div class="ed-sub"><b>安全提醒</b>${listEditor(p.safety, "p-safety")}</div>` : ""}
-        </div>
-      </section>
-      <section class="ed-plays">
-        <div class="ed-ph-head"><h2>玩法／關卡 <small>${plays.length} 個</small></h2><button type="button" id="play-add" class="ed-primary">＋ 新增關卡</button></div>
-        ${plays.map((pl, i) => playCard(pl, i, plays.length)).join("") || '<p class="ed-empty">這個教具還沒有關卡，按「新增關卡」開始。</p>'}
-      </section>`;
-      root.querySelectorAll("textarea").forEach(t => { grow(t); t.addEventListener("input", () => grow(t)); });
-      Ui.bar(render);
-      bind(p);
+  // ───────── 教具頁（畫面照原樣，點選才出現選項）─────────
+  function initItemEditor() {
+    Store.load(); applyOverlay();                 // 先改資料，原本的教具頁程式就會畫出修改後的內容
+    const id = new URLSearchParams(location.search).get("id") || PRODUCTS[0].id;
+    document.addEventListener("DOMContentLoaded", () => setup(id));
+  }
+
+  function setup(id) {
+    Ui.bar(() => location.reload(), "點文字、照片或關卡就能修改");
+    const body = document.body; body.classList.add("ed-on");
+    // 底部選項列與照片連結面板
+    const tb = document.createElement("div"); tb.id = "ed-tb"; tb.hidden = true; body.appendChild(tb);
+    const sheet = document.createElement("div"); sheet.id = "ed-sheet"; sheet.hidden = true; body.appendChild(sheet);
+
+    let sel = null;     // { kind, el, label, ...定位資訊 }
+    const cards = () => $$("#plays > .play");
+    const mut = fn => { pushUndo(); fn(); Store.save(); };
+    const reloadWith = desc => { try { sessionStorage.setItem(RESTORE, JSON.stringify({ y: scrollY, desc })); } catch { /* */ } location.reload(); };
+    const photoIndexOf = card => { const imgs = $$(".gallery-image", card); const i = imgs.findIndex(x => x.classList.contains("on")); return Math.max(0, i); };
+    const showPhoto = (card, n) => {   // 和原本相簿切換一致
+      const imgs = $$(".gallery-image", card); if (!imgs.length) return;
+      n = Math.min(Math.max(n, 0), imgs.length - 1);
+      imgs.forEach((x, i) => x.classList.toggle("on", i === n));
+      $$(".gallery-dot", card).forEach((d, i) => d.classList.toggle("on", i === n));
+      const c = $(".gallery-count", card); if (c) c.textContent = `${n + 1} / ${imgs.length}`;
     };
-    window.EditPage = { render };
 
-    const listEditor = (arr, name) => `<ol class="ed-list" data-list="${name}">${arr.map((t, i) => `<li><textarea rows="1" data-list-item="${i}">${esc(t)}</textarea><span class="ed-ls"><button type="button" data-list-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="上移">↑</button><button type="button" data-list-down="${i}" ${i === arr.length - 1 ? "disabled" : ""} aria-label="下移">↓</button><button type="button" data-list-del="${i}" class="del" aria-label="刪除這一條">×</button></span></li>`).join("")}</ol><button type="button" class="ed-mini" data-list-add="${name}">＋ 新增一條</button>`;
-
-    const playCard = (pl, i, n) => `<article class="ed-play" data-play="${i}">
-      <header><span class="ed-no">第 ${i + 1} 關</span><input class="ed-pname" data-pf="name" value="${esc(pl.name)}" aria-label="關卡名稱">
-        <span class="ed-ls"><button type="button" data-play-up="${i}" ${i === 0 ? "disabled" : ""} aria-label="關卡上移">↑</button><button type="button" data-play-down="${i}" ${i === n - 1 ? "disabled" : ""} aria-label="關卡下移">↓</button><button type="button" data-play-dup="${i}" aria-label="複製關卡">複製</button><button type="button" data-play-del="${i}" class="del" aria-label="刪除關卡">刪除</button></span></header>
-      ${photoStrip(pl.photos || [], "play-" + i, "../")}
-      <label class="ed-f"><span>簡介</span><textarea rows="2" data-pf="intro">${esc(pl.intro || "")}</textarea></label>
-      <div class="ed-sub"><b>步驟</b>${listEditor(pl.steps || [], "steps-" + i)}</div>
-      <label class="ed-f"><span>安全提醒</span><textarea rows="2" data-pf="safety">${esc(pl.safety || "")}</textarea></label>
-      <div class="ed-row"><label class="ed-f"><span>比較簡單的做法</span><textarea rows="2" data-pf="easier">${esc(pl.easier || "")}</textarea></label>
-        <label class="ed-f"><span>比較難的做法</span><textarea rows="2" data-pf="harder">${esc(pl.harder || "")}</textarea></label></div>
-      ${chips(pl.skills, "skills-" + i, "訓練能力")}${chips(pl.props, "props-" + i, "需要準備")}${chips(pl.limit, "limit-" + i, "注意條件")}
-    </article>`;
-
-    // 通用：把「路徑」對到實際陣列／欄位
-    const arrFor = (key) => {
-      let m;
-      if (key === "prod") { const p = Store.data.products[id] ||= {}; if (!Array.isArray(p.photos)) p.photos = clone(productOf(id).photos || []); return p.photos; }
-      if ((m = key.match(/^play-(\d+)$/))) { const pl = ensurePlays(id)[+m[1]]; return pl.photos ||= []; }
-      if ((m = key.match(/^steps-(\d+)$/))) { const pl = ensurePlays(id)[+m[1]]; return pl.steps ||= []; }
-      if ((m = key.match(/^(skills|props|limit)-(\d+)$/))) { const pl = ensurePlays(id)[+m[2]]; return pl[m[1]] ||= []; }
-      if (key === "p-skills") { const p = Store.data.products[id] ||= {}; if (!Array.isArray(p.skills)) p.skills = clone(productOf(id).skills || []); return p.skills; }
-      if (key === "p-safety") { const p = Store.data.products[id] ||= {}; if (!Array.isArray(p.safety)) p.safety = clone(productOf(id).safety || []); return p.safety; }
+    // ----- 從點到的元素找出「是哪個元件」 -----
+    function findTarget(el) {
+      const play = el.closest("#plays > .play");
+      if (play) {
+        const idx = cards().indexOf(play), n = idx + 1;
+        if (el.closest("h3")) return { kind: "ptext", idx, f: "name", el: $("h3", play), label: `第 ${n} 關・關卡名稱` };
+        if (el.closest("p.in")) return { kind: "ptext", idx, f: "intro", el: $("p.in", play), label: `第 ${n} 關・簡介` };
+        const det = el.closest(".detail");
+        if (det) {
+          const li = el.closest("li"), ol = li && li.closest("ol");
+          if (ol) { const s = $$("li", ol).indexOf(li); return { kind: "step", idx, s, el: li, label: `第 ${n} 關・步驟 ${s + 1}` }; }
+          if (li) { const t = li.textContent.trim(); const f = t.startsWith("簡單") ? "easier" : t.startsWith("挑戰") ? "harder" : null; if (f) return { kind: "dtext", idx, f, el: li, label: `第 ${n} 關・${f === "easier" ? "簡單一點" : "挑戰一點"}` }; }
+          const p = el.closest("p"); if (p) { const h = p.previousElementSibling?.textContent.trim(); const f = h === "安全提醒" ? "safety" : h === "訓練能力" ? "skills" : null; if (f) return { kind: "dtext", idx, f, el: p, label: `第 ${n} 關・${f === "safety" ? "安全提醒" : "訓練能力"}` }; }
+          return null;
+        }
+        if (el.closest("button")) return null;
+        if (el.closest(".im")) { const ph = photoIndexOf(play); return { kind: "photo", idx, ph, el: $(".im", play), label: `第 ${n} 關・照片 ${ph + 1}` }; }
+        return { kind: "play", idx, el: play, label: `第 ${n} 關` };
+      }
+      if (el.closest("#name") || el.closest("#tagline") || el.closest("#desc")) {
+        const sub = el.closest("#tagline") ? "tagline" : el.closest("#desc") ? "desc" : "name";
+        return { kind: "ptxt", f: sub, el: $("#" + sub), label: sub === "name" ? "教具名稱" : sub === "tagline" ? "一句話介紹" : "說明" };
+      }
+      const fact = el.closest("#facts .f");
+      if (fact && $$("#facts .f").indexOf(fact) === 1) return { kind: "ptxt", f: "age", el: $("b", fact), label: "適合年齡" };
+      if (el.closest(".frame, #viewer")) return { kind: "cover", el: $(".frame"), label: "教具封面照片" };
       return null;
-    };
-    const mutate = fn => { Store.snapshot(); fn(); Store.save(); };
-
-    function bind(p) {
-      // 教具欄位
-      const bindField = (sel, key) => { const el = $(sel, root); el?.addEventListener("change", () => setProduct(id, { [key]: el.value.trim() })); };
-      [["#p-name", "name"], ["#p-tagline", "tagline"], ["#p-desc", "desc"], ["#p-age", "age"], ["#p-cat", "cat"]].forEach(([s, k]) => {
-        const el = $(s, root); if (!el) return;
-        el.addEventListener("focus", () => Store.snapshot());
-        el.addEventListener("change", () => { setProduct(id, { [k]: el.value.trim() }); });
-      });
-      // 封面
-      $("#cover-set", root)?.addEventListener("click", () => {
-        const r = parsePhotos($("#cover-new", root).value).filter(Boolean)[0];
-        if (!r || r.error) return Ui.toast(r?.error || "請先貼上照片連結");
-        mutate(() => { Store.data.products[id] = { ...(Store.data.products[id] || {}), cover: r.src }; }); render(); Ui.toast("已換封面", true);
-      });
-      $("#cover-clear", root)?.addEventListener("click", () => { mutate(() => { delete Store.data.products[id].cover; }); render(); Ui.toast("已還原封面", true); });
-
-      // 關卡欄位（名稱、簡介、安全、難易）
-      root.querySelectorAll("[data-play] [data-pf]").forEach(el => {
-        const idx = +el.closest("[data-play]").dataset.play, f = el.dataset.pf;
-        el.addEventListener("focus", () => Store.snapshot());
-        el.addEventListener("change", () => { ensurePlays(id)[idx][f] = el.value.trim(); Store.save(); const no = el.closest("[data-play]").querySelector(".ed-no"); if (no) no.textContent = `第 ${idx + 1} 關`; });
-      });
-      // 步驟／安全提醒清單
-      root.querySelectorAll("[data-list-item]").forEach(el => {
-        const key = el.closest("[data-list]").dataset.list, i = +el.dataset.listItem;
-        el.addEventListener("focus", () => Store.snapshot());
-        el.addEventListener("change", () => { arrFor(key)[i] = el.value.trim(); Store.save(); });
-      });
-      root.querySelectorAll("[data-list-add]").forEach(b => b.addEventListener("click", () => { mutate(() => arrFor(b.dataset.listAdd).push("")); render(); const ol = $(`[data-list="${b.dataset.listAdd}"]`, root); ol?.querySelector("li:last-child textarea")?.focus(); }));
-      root.querySelectorAll("[data-list-del]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-list]").dataset.list; mutate(() => arrFor(key).splice(+b.dataset.listDel, 1)); render(); Ui.toast("已刪除一條", true); }));
-      const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
-      root.querySelectorAll("[data-list-up]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-list]").dataset.list; mutate(() => move(arrFor(key), +b.dataset.listUp, -1)); render(); }));
-      root.querySelectorAll("[data-list-down]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-list]").dataset.list; mutate(() => move(arrFor(key), +b.dataset.listDown, 1)); render(); }));
-      // 標籤
-      root.querySelectorAll("[data-chip-add]").forEach(inp => inp.addEventListener("keydown", e => {
-        if (e.key !== "Enter") return; e.preventDefault(); const v = inp.value.trim(); if (!v) return;
-        const key = inp.dataset.chipAdd; mutate(() => arrFor(key).push(v)); render();
-      }));
-      root.querySelectorAll("[data-chip-del]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-chips]").dataset.chips; mutate(() => arrFor(key).splice(+b.dataset.chipDel, 1)); render(); Ui.toast("已刪除", true); }));
-      // 照片
-      root.querySelectorAll("[data-ph-add]").forEach(b => b.addEventListener("click", () => {
-        const key = b.dataset.phAdd, box = b.closest(".ed-photos"), ta = box.querySelector("[data-ph-new]");
-        const rs = parsePhotos(ta.value); if (!rs.length) return Ui.toast("請先貼上照片連結");
-        const bad = rs.find(r => r.error); if (bad) return Ui.toast(bad.error);
-        mutate(() => arrFor(key).push(...rs.map(r => r.src))); render(); Ui.toast(`已新增 ${rs.length} 張照片`, true);
-      }));
-      root.querySelectorAll("[data-ph-del]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-photos]").dataset.photos; mutate(() => arrFor(key).splice(+b.dataset.phDel, 1)); render(); Ui.toast("已刪除照片（雲端硬碟的檔案不受影響）", true); }));
-      root.querySelectorAll("[data-ph-left]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-photos]").dataset.photos; mutate(() => move(arrFor(key), +b.dataset.phLeft, -1)); render(); }));
-      root.querySelectorAll("[data-ph-right]").forEach(b => b.addEventListener("click", () => { const key = b.closest("[data-photos]").dataset.photos; mutate(() => move(arrFor(key), +b.dataset.phRight, 1)); render(); }));
-      root.querySelectorAll("img[data-ph-img]").forEach(img => img.addEventListener("error", () => { if (!img.dataset.bad) { img.dataset.bad = 1; img.classList.add("broken"); img.alt = "看不到這張照片：請確認雲端硬碟分享設成「知道連結的人可檢視」"; } }));
-      // 關卡增刪移
-      $("#play-add", root)?.addEventListener("click", () => { mutate(() => ensurePlays(id).push({ name: "新關卡", photos: [], intro: "", steps: [""], safety: "", easier: "", harder: "", skills: [], props: [], limit: [] })); render(); const last = root.querySelector(".ed-play:last-of-type .ed-pname"); last?.focus(); last?.select(); });
-      root.querySelectorAll("[data-play-del]").forEach(b => b.addEventListener("click", () => { const i = +b.dataset.playDel, pl = ensurePlays(id)[i]; if (!confirm(`刪除第 ${i + 1} 關「${pl.name}」？（可以按「復原」救回）`)) return; mutate(() => ensurePlays(id).splice(i, 1)); render(); Ui.toast("已刪除關卡", true); }));
-      root.querySelectorAll("[data-play-dup]").forEach(b => b.addEventListener("click", () => { const i = +b.dataset.playDup; mutate(() => { const arr = ensurePlays(id), c = clone(arr[i]); c.name += "（複製）"; arr.splice(i + 1, 0, c); }); render(); Ui.toast("已複製關卡", true); }));
-      root.querySelectorAll("[data-play-up]").forEach(b => b.addEventListener("click", () => { mutate(() => move(ensurePlays(id), +b.dataset.playUp, -1)); render(); }));
-      root.querySelectorAll("[data-play-down]").forEach(b => b.addEventListener("click", () => { mutate(() => move(ensurePlays(id), +b.dataset.playDown, 1)); render(); }));
     }
-    render();
+
+    // ----- 選取與選項列 -----
+    function clearSel() { if (sel) { sel.el.classList.remove("ed-sel"); if (sel.el.isContentEditable) commitText(sel, true); } sel = null; tb.hidden = true; closeSheet(); }
+    function select(d) {
+      if (sel && sel.el === d.el) return;
+      clearSel(); sel = d; d.el.classList.add("ed-sel");
+      renderTb(); if (d.el.getBoundingClientRect().bottom > innerHeight - 120 || d.el.getBoundingClientRect().top < 40) d.el.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    const btn = (key, text, cls = "") => `<button type="button" data-a="${key}" class="${cls}">${text}</button>`;
+    function renderTb() {
+      const d = sel; if (!d) return; let b = "";
+      const total = playsOf(id).length;
+      if (d.kind === "ptext" || d.kind === "ptxt" || d.kind === "dtext") b = btn("edit", "✎ 編輯文字");
+      if (d.kind === "ptxt" && d.f === "name") b += btn("edit-tagline", "✎ 一句話介紹") + btn("edit-desc", "✎ 說明");
+      if (d.kind === "step") b = btn("edit", "✎ 編輯") + btn("up", "↑", d.s === 0 ? "off" : "") + btn("down", "↓") + btn("add", "＋ 下面加一步") + btn("del", "🗑 刪除", "danger");
+      if (d.kind === "photo") { const n = (playsOf(id)[d.idx]?.photos || []).length; b = btn("left", "◀", d.ph === 0 ? "off" : "") + btn("right", "▶", d.ph >= n - 1 ? "off" : "") + btn("addphoto", "＋ 新增照片") + (n ? btn("delphoto", "🗑 刪除這張", "danger") : ""); }
+      if (d.kind === "play") b = btn("up", "↑ 上移", d.idx === 0 ? "off" : "") + btn("down", "↓ 下移", d.idx >= total - 1 ? "off" : "") + btn("dup", "⧉ 複製") + btn("addplay", "＋ 新增關卡") + btn("del", "🗑 刪除", "danger");
+      if (d.kind === "cover") b = btn("setcover", "🖼 更換封面") + (Store.data.products[id]?.cover ? btn("clearcover", "還原封面") : "");
+      tb.innerHTML = `<span class="ed-tl">${esc(d.label)}</span><span class="ed-tbtn">${b}</span><button type="button" data-a="close" class="x" aria-label="取消選取">✕</button>`;
+      tb.hidden = false;
+    }
+
+    // ----- 文字編輯 -----
+    function fieldValue(d) {
+      const p = d.kind === "ptext" || d.kind === "dtext" ? playsOf(id)[d.idx] : null;
+      if (d.kind === "ptxt") return d.f === "age" ? productOf(id).age : productOf(id)[d.f];
+      if (d.kind === "ptext") return p[d.f];
+      if (d.kind === "dtext") return d.f === "skills" ? (p.skills || []).join("、") : p[d.f];
+      if (d.kind === "step") return playsOf(id)[d.idx].steps[d.s];
+    }
+    function startEdit(d) {
+      const el = d.el; el.dataset.orig = el.textContent;
+      if (d.kind === "dtext" && (d.f === "easier" || d.f === "harder")) { el.dataset.prefix = d.f === "easier" ? "簡單一點：" : "挑戰一點："; el.textContent = fieldValue(d) || ""; }
+      el.contentEditable = "true"; el.focus();
+      const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
+    function commitText(d, silent) {
+      const el = d.el; if (!el.isContentEditable) return;
+      el.contentEditable = "false";
+      const val = el.textContent.replace(/\s+\n/g, "\n").trim();
+      const prefix = el.dataset.prefix; delete el.dataset.prefix;
+      if (val === (fieldValue(d) || "").trim() && !prefix) { el.textContent = el.dataset.orig; return; }
+      mut(() => {
+        if (d.kind === "ptxt") { const k = d.f; productPatch(id)[k] = val; }
+        else if (d.kind === "ptext") ensurePlays(id)[d.idx][d.f] = val;
+        else if (d.kind === "step") ensurePlays(id)[d.idx].steps[d.s] = val;
+        else if (d.kind === "dtext") { const p = ensurePlays(id)[d.idx]; if (d.f === "skills") p.skills = val.split(/[、,，\s]+/).filter(Boolean); else p[d.f] = val; }
+      });
+      if (prefix) el.innerHTML = `<b>${esc(prefix)}</b>${esc(val)}`; else el.textContent = d.f === "skills" ? val : val;
+      if (!silent) Ui.toast("已儲存", true);
+    }
+
+    // ----- 照片連結面板 -----
+    function openSheet(title, onAdd) {
+      sheet.innerHTML = `<div class="ed-sh"><b>${esc(title)}</b><textarea rows="3" placeholder="貼上 Google 雲端硬碟照片的分享連結（可一次貼多個）"></textarea>
+        <small>照片不上傳：只記連結，檔案仍在雲端硬碟。要設成「知道連結的人可檢視」才看得到。</small><div class="ed-shb"><button type="button" data-s="cancel">取消</button><button type="button" data-s="ok" class="ok">新增</button></div></div>`;
+      sheet.hidden = false; const ta = $("textarea", sheet); setTimeout(() => ta.focus(), 50);
+      sheet.onclick = e => {
+        const a = e.target.closest("[data-s]")?.dataset.s; if (e.target === sheet || a === "cancel") return closeSheet();
+        if (a === "ok") { const rs = parsePhotos(ta.value); if (!rs.length) return Ui.toast("請先貼上照片連結"); const bad = rs.find(r => r.error); if (bad) return Ui.toast(bad.error); closeSheet(); onAdd(rs.map(r => r.src)); }
+      };
+    }
+    function closeSheet() { sheet.hidden = true; sheet.innerHTML = ""; }
+
+    // ----- 動作 -----
+    const move = (arr, i, d) => { const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+    const blankPlay = () => ({ name: "新關卡", photos: [], intro: "", steps: [""], safety: "", easier: "", harder: "", skills: [], props: [], limit: [], type: "", age: [] });
+    function act(a) {
+      const d = sel; if (!d) return;
+      if (a === "close") return clearSel();
+      if (a === "edit") return startEdit(d);
+      if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); return startEdit(sel); }
+      const P = () => ensurePlays(id);
+      if (d.kind === "play") {
+        if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return reloadWith({ kind: "play", idx: d.idx - 1 }); }
+        if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
+        if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
+        if (a === "addplay") { mut(() => P().splice(d.idx + 1, 0, blankPlay())); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
+        if (a === "del") { const pl = P()[d.idx]; if (!confirm(`刪除第 ${d.idx + 1} 關「${pl.name}」？（可以按「復原」救回）`)) return; mut(() => P().splice(d.idx, 1)); return reloadWith({ kind: "none" }); }
+      }
+      if (d.kind === "photo") {
+        const arr = () => (P()[d.idx].photos ||= []);
+        if (a === "left" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1 }); }
+        if (a === "right" && d.ph < arr().length - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1 }); }
+        if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
+        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); });
+      }
+      if (d.kind === "step") {
+        const arr = () => P()[d.idx].steps;
+        if (a === "up" && d.s > 0) { mut(() => move(arr(), d.s, -1)); return reloadWith({ kind: "step", idx: d.idx, s: d.s - 1 }); }
+        if (a === "down" && d.s < arr().length - 1) { mut(() => move(arr(), d.s, 1)); return reloadWith({ kind: "step", idx: d.idx, s: d.s + 1 }); }
+        if (a === "add") { mut(() => arr().splice(d.s + 1, 0, "（新步驟，點一下編輯）")); return reloadWith({ kind: "step", idx: d.idx, s: d.s + 1 }); }
+        if (a === "del") { mut(() => arr().splice(d.s, 1)); return reloadWith({ kind: "play", idx: d.idx, open: true }); }
+      }
+      if (d.kind === "cover") {
+        if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); reloadWith({ kind: "cover" }); });
+        if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); return reloadWith({ kind: "cover" }); }
+      }
+    }
+
+    // ----- 事件 -----
+    tb.addEventListener("click", e => { const a = e.target.closest("button")?.dataset.a; if (a && !e.target.closest(".off")) act(a); });
+    document.addEventListener("click", e => {
+      if (e.target.closest("#ed-tb,#ed-sheet,#ed-bar,#ed-toast,#ed-menu")) return;
+      if (e.target.closest("[data-gallery-step],.gallery-dot,.more,.sf-menu-toggle,#sf-mobile-drawer,.rel,.crumb a,a.logo,nav.main a")) return;   // 原本的功能照舊
+      if (sel && sel.el.isContentEditable && sel.el.contains(e.target)) return;
+      const d = findTarget(e.target);
+      if (d) { e.preventDefault(); e.stopPropagation(); select(d); } else clearSel();
+    }, true);
+    document.addEventListener("keydown", e => {
+      if (!sel || !sel.el.isContentEditable) return;
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sel.el.blur(); }
+      if (e.key === "Escape") { sel.el.textContent = sel.el.dataset.orig; sel.el.contentEditable = "false"; clearSel(); }
+    });
+    document.addEventListener("focusout", e => { if (sel && e.target === sel.el && sel.el.isContentEditable) { commitText(sel); renderTb(); } });
+    $$(".viewer-photo, .gallery-image").forEach(img => img.addEventListener("error", () => { img.alt = "看不到這張照片：請確認雲端硬碟分享設成「知道連結的人可檢視」"; }));
+
+    // ----- 重新載入後，回到剛剛的位置並重新選取 -----
+    try {
+      const r = JSON.parse(sessionStorage.getItem(RESTORE) || "null"); sessionStorage.removeItem(RESTORE);
+      if (r) {
+        const d = r.desc || {}, card = d.idx != null ? cards()[d.idx] : null;
+        if (card && (d.kind === "step" || d.open)) $(".more", card)?.click();
+        if (card && d.kind === "photo") showPhoto(card, d.ph);
+        let target = null;
+        if (d.kind === "play" && card) target = { kind: "play", idx: d.idx, el: card, label: `第 ${d.idx + 1} 關` };
+        else if (d.kind === "photo" && card) target = { kind: "photo", idx: d.idx, ph: d.ph, el: $(".im", card), label: `第 ${d.idx + 1} 關・照片 ${d.ph + 1}` };
+        else if (d.kind === "step" && card) { const li = $$(".detail ol li", card)[d.s]; if (li) target = { kind: "step", idx: d.idx, s: d.s, el: li, label: `第 ${d.idx + 1} 關・步驟 ${d.s + 1}` }; }
+        else if (d.kind === "cover") target = { kind: "cover", el: $(".frame"), label: "教具封面照片" };
+        scrollTo(0, r.y || 0);
+        if (target) { sel = target; target.el.classList.add("ed-sel"); renderTb(); }
+      }
+    } catch { /* */ }
   }
 
-  window.SmartFunEdit = { Store, parsePhoto, parsePhotos, initHome, initItem, esc };
+  window.SmartFunEdit = { Store, parsePhoto, parsePhotos, initHome, initItemEditor, esc };
 })();
