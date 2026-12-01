@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-01T21:40:44+0800",
+ "generatedAt": "2026-12-01T23:20:39+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -293,6 +293,56 @@
        {
         "id": "1Y63xKW-kFxWAoQ__16mEodv6TeeaK_Ke",
         "name": "連續三明治平衡步道_02_忠實視角.jpg"
+       }
+      ]
+     }
+    ],
+    "files": []
+   },
+   {
+    "id": "1UGtzAohSlVwq1N2CapCwrXyTyT7ojCTV",
+    "name": "聰明搖滾圈",
+    "folders": [
+     {
+      "id": "1a76QsKvdWjB22jzg13QHelE-NcIM384E",
+      "name": "修改後",
+      "folders": [],
+      "files": [
+       {
+        "id": "1gyl2EmWWaJLTeD4exH42o6Kc4sX42yEP",
+        "name": "S型小路_01_呈現視角.jpg"
+       },
+       {
+        "id": "14BUC7W_4pwXLpZ-F27FA73L3aXumsqg1",
+        "name": "大家來套圈_01_呈現視角.jpg"
+       },
+       {
+        "id": "1VPmkElamTkBTYXo8KU_lc9ILD3i1BidM",
+        "name": "彩虹梯_01_呈現視角.jpg"
+       },
+       {
+        "id": "1PmfjyFoyecLxcTlDiakDwkvmotqjEGgv",
+        "name": "推滾筒_01_呈現視角.jpg"
+       },
+       {
+        "id": "1TbOEHB-nLrvr1o-jcAxbRAA5FAuVQAJ_",
+        "name": "搖搖船_01_呈現視角.jpg"
+       },
+       {
+        "id": "1e_fyA8aaoWJ6rgssKqFFxs1B5ENaWLPK",
+        "name": "繞柱子_01_呈現視角.jpg"
+       },
+       {
+        "id": "1-9t7cPU9_bW58XX8bOyJ6Lrufhp_ecf8",
+        "name": "繞柱子_02_候選版A.jpg"
+       },
+       {
+        "id": "17emli06OKi_26N-InFDNN2spQ7DS1xkL",
+        "name": "繞柱子_03_候選版B.jpg"
+       },
+       {
+        "id": "1OoYexnStJzxSZBSXwEUeIIR91_PRNSo9",
+        "name": "鑽山洞_01_呈現視角.jpg"
        }
       ]
      }
