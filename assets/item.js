@@ -112,6 +112,7 @@ export function initItem(cfg = {}) {
     if (moreBtn) { moreBtn.hidden = !(collapsed && list.length > showN); moreBtn.textContent = `看全部 ${list.length} 種玩法 ↓`; }
   }
   if (moreBtn) moreBtn.addEventListener("click", () => { collapsed = false; draw(); });
+  window.__sfRedrawPlays = list => { plays.splice(0, plays.length, ...list); draw(); };   // 給編輯頁用：資料改完後就地重畫，不用重新載入
   if (playsEl) playsEl.addEventListener("click", e => {
     const galleryButton = e.target.closest("[data-gallery-step]");
     if (galleryButton) {

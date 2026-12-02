@@ -77,7 +77,8 @@
   function doUndo() {
     const prev = popUndo();
     if (!prev) { Ui.toast("沒有可復原的步驟"); return; }
-    Store.data = prev; Store.save(); window.SmartFunCloud?.flush().then(ok => { if (ok) (window.__afterChange || (() => location.reload()))(); });
+    const sameProducts = JSON.stringify(prev.products) === JSON.stringify(Store.data.products);   // 只動到關卡就地重畫，動到教具文字／封面才整頁重載
+    Store.data = prev; Store.save(); window.SmartFunCloud?.flush().then(ok => { if (!ok) return; if (sameProducts && window.__redrawAfterUndo) window.__redrawAfterUndo(); else (window.__afterChange || (() => location.reload()))(); });
   }
 
   // ----- 從雲端硬碟「聰明動器材網頁」資料夾挑照片（不用打字）-----
@@ -189,6 +190,24 @@
     let sel = null;     // { kind, el, label, ...定位資訊 }
     const cards = () => $$("#plays > .play");
     const mut = fn => { pushUndo(); fn(); Store.save(); };
+    // 關卡區就地重畫（不重新載入畫面）：資料改完後，請教具頁程式用最新資料重畫，再補回編輯用的標籤與選取
+    const redrawPlays = desc => {
+      if (!window.__sfRedrawPlays) return location.reload();   // 保險：沒有重畫功能就退回整頁重新載入
+      const open = [], views = {};
+      cards().forEach((c, i) => { if ($(".detail", c) && !$(".detail", c).hidden) open.push(i); const v = photoIndexOf(c); if (v) views[i] = v; });
+      if (sel) { sel.el.classList.remove("ed-sel"); sel = null; tb.hidden = true; }
+      closeSheet();
+      window.__sfRedrawPlays(ensurePlays(id).map(x => ({ type: "", age: [], limit: [], skills: [], props: [], steps: [], ...clone(x) })));
+      open.forEach(i => { const c = cards()[i]; if (c && $(".detail", c)?.hidden) $(".more", c)?.click(); });
+      Object.entries(views).forEach(([i, v]) => { const c = cards()[+i]; if (c) showPhoto(c, v); });
+      markEditable();
+      const fb = $$("#facts .f b").find(b => /種玩法|整理中/.test(b.textContent)); if (fb) fb.textContent = playsOf(id).length ? playsOf(id).length + " 種玩法" : "整理中";
+      const c = desc && desc.idx >= 0 ? cards()[desc.idx] : null;
+      if (c) select({ kind: "play", idx: desc.idx, el: c, label: `第 ${desc.idx + 1} 關` });
+    };
+    window.__redrawAfterUndo = () => redrawPlays(null);
+    // 教具封面就地換圖
+    const refreshCover = () => { const pp = PRODUCTS.find(x => x.id === id), cv = (Store.data.products[id] || {}).cover; pp.image = cv || (BASE_PRODUCTS.find(x => x.id === id) || {}).image; const im = $(".viewer-photo"); if (im) { im.removeAttribute("data-v-up"); im.src = IMG(pp, "../"); } };
     const reloadWith = desc => {
       const open = [], views = {};
       cards().forEach((c, i) => { if ($(".detail", c) && !$(".detail", c).hidden) open.push(i); const v = photoIndexOf(c); if (v) views[i] = v; });
@@ -411,11 +430,11 @@
       const P = () => ensurePlays(id);
       if (d.kind === "play") {
         if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); return renderTb(); }   // 不用重新載入畫面
-        if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return reloadWith({ kind: "play", idx: d.idx - 1 }); }
-        if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
-        if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
-        if (a === "addplay") { mut(() => P().splice(d.idx + 1, 0, blankPlay())); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
-        if (a === "del") { const pl = P()[d.idx]; if (!confirm(`刪除第 ${d.idx + 1} 關「${pl.name}」？（可以按「復原」救回）`)) return; mut(() => P().splice(d.idx, 1)); return reloadWith({ kind: "none" }); }
+        if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return redrawPlays({ idx: d.idx - 1 }); }
+        if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return redrawPlays({ idx: d.idx + 1 }); }
+        if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return redrawPlays({ idx: d.idx + 1 }); }
+        if (a === "addplay") { mut(() => P().splice(d.idx + 1, 0, blankPlay())); return redrawPlays({ idx: d.idx + 1 }); }
+        if (a === "del") { const pl = P()[d.idx]; if (!confirm(`刪除第 ${d.idx + 1} 關「${pl.name}」？（可以按「復原」救回）`)) return; mut(() => P().splice(d.idx, 1)); return redrawPlays(null); }
       }
       if (d.kind === "photo") {
         const arr = () => (P()[d.idx].photos ||= []);
@@ -441,8 +460,8 @@
         if (a === "del") { mut(() => arr().splice(d.s, 1)); d.el.remove(); sel = null; return select({ kind: "play", idx: d.idx, el: card, label: `第 ${d.idx + 1} 關` }); }
       }
       if (d.kind === "cover") {
-        if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); reloadWith({ kind: "cover" }); });
-        if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); return reloadWith({ kind: "cover" }); }
+        if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); refreshCover(); renderTb(); });
+        if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); refreshCover(); return renderTb(); }
       }
     }
 
