@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-02T18:32:28+0800",
+ "generatedAt": "2026-12-02T19:29:36+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -254,6 +254,41 @@
      {
       "id": "1S0YAW0KecAL7_KiO-SQsuS50i5CQxnLB",
       "name": "LINE_ALBUM_敲敲板_261201_6_v04_呈現視角v2比例修正.jpg"
+     }
+    ]
+   },
+   {
+    "id": "1c7UobQiEK22gP1caEZK6J_4i8OITHKfz",
+    "name": "數字磚",
+    "folders": [],
+    "files": [
+     {
+      "id": "1yhpmnhefvAM6mwblwO2Jl_D-dCxJrMLq",
+      "name": "LINE_ALBUM_數字磚_261202_1_v01_忠實.jpg"
+     },
+     {
+      "id": "1o3ijIldYyjjU-hSJ4qsas3U049kmo8GT",
+      "name": "LINE_ALBUM_數字磚_261202_1_v02_呈現.jpg"
+     },
+     {
+      "id": "1PCYxJjaC9InlJjFXWHOcz5fVm2bjJrJ7",
+      "name": "LINE_ALBUM_數字磚_261202_2_v01_忠實.jpg"
+     },
+     {
+      "id": "1BTTBgtyZPKkbmFDXE6-Gaj6hWKmVN1I4",
+      "name": "LINE_ALBUM_數字磚_261202_2_v02_呈現.jpg"
+     },
+     {
+      "id": "1-6nipqydoeZ4t4cW4op1FQFnKr8MWVrL",
+      "name": "LINE_ALBUM_數字磚_261202_3_v01_忠實.jpg"
+     },
+     {
+      "id": "11BU5ONNJ_NSlNvq8LH2lTz0pEn0Jqk8Z",
+      "name": "LINE_ALBUM_數字磚_261202_4_v01_忠實.jpg"
+     },
+     {
+      "id": "1VVo1RvwfPpxBazskR6DU_nxg8Sa9HZBX",
+      "name": "LINE_ALBUM_數字磚_261202_4_v02_呈現.jpg"
      }
     ]
    },
