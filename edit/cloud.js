@@ -81,6 +81,7 @@
         const ok = (await get(ref(this.db, `smartfunAdmins/${u.uid}`))).val() === true;
         if (!ok) { this.state = "noadmin"; return this.render(); }
         await this.loadRemote(); this.applyRemote();
+        try { this.originals = (await get(ref(this.db, "smartfunPrivate/driveOriginals"))).val() || {}; } catch { this.originals = {}; }   // 原始照片代碼（只有管理員讀得到）
         this.state = "admin"; this.render();
         if (this.gateRes) { this.gateRes(); this.gateRes = null; }
       } catch (e) { this.state = "noadmin"; this.msg = e.message || String(e); this.render(); }

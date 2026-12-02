@@ -330,7 +330,15 @@
         try {
           const cur = path[path.length - 1].id;
           const [folders, imgs] = await Promise.all([Drive.list(cur, "folder"), Drive.list(cur, "image")]);
-          const nm = f => { const base = f.name.replace(/\.[^.]+$/, ""), parts = base.split("_"); return { play: parts.length > 1 ? parts[0] : "其他", rest: parts.length > 1 ? parts.slice(1).join(" ") : base }; };
+          // 新檔名規則：<原照檔名>_v01_<說明>；同一張原照重繪出來的歸成一組，每組第一格是原始照片（僅供對照）
+          const nm = f => {
+            const base = f.name.replace(/\.[^.]+$/, ""), v = base.match(/^(.*?)_(v\d+)(?:_(.*))?$/);
+            if (v) return { play: v[1], orig: true, rest: [v[2], v[3]].filter(Boolean).join(" ") };
+            const parts = base.split("_"); return { play: parts.length > 1 ? parts[0] : "其他", rest: parts.length > 1 ? parts.slice(1).join(" ") : base };
+          };
+          const label = k => { const m = k.match(/^LINE_ALBUM_(.+)_(\d{6})_(\d+)$/); return m ? `${m[1]}　${m[2]}　第 ${m[3]} 張` : k; };
+          const origId = k => window.SmartFunCloud?.originals?.[k.replace(/[.$#\[\]/]/g, "_")];
+          const thOrig = k => { const oid = origId(k); return `<div class="ed-th orig" title="原始照片（只供對照，不能選）"><span class="ed-ti">${oid ? `<img src="${esc(Drive.thumb(oid))}" alt="原始照片" loading="lazy">` : '<b>原始<br>照片</b>'}<u>原始</u></span><em>原始照片・僅供對照</em></div>`; };
           const curPlay = String(opts.playName || "").trim();
           const isCur = g => curPlay && g !== "其他" && (g.includes(curPlay) || curPlay.includes(g));
           const groups = new Map();
@@ -338,7 +346,7 @@
           const order = [...groups.keys()].sort((a, b) => (isCur(b) ? 1 : 0) - (isCur(a) ? 1 : 0));   // 這一關的照片排最前面
           const th = f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i></span><em>${esc(nm(f).rest)}</em></button>`;
           grid.innerHTML = (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
-            + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(k)}${isCur(k) ? "<small>這一關</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).map(th).join("")}</div>`).join("")
+            + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(label(k))}${isCur(k) ? "<small>這一關</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).some(f => nm(f).orig) ? thOrig(k) : ""}${groups.get(k).map(th).join("")}</div>`).join("")
             + (!imgs.length && !folders.length ? '<p class="ed-load">這個資料夾沒有照片。</p>' : "");
         } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」。可先改用「貼連結」。</small></p>`; }
       }

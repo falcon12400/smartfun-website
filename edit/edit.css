@@ -135,3 +135,4 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 #ed-gate form button{width:100%}
 #ed-gate button.alt{background:#fff;color:#555;border:1px solid #ccc;font-size:14px;padding:9px 16px}
 #ed-gate button:disabled{opacity:.6}
+.ed-th.orig{cursor:default}.ed-th.orig .ed-ti{background:#f1ece6;display:flex;align-items:center;justify-content:center;color:#8a6a55;font-size:12px;text-align:center;border-color:#d8cfc6;position:relative}.ed-th.orig .ed-ti img{opacity:.9}.ed-th.orig .ed-ti u{position:absolute;left:4px;top:4px;background:#2b2b2b;color:#fff;font-size:11px;text-decoration:none;padding:1px 6px;border-radius:6px}

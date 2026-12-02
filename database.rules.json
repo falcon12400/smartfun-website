@@ -6,6 +6,10 @@
       ".read": true,
       ".write": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true"
     },
+    "smartfunPrivate": {
+      ".read": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true",
+      ".write": false
+    },
     "smartfunAdmins": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

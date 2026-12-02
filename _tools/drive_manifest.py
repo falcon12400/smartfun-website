@@ -69,7 +69,7 @@ def natural(s: str):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 
-def build(con) -> dict:
+def build(con, originals=None) -> dict:
     row = con.execute("select stable_id,id from items where local_title=? and is_folder=1 and trashed=0 and is_tombstone=0", (ROOT_NAME,)).fetchone()
     if not row:
         raise SystemExit(f"快取裡找不到資料夾「{ROOT_NAME}」")
@@ -86,6 +86,8 @@ def build(con) -> dict:
                 if (title or "") in EXCLUDE_FOLDERS:
                     continue
                 node["folders"].append(walk(csid, ccid, title or ""))
+            elif originals is not None and RAW_PREFIX.search(title or "") and not AI_VERSION.search(title or "") and not EXCLUDE_ALWAYS.search(title or "") and Path(title or "").suffix.lower() in IMAGE_EXT:
+                originals[re.sub(r"[.$#\[\]/]", "_", Path(title).stem)] = ccid   # 原始照只進私有清單（不進公開倉庫）
             elif ((mime or "").lower().startswith("image/") or Path(title or "").suffix.lower() in IMAGE_EXT) and not is_excluded_name(title or ""):
                 node["files"].append({"id": ccid, "name": title or ""})
         node["folders"].sort(key=lambda x: natural(x["name"]))
@@ -121,12 +123,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "edit" / "drive-manifest.json"))
     ap.add_argument("--wait", type=int, default=0, help="本機有、雲端快取還沒有的圖片，最多等幾秒（上傳後同步需要時間）")
+    ap.add_argument("--originals-out", default="", help="另存「原始照片代碼」私有清單（不要提交；用 firebase database:set 存到 smartfunPrivate）")
     a = ap.parse_args(argv)
     deadline = time.time() + a.wait
     while True:
         con, tmp = open_copy()
         try:
-            tree = build(con)
+            originals = {} if a.originals_out else None
+            tree = build(con, originals)
         finally:
             con.close(); shutil.rmtree(tmp, ignore_errors=True)
         missing = sorted(local_images() - names_in(tree))
@@ -139,6 +143,9 @@ def main(argv=None) -> int:
     tmpfile = out.with_suffix(".tmp")
     tmpfile.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmpfile, out)
+    if a.originals_out:
+        Path(a.originals_out).write_text(json.dumps({"driveOriginals": originals}, ensure_ascii=False), encoding="utf-8")
+        print(f"已寫入私有原照清單 {a.originals_out}：{len(originals)} 張（用 firebase database:set 存到 /smartfunPrivate，不要提交）")
     print(f"已寫入 {out}：{count_images(tree)} 張圖片，{len(tree['folders'])} 個子資料夾")
     if missing:
         print(f"⚠ 本機有 {len(missing)} 張圖還沒同步到雲端（清單裡沒有它們的代碼）：")
