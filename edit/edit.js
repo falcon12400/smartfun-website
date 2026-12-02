@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -88,6 +88,7 @@
         const m = await r.json(); this.manifest = m;
         const reg = n => { this.nodes.set(n.id, n); (n.folders || []).forEach(reg); }; reg(m.root);
       } catch { /* 沒有清單就維持貼連結 */ }
+      try { const r = await fetch("site-photo-map.json", { cache: "no-cache" }); if (r.ok) this.siteMap = await r.json(); } catch { /* 沒有對照檔就只認雲端硬碟連結 */ }
     },
     ready() { return !!this.manifest; },
     rootId() { return this.manifest.root.id; },
@@ -323,6 +324,8 @@
       const ta = $("textarea", sheet), picked = new Set(); let tab = useDrive ? "drive" : "paste";
       const okBtn = $("[data-s=ok]", sheet), crumb = $(".ed-crumb", sheet), grid = $(".ed-drv", sheet);
       const setOk = () => { okBtn.textContent = tab === "drive" ? (picked.size ? `新增 ${picked.size} 張` : "新增") : "新增"; };
+      let draw = () => {}, showHidden = false;
+      const usedIds = new Set((opts.used || []).map(x => parsePhoto(x)?.drive || Drive.siteMap?.[x] || Drive.siteMap?.[String(x).replace(/^.*assets\/photos\//, "")]).filter(Boolean));
       let path = useDrive ? Drive.startPath(productOf(id).name, id) : [];
       async function show() {
         crumb.innerHTML = path.map((x, i) => `<button type="button" data-crumb="${i}" ${i === path.length - 1 ? "class=cur" : ""}>${esc(x.name)}</button>`).join('<i>›</i>');
@@ -330,6 +333,7 @@
         try {
           const cur = path[path.length - 1].id;
           const [folders, imgs] = await Promise.all([Drive.list(cur, "folder"), Drive.list(cur, "image")]);
+          draw = () => {
           // 新檔名規則：<原照檔名>_v01_<說明>；同一張原照重繪出來的歸成一組，每組第一格是原始照片（僅供對照）
           const nm = f => {
             const base = f.name.replace(/\.[^.]+$/, ""), v = base.match(/^(.*?)_(v\d+)(?:_(.*))?$/);
@@ -341,21 +345,34 @@
           const thOrig = k => { const oid = origId(k); return `<div class="ed-th orig" title="原始照片（只供對照，不能選）"><span class="ed-ti">${oid ? `<img src="${esc(Drive.thumb(oid))}" alt="原始照片" loading="lazy">` : '<b>原始<br>照片</b>'}<u>原始</u></span><em>原始照片・僅供對照</em></div>`; };
           const curPlay = String(opts.playName || "").trim();
           const isCur = g => curPlay && g !== "其他" && (g.includes(curPlay) || curPlay.includes(g));
+          const marks = Store.data.photoMarks || {};
+          const isHid = f => marks[f.id] === "hide" && !usedIds.has(f.id);       // 這關已經在用的照片不會被藏起來
+          const hiddenN = imgs.filter(isHid).length;
           const groups = new Map();
-          imgs.forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
-          const order = [...groups.keys()].sort((a, b) => (isCur(b) ? 1 : 0) - (isCur(a) ? 1 : 0));   // 這一關的照片排最前面
-          const th = f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i></span><em>${esc(nm(f).rest)}</em></button>`;
-          grid.innerHTML = (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
-            + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(label(k))}${isCur(k) ? "<small>這一關</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).some(f => nm(f).orig) ? thOrig(k) : ""}${groups.get(k).map(th).join("")}</div>`).join("")
+          imgs.filter(f => showHidden || !isHid(f)).forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+          groups.forEach(list => list.sort((a, b) => (marks[a.id] === "star" ? 0 : 1) - (marks[b.id] === "star" ? 0 : 1)));   // 星星照片排組內最前面
+          const hasUsed = k => groups.get(k).some(f => usedIds.has(f.id)), hasStar = k => groups.get(k).some(f => marks[f.id] === "star");
+          const rank = k => hasUsed(k) ? 0 : isCur(k) ? 1 : hasStar(k) ? 2 : 3;      // 這關已有照片的組最前面，其次有星星的組
+          const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
+          const th = f => { const mk = marks[f.id], used = usedIds.has(f.id);
+            return `<div class="ed-tc${mk === "hide" ? " hid" : ""}"><button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i>${used ? '<u class="used">這關已有</u>' : mk === "hide" ? '<u class="hidn">已隱藏</u>' : ""}${mk === "star" ? '<s>★</s>' : ""}</span><em>${esc(nm(f).rest)}</em></button>
+              <div class="ed-mk"><button type="button" data-mark="star" data-fid="${esc(f.id)}" class="${mk === "star" ? "on" : ""}">${mk === "star" ? "★" : "☆"}</button><button type="button" data-mark="hide" data-fid="${esc(f.id)}" class="${mk === "hide" ? "on" : ""}">${mk === "hide" ? "取消隱藏" : "🚫 隱藏"}</button></div></div>`; };
+          grid.innerHTML = (hiddenN || showHidden ? `<label class="ed-showh"><input type="checkbox" data-showh ${showHidden ? "checked" : ""}> 顯示已隱藏的照片（${hiddenN}）</label>` : "") + (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
+            + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(label(k))}${hasUsed(k) ? "<small>這關已有</small>" : isCur(k) ? "<small>這一關</small>" : ""}${hasStar(k) ? "<small class=st>★</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).some(f => nm(f).orig) ? thOrig(k) : ""}${groups.get(k).map(th).join("")}</div>`).join("")
             + (!imgs.length && !folders.length ? '<p class="ed-load">這個資料夾沒有照片。</p>' : "");
+          };
+          draw();
         } catch (e) { grid.innerHTML = `<p class="ed-load err">${esc(e.message)}<br><small>請確認資料夾已設成「知道連結的人可檢視」。可先改用「貼連結」。</small></p>`; }
       }
       if (useDrive) show(); else setTimeout(() => ta.focus(), 50);
       setOk();
+      sheet.onchange = e => { if (e.target.matches("[data-showh]")) { showHidden = e.target.checked; draw(); } };
       sheet.onclick = e => {
         const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; $$("[data-tab]", sheet).forEach(x => x.classList.toggle("on", x === t)); $$("[data-pane]", sheet).forEach(x => x.hidden = x.dataset.pane !== tab); setOk(); if (tab === "paste") ta.focus(); return; }
         const cr = e.target.closest("[data-crumb]"); if (cr) { path = path.slice(0, +cr.dataset.crumb + 1); return show(); }
         const fo = e.target.closest("[data-fold]"); if (fo) { path.push({ id: fo.dataset.fold, name: fo.dataset.name }); return show(); }
+        const mk = e.target.closest("[data-mark]");   // 推薦（星星）／隱藏：全部管理員共用，存在資料庫
+        if (mk) { const fid = mk.dataset.fid, kind = mk.dataset.mark, pm = (Store.data.photoMarks ||= {}); if (pm[fid] === kind) delete pm[fid]; else pm[fid] = kind; Store.save(); return draw(); }
         const im = e.target.closest("[data-img]"); if (im) { const id = im.dataset.img; picked.has(id) ? picked.delete(id) : picked.add(id); im.classList.toggle("on", picked.has(id)); return setOk(); }
         const a = e.target.closest("[data-s]")?.dataset.s; if (e.target === sheet || a === "cancel") return closeSheet();
         if (a === "ok") {
@@ -393,7 +410,7 @@
         if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1, sort: true }); }
         if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1, sort: true }); }
         if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
-        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); }, { playName: P()[d.idx].name });
+        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); }, { playName: P()[d.idx].name, used: arr() });
       }
       if (d.kind === "step") {
         const arr = () => P()[d.idx].steps;
