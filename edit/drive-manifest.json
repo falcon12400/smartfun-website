@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-02T18:09:40+0800",
+ "generatedAt": "2026-12-02T18:32:28+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -444,6 +444,41 @@
      {
       "id": "1fjYFxQBsc8IvUAKRJBtsLw6lRga7oV-o",
       "name": "LINE_ALBUM_聰明三明治_261202_1_v02_呈現視角安全區.jpg"
+     }
+    ]
+   },
+   {
+    "id": "1uQbnPrRvaH6UbKU_6Zzf_-AFASNbZD7J",
+    "name": "聰明小8",
+    "folders": [],
+    "files": [
+     {
+      "id": "1cXftSzGPXD7lmROPimqJX66gg_CeXWxk",
+      "name": "LINE_ALBUM_聰明小8_261202_4_v01_忠實.jpg"
+     },
+     {
+      "id": "11MOkO237Lx913w9IlpqBGT_ZkeNX9UPt",
+      "name": "LINE_ALBUM_聰明小8_261202_4_v02_呈現.jpg"
+     },
+     {
+      "id": "1qkEvQwx7ZuFOoMxQAV16s_daJ4QrWQU_",
+      "name": "LINE_ALBUM_聰明小8_261202_6_v01_忠實.jpg"
+     },
+     {
+      "id": "1w_xxmgJ47dEt4t7kjYNoMIP02eayKpY6",
+      "name": "LINE_ALBUM_聰明小8_261202_6_v02_呈現.jpg"
+     },
+     {
+      "id": "1YOUIwtDGcWuDhOjOPkmYNL0c7FGT4ENe",
+      "name": "LINE_ALBUM_聰明小8_261202_7_v01_忠實.jpg"
+     },
+     {
+      "id": "1_INULcIXf3tVvIOzrN6Y6cSyZrl6boUI",
+      "name": "LINE_ALBUM_聰明小8_261202_7_v02_呈現.jpg"
+     },
+     {
+      "id": "1ICt5lDesxTeTAmweHFUPc9D8ZcV-vYII",
+      "name": "LINE_ALBUM_聰明小8_261202_10_v01_忠實.jpg"
      }
     ]
    },
