@@ -75,6 +75,12 @@ node serve.mjs            # http://127.0.0.1:8720/
 - 使用者 12/2 決定「教具編輯」頁（/edit/）正式上線，用來修改線上網頁。正式 /g/ 的首頁與教具頁載入 `assets/live-data.js`，從 Firebase `smartfunTest/`（公開可讀）取得編輯過的器材與關卡，蓋在程式內建內容上；讀不到、超過 4 秒、或資料庫 `seeded` 不是 true 時，維持程式內建內容。
 - **第一次上線要由管理員登入編輯頁，按「⋯」→「初始化資料庫並讓正式網站改讀資料庫」**：把程式內建內容整批寫進資料庫並設 `seeded:true`（之前資料庫只有部分關卡：p06 1 個、p01/p03/p05/p19 為 0）。初始化後內容以資料庫為準，`assets/plays.js`、`catalog.js` 的變更不會再自動反映到正式網站；編輯頁對「資料庫沒有關卡的器材」會沿用內建內容。
 
+## 關卡草稿（2026-12-02，使用者 #1166）
+
+- 生圖腳本跑完後要**自動產生關卡草稿**，只有使用者與老師看過覺得可以的才公開。關卡物件加 `draft: true` 就是草稿：正式網站（`assets/live-data.js`）不顯示；編輯頁會用虛線框標「草稿（未公開）」，點該關卡按「✅ 公開這一關」才拿掉 `draft`、出現在正式網站。
+- 腳本寫入方式：資料庫已初始化（`seeded:true`），內容以資料庫為準，所以草稿要寫進 Firebase `smartfunTest/activities/<器材id>-<NN>`（NN 接在該器材現有關卡後面，兩位數），欄位同其他關卡（name、intro、steps、photos、type、age、limit、skills、props、safety…，照片用雲端硬碟縮圖網址 `https://drive.google.com/thumbnail?id=<代碼>&sz=w1600`），另加 `equipmentId`、`order`、`active:true`、`draft:true`。用本機 firebase-cli：`node E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js database:update /smartfunTest/activities <json檔> --project smartfunyearendparty`（Git Bash 要加 `MSYS_NO_PATHCONV=1`）。不要直接改 `assets/plays.js`（初始化後不會反映到正式網站）。
+- 關卡名稱、說明、步驟由腳本依照片先草擬，不確定的寫「（待確認）」，不使用版權角色，玩法不標固定時間，只用該教具自己的零件（見內容規則）。
+
 ## 編輯測試頁 /edit/（2026-12-01）
 
 - 版面與正式教具頁完全相同（`edit/item.html` 是 `g/item.html` 加上編輯層，沿用 `assets/item.js` 畫面），**點到哪個元件，畫面底部才出現該元件的選項**：文字（教具名稱／一句話介紹／說明／適合年齡、關卡名稱／簡介、步驟、安全提醒、難度、能力）可編輯；關卡可上移／下移／複製／新增／刪除；照片可前後移／新增／刪除（貼 Google 雲端硬碟分享連結，不上傳）；步驟可上下移／新增／刪除；封面可更換。
