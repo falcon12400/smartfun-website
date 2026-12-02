@@ -34,8 +34,10 @@
   const parsePhotos = text => String(text || "").split(/[\s,，]+/).filter(Boolean).map(parsePhoto);
 
   // ───────── 資料（預設＋本機修改）─────────
-  const baseProduct = id => PRODUCTS.find(p => p.id === id);
-  const defaultPlays = id => (typeof PLAYS !== "undefined" && PLAYS[id] || []).map(pl => {
+  // 程式內建的原始內容（在資料庫內容蓋上去之前先備份）：「初始化」「還原」要用它，不能用已被資料庫蓋過的 PRODUCTS/PLAYS
+  const BASE_PRODUCTS = typeof PRODUCTS !== "undefined" ? clone(PRODUCTS) : [], BASE_PLAYS = typeof PLAYS !== "undefined" ? clone(PLAYS) : {};
+  const baseProduct = id => BASE_PRODUCTS.find(p => p.id === id);
+  const defaultPlays = id => (BASE_PLAYS[id] || []).map(pl => {
     const c = clone(pl); c.photos = c.photos?.length ? c.photos : (c.photo ? [c.photo] : []); delete c.photo; return c;
   });
   const playsOf = id => Store.data.plays[id] || defaultPlays(id);
