@@ -42,8 +42,8 @@
         this.api = { ...app, ...auth, ...dbm };
         this.app = app.initializeApp(cfg, "smartfun-edit");
         this.auth = auth.getAuth(this.app); this.db = dbm.getDatabase(this.app);
-        auth.onAuthStateChanged(this.auth, u => this.onUser(u));
-        if (this.state === "connecting") this.state = "ready";
+        try { await auth.setPersistence(this.auth, auth.browserLocalPersistence); } catch { /* 用預設（也是長期保留登入） */ }   // 登入狀態長期保留在這台裝置
+        auth.onAuthStateChanged(this.auth, u => this.onUser(u));   // 狀態維持「連線中」直到瀏覽器回報有沒有登入，避免先閃出登入畫面
       } catch (e) { this.state = "error"; this.msg = "連線失敗：" + (e.message || e); }
       this.render();
     },
@@ -78,10 +78,10 @@
       this.state = "connecting"; this.render();
       try {
         const { get, ref } = this.api;
-        const ok = (await get(ref(this.db, `smartfunAdmins/${u.uid}`))).val() === true;
-        if (!ok) { this.state = "noadmin"; return this.render(); }
-        await this.loadRemote(); this.applyRemote();
-        try { this.originals = (await get(ref(this.db, "smartfunPrivate/driveOriginals"))).val() || {}; } catch { this.originals = {}; }   // 原始照片代碼（只有管理員讀得到）
+        // 三件事同時讀（白名單、資料庫內容、原始照片代碼），比一件一件等快
+        const [adm, , orig] = await Promise.all([get(ref(this.db, `smartfunAdmins/${u.uid}`)), this.loadRemote(), get(ref(this.db, "smartfunPrivate/driveOriginals")).catch(() => null)]);
+        if (adm.val() !== true) { this.state = "noadmin"; return this.render(); }
+        this.applyRemote(); this.originals = orig?.val() || {};   // 原始照片代碼（只有管理員讀得到）
         this.state = "admin"; this.render();
         if (this.gateRes) { this.gateRes(); this.gateRes = null; }
       } catch (e) { this.state = "noadmin"; this.msg = e.message || String(e); this.render(); }
@@ -193,7 +193,7 @@
       const body = s === "noadmin" ? `<p>${esc(this.user?.email || "")} 這個帳號還沒有編輯權限。<br>請把下面這串代碼交給管理員加入白名單，或換一個帳號登入：</p><p><b>${esc(this.user?.uid || "")}</b></p><button type="button" id="ed-g-out">換帳號登入</button>`
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
-        : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
+        : busy ? "<p>確認登入狀態中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
       g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
       const fm = $("#ed-g-form", g);
