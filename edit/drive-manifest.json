@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-02T17:40:15+0800",
+ "generatedAt": "2026-12-02T18:04:36+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -570,32 +570,67 @@
     ]
    },
    {
-    "id": "local-6554",
+    "id": "local-6586",
+    "name": "體能環",
+    "folders": [],
+    "files": [
+     {
+      "id": "local-6632",
+      "name": "LINE_ALBUM_聰明體能環_261202_5_v01_呈現視角安全區.jpg"
+     },
+     {
+      "id": "local-6620",
+      "name": "LINE_ALBUM_聰明體能環_261202_10_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6622",
+      "name": "LINE_ALBUM_聰明體能環_261202_10_v02_呈現視角安全區.jpg"
+     },
+     {
+      "id": "local-6624",
+      "name": "LINE_ALBUM_聰明體能環_261202_11_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6626",
+      "name": "LINE_ALBUM_聰明體能環_261202_11_v02_呈現視角安全區.jpg"
+     },
+     {
+      "id": "local-6628",
+      "name": "LINE_ALBUM_聰明體能環_261202_14_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6630",
+      "name": "LINE_ALBUM_聰明體能環_261202_14_v02_呈現視角安全區.jpg"
+     }
+    ]
+   },
+   {
+    "id": "1zA8--yfOsVgwH5BrxZxKFZ4uKsGY1HhN",
     "name": "魔術方塊",
     "folders": [],
     "files": [
      {
-      "id": "local-6572",
+      "id": "1ByCqqbaIam6rGIRbr5sI1_3tBYCZg9Xp",
       "name": "LINE_ALBUM_魔術方塊_261202_2_v01_呈現視角安全區.jpg"
      },
      {
-      "id": "local-6574",
+      "id": "1xYfUQgbAaS1q0P3UkGf4vnyS3In0vdId",
       "name": "LINE_ALBUM_魔術方塊_261202_6_v01_忠實視角安全區.jpg"
      },
      {
-      "id": "local-6576",
+      "id": "1ScrEMxlQIMnxQLTPS2xSozJMFEXVu0ve",
       "name": "LINE_ALBUM_魔術方塊_261202_6_v02_呈現視角安全區.jpg"
      },
      {
-      "id": "local-6578",
+      "id": "1KqTPAz4Mz4VFTZwXliUTv1YnF6zSL51Z",
       "name": "LINE_ALBUM_魔術方塊_261202_7_v01_忠實視角安全區.jpg"
      },
      {
-      "id": "local-6580",
+      "id": "1QOII8YyhIlCbdY8N0Z73GiLUjQZckRX0",
       "name": "LINE_ALBUM_魔術方塊_261202_7_v02_呈現視角安全區.jpg"
      },
      {
-      "id": "local-6582",
+      "id": "1Hw7CA47RkizCu62aNO9PSeFKxpyLZeNb",
       "name": "LINE_ALBUM_魔術方塊_261202_8_v01_呈現視角安全區.jpg"
      }
     ]
