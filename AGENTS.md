@@ -89,3 +89,8 @@ node serve.mjs            # http://127.0.0.1:8720/
 - **照片清單（編輯頁「新增照片」從雲端硬碟挑）**：dit/drive-manifest.json 由 py -3 _tools/drive_manifest.py 讀本機 Google Drive for Desktop 快取產生（免金鑰），列出 聰明動器材網頁 底下的圖片（檔名＋檔案代碼）。**每次把新照片上傳到雲端硬碟後執行一次（加 --wait 300 等同步），再發布**。因為清單進公開倉庫，工具不列入「修改前」資料夾（LINE 相簿原照）與檔名含 LINE_ALBUM／總覽／比對 的檔案。
 - **器材與相簿對應表** dit/map.html（頂端選單「器材與相簿對應表」進入）：每個器材選一個雲端硬碟相簿（預設用名稱自動對應；可手動指定或「不對應」），存在該裝置 localStorage 的 folderMap，也會跟著匯出／匯入；「新增照片」依此直接顯示對應相簿縮圖。
 - **編輯頁連資料庫（2026-12-02）**：dit/cloud.js 連既有 Firebase Realtime Database 的 smartfunTest/（equipment、activities；正式 /g/ 不受影響，/test/ 會顯示）。不登入也能「從資料庫載入」；用 Google 登入且 UID 在 smartfunAdmins/ 白名單內時，修改會自動存到資料庫（器材 quipment/<id>、關卡 ctivities/<id>-NN，刪除的關卡會一併移除），「⋯」有「全部儲存到資料庫」「從資料庫載入」。照片仍只存雲端硬碟連結。登入失敗訊息會指出缺什麼（已授權網域 falcon12400.github.io、啟用 Google 登入、白名單）。
+
+## 回報問題（2026-12-02，使用者 #1222）
+
+- 編輯頁登入畫面與「⋯」選單有「回報問題給管理員」：使用者描述問題後，連同操作紀錄（登入狀態、網路、分頁、JS 錯誤、上次開頁的紀錄；不含密碼）寫進 Firebase `smartfunReports/<推送代碼>`。規則：任何人可新增、不能改寫，只有管理員讀得到。
+- 看回報：`node E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js database:get /smartfunReports --project smartfunyearendparty`（Git Bash 加 `MSYS_NO_PATHCONV=1`）；處理完可 `database:remove` 該筆。

@@ -159,3 +159,15 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 /* 草稿關卡：編輯頁用虛線框與淡化標示（正式網站不顯示） */
 .play.ed-draft{outline:3px dashed #c98a00;outline-offset:-3px;opacity:.78}
 .play.ed-draft .ed-tag{background:#c98a00;color:#fff}
+
+/* 回報問題 */
+.ed-rlink{background:none;border:0;color:#8a6a55;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit}
+#ed-report{position:fixed;inset:0;z-index:300;background:rgba(40,25,15,.55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,"Noto Sans TC",sans-serif}
+#ed-report .ed-rbox{background:#fff;border-radius:18px;padding:20px;width:min(380px,100%);color:#333;line-height:1.6;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#ed-report h3{margin:0 0 6px;font-size:18px}
+#ed-report p{margin:6px 0;font-size:13px;color:#6b5547}
+#ed-report textarea{width:100%;box-sizing:border-box;border:1px solid #e5d3c2;border-radius:12px;padding:10px;font-size:16px;font-family:inherit;resize:vertical}
+#ed-report .ed-rb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#ed-report .ed-rb button{border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:700;background:#e8663d;color:#fff;cursor:pointer;font-family:inherit}
+#ed-report .ed-rb .alt{background:#fff4e8;color:#4a352a}
+#ed-report .ed-rb button:disabled{opacity:.5}

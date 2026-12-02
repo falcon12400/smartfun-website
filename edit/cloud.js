@@ -34,6 +34,12 @@
 
     async init() {
       if (this.started) return; this.started = true;
+      if (!this.hooked) {
+        this.hooked = true; this.log("開啟頁面 " + location.pathname);
+        window.addEventListener("online", () => this.log("網路恢復")); window.addEventListener("offline", () => this.log("網路中斷"));
+        document.addEventListener("visibilitychange", () => this.log("分頁 " + document.visibilityState));
+        window.addEventListener("error", e => this.log("JS錯誤 " + e.message)); window.addEventListener("unhandledrejection", e => this.log("未處理錯誤 " + (e.reason && e.reason.message || e.reason)));
+      }
       const cfg = window.SMARTFUN_FIREBASE_CONFIG;
       if (!cfg?.databaseURL) { this.state = "off"; this.msg = "還沒設定資料庫，無法編輯"; return this.render(); }
       this.state = "connecting"; this.render();
@@ -73,7 +79,7 @@
     },
 
     async onUser(u) {
-      this.user = u; this.msg = "";
+      this.user = u; this.msg = ""; this.log(u ? "登入狀態：已登入 " + (u.email || u.uid) : "登入狀態：未登入");
       if (!u) {
         if (this.hadUser && !this.manualOut) {   // 不是按登出卻變成沒登入：記下當時狀況，方便找原因
           const info = new Date().toLocaleString("zh-TW", { hour12: false }) + "｜網路" + (navigator.onLine ? "正常" : "中斷") + "｜分頁" + document.visibilityState + "｜" + (navigator.userAgent.match(/(Line|FBAN|Instagram|wv|Safari|Chrome|Firefox)[^ ]*/g) || []).slice(0, 3).join(" ");
@@ -92,7 +98,7 @@
         this.applyRemote(); this.originals = orig?.val() || {};   // 原始照片代碼（只有管理員讀得到）
         this.state = "admin"; this.render();
         if (this.gateRes) { this.gateRes(); this.gateRes = null; }
-      } catch (e) { this.state = "error"; this.msg = "讀取資料庫失敗（網路慢或中斷，不是權限問題）：" + (e.message || String(e)) + "。請按重試。"; this.render(); }   // 讀取失敗不能說成沒權限
+      } catch (e) { this.log("讀取資料庫失敗 " + (e.message || e)); this.state = "error"; this.msg = "讀取資料庫失敗（網路慢或中斷，不是權限問題）：" + (e.message || String(e)) + "。請按重試。"; this.render(); }   // 讀取失敗不能說成沒權限
     },
 
     // ---------- 登入／登出 ----------
@@ -127,7 +133,37 @@
       }
       this.busyPw = false; if (this.state !== "admin") { this.state = this.user ? this.state : "ready"; this.render(); }
     },
-    async logout() { this.manualOut = true; await this.api.signOut(this.auth); },
+    // ---------- 紀錄與回報問題 ----------
+    logs: [],
+    log(m) {
+      const t = new Date(), hh = pad(t.getHours()) + ":" + pad(t.getMinutes()) + ":" + pad(t.getSeconds());
+      this.logs.push(hh + " " + String(m).slice(0, 200)); if (this.logs.length > 80) this.logs.shift();
+      try { localStorage.setItem("sfLog", JSON.stringify({ at: Date.now(), logs: this.logs })); } catch {}
+    },
+    reportOpen() {
+      let el = $("#ed-report"); if (el) el.remove();
+      el = document.createElement("div"); el.id = "ed-report";
+      el.innerHTML = `<div class="ed-rbox"><h3>回報問題給管理員</h3><p>請簡單描述發生什麼事（例如：按了哪裡、突然被登出）。系統會一併送出操作紀錄，不含密碼。</p>
+        <textarea id="ed-r-msg" rows="4" maxlength="800" placeholder="發生了什麼事？"></textarea>
+        <div class="ed-rb"><button type="button" id="ed-r-send">送出回報</button><button type="button" id="ed-r-x" class="alt">取消</button></div><p id="ed-r-st"></p></div>`;
+      document.body.appendChild(el);
+      $("#ed-r-x", el).onclick = () => el.remove();
+      $("#ed-r-send", el).onclick = async () => {
+        const b = $("#ed-r-send", el), st = $("#ed-r-st", el), msg = $("#ed-r-msg", el).value.trim();
+        if (!msg) { st.textContent = "請先描述問題"; return; }
+        b.disabled = true; st.textContent = "送出中…";
+        let prev = ""; try { prev = JSON.stringify(JSON.parse(localStorage.getItem("sfLog") || "{}").logs || []); } catch {}
+        const body = { t: new Date().toISOString(), msg: msg.slice(0, 800), who: (this.user?.email || "未登入").slice(0, 80), uid: (this.user?.uid || "").slice(0, 40), state: String(this.state), page: location.pathname + location.search, ua: navigator.userAgent.slice(0, 250),
+          net: navigator.onLine ? "online" : "offline", vis: document.visibilityState, forced: (() => { try { return localStorage.getItem("sfLastForcedLogout") || ""; } catch { return ""; } })().slice(0, 300), log: this.logs.join("\n").slice(0, 5000), prevLog: prev.slice(0, 3000) };
+        try {
+          const r = await fetch(window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "") + "/smartfunReports.json", { method: "POST", body: JSON.stringify(body) });
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          st.textContent = "✅ 已送出，謝謝！管理員會看到。"; setTimeout(() => el.remove(), 1800);
+        } catch (e) { b.disabled = false; st.textContent = "送出失敗：" + (e.message || e) + "（可再試一次）"; }
+      };
+    },
+
+    async logout() { this.log("手動登出"); this.manualOut = true; await this.api.signOut(this.auth); },
 
     // ---------- 本機資料 → 資料庫 ----------
     buildPush(id) {
@@ -202,7 +238,8 @@
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
         : busy ? "<p>確認登入狀態中…</p>" : `${this.msg ? `<p style="color:#b3401f;font-size:13px">${esc(this.msg)}</p>` : ""}<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
-      g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
+      g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}<p><button type="button" id="ed-g-rep" class="ed-rlink">遇到問題？回報給管理員</button></p></div>`;
+      const rp = $("#ed-g-rep", g); if (rp) rp.onclick = () => this.reportOpen();
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.user ? this.onUser(this.user) : (this.started = false, this.init())) : this.login());
       const fm = $("#ed-g-form", g);
       if (fm) fm.onsubmit = e => { e.preventDefault(); this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value); };
@@ -233,6 +270,7 @@
       const items = [];
       if (this.state === "admin") items.push(["全部儲存到資料庫", () => this.pushDirty(true)]);
       if (this.state === "admin") items.push([this.remote.seeded ? "重新初始化（用網站原本內容覆蓋）" : "⚠ 初始化資料庫並讓正式網站改讀資料庫", () => this.seedAll()]);
+      items.push(["🛟 回報問題給管理員", () => this.reportOpen()]);
       if (this.user) items.push([`登出 ${this.user.email || ""}`, () => this.logout()]);
       menu.insertAdjacentHTML("afterbegin", items.map((x, i) => `<button type="button" class="ed-cm" data-ci="${i}">${esc(x[0])}</button>`).join("")
         + (this.state === "noadmin" ? `<div class="ed-cm ed-uid">${esc(this.user?.email || "")}<br>這個帳號還沒有後台權限。請把下面這串代碼交給管理員加入白名單：<br><b id="ed-uid-v">${esc(this.user?.uid || "")}</b></div>` : "")
