@@ -102,14 +102,17 @@
         this.state = this.user ? this.state : "ready"; this.render(); E().Ui.toast(this.msg);
       }
     },
-    async loginPw(email, pw) {
+    async loginPw(email, pw, register) {
       if (!this.api) return;
       if (!email || !pw) { this.msg = "請輸入帳號（Email）和密碼"; return this.render(); }
       this.msg = ""; this.busyPw = true; this.render();
-      try { await this.api.signInWithEmailAndPassword(this.auth, email.trim(), pw); }
+      try { await (register ? this.api.createUserWithEmailAndPassword : this.api.signInWithEmailAndPassword)(this.auth, email.trim(), pw); }
       catch (e) {
         const c = e.code || "";
-        this.msg = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? "帳號或密碼不對"
+        this.msg = c === "auth/email-already-in-use" ? "這個 Email 已經註冊過了，請直接按「登入」"
+          : c === "auth/weak-password" ? "密碼太短，至少 6 個字"
+          : c === "auth/invalid-email" ? "Email 格式不對"
+          : /invalid-credential|wrong-password|user-not-found/.test(c) ? "帳號或密碼不對，或這個帳號還沒註冊（按「註冊新帳號」）"
           : c === "auth/operation-not-allowed" ? "Firebase 還沒啟用「電子郵件／密碼」登入（Authentication → Sign-in method → 電子郵件/密碼）"
           : c === "auth/too-many-requests" ? "試太多次了，請稍後再試" : "登入失敗：" + (e.message || c);
       }
@@ -187,11 +190,13 @@
       const body = s === "noadmin" ? `<p>${esc(this.user?.email || "")} 這個帳號還沒有編輯權限。<br>請把下面這串代碼交給管理員加入白名單，或換一個帳號登入：</p><p><b>${esc(this.user?.uid || "")}</b></p><button type="button" id="ed-g-out">換帳號登入</button>`
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
-        : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "登入中…" : "登入"}</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
+        : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
       g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
       const fm = $("#ed-g-form", g);
       if (fm) fm.onsubmit = e => { e.preventDefault(); this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value); };
+      const reg = $("#ed-g-reg", g);
+      if (reg) reg.onclick = () => { this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value, true); };
       const out = $("#ed-g-out", g); if (out) out.onclick = async () => { await this.logout(); this.login(); };
     },
     render() {
