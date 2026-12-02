@@ -53,3 +53,10 @@
 .sf-share-b{display:grid;gap:8px;margin-top:14px}
 .sf-share-b button{border:0;border-radius:14px;padding:13px;font-size:16px;font-weight:800;font-family:inherit;background:#e8663d;color:#fff;cursor:pointer}
 .sf-share-b .sf-share-sys{background:#fff4e8;color:#4a352a}
+.sf-share-box{max-height:92vh;overflow:auto;width:min(360px,100%)}
+.sf-share-sec{margin-top:12px;padding-top:10px;border-top:1px solid #f2e5da}
+.sf-share-sec h4{margin:0 0 8px;font-size:14px;color:#8a6a55;text-align:left}
+.sf-share-sec .sf-share-u{margin:0;padding:10px;background:#fff8f0;border-radius:12px;text-align:left}
+.sf-share-b button[hidden]{display:none}
+.sf-share-b .sf-q-copy,.sf-share-b .sf-q-share,.sf-share-b .sf-q-save{background:#fff4e8;color:#4a352a}
+.sf-share-qr{width:200px;height:200px}
