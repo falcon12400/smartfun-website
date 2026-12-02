@@ -190,13 +190,20 @@
       const body = s === "noadmin" ? `<p>${esc(this.user?.email || "")} 這個帳號還沒有編輯權限。<br>請把下面這串代碼交給管理員加入白名單，或換一個帳號登入：</p><p><b>${esc(this.user?.uid || "")}</b></p><button type="button" id="ed-g-out">換帳號登入</button>`
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
-        : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
+        : busy ? "<p>連線中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
       g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
       const fm = $("#ed-g-form", g);
       if (fm) fm.onsubmit = e => { e.preventDefault(); this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value); };
       const reg = $("#ed-g-reg", g);
       if (reg) reg.onclick = () => { this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value, true); };
+      const rst = $("#ed-g-rst", g);
+      if (rst) rst.onclick = async () => {
+        const mail = ($("#ed-g-mail", g).value || "").trim(); this.lastMail = mail;
+        if (!mail) { this.msg = "請先在上面輸入你的 Email，再按這顆"; return this.render(); }
+        try { await this.api.sendPasswordResetEmail(this.auth, mail); this.msg = "✅ 已寄出，請到信箱點連結設定密碼（也看看垃圾信件匣），設好後回來用密碼登入"; this.render(); }
+        catch (e) { this.msg = e.code === "auth/invalid-email" ? "Email 格式不對" : "寄信失敗：" + (e.message || e.code); this.render(); }
+      };
       const out = $("#ed-g-out", g); if (out) out.onclick = async () => { await this.logout(); this.login(); };
     },
     render() {
