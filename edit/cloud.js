@@ -74,7 +74,15 @@
 
     async onUser(u) {
       this.user = u; this.msg = "";
-      if (!u) { this.state = "ready"; return this.render(); }
+      if (!u) {
+        if (this.hadUser && !this.manualOut) {   // 不是按登出卻變成沒登入：記下當時狀況，方便找原因
+          const info = new Date().toLocaleString("zh-TW", { hour12: false }) + "｜網路" + (navigator.onLine ? "正常" : "中斷") + "｜分頁" + document.visibilityState + "｜" + (navigator.userAgent.match(/(Line|FBAN|Instagram|wv|Safari|Chrome|Firefox)[^ ]*/g) || []).slice(0, 3).join(" ");
+          try { localStorage.setItem("sfLastForcedLogout", info); } catch {}
+          this.msg = "登入狀態被瀏覽器或系統清除了（不是你按的登出），請重新登入。 " + info;
+        }
+        this.hadUser = false; this.manualOut = false; this.state = "ready"; return this.render();
+      }
+      this.hadUser = true;
       this.state = "connecting"; this.render();
       try {
         const { get, ref } = this.api;
@@ -119,7 +127,7 @@
       }
       this.busyPw = false; if (this.state !== "admin") { this.state = this.user ? this.state : "ready"; this.render(); }
     },
-    async logout() { await this.api.signOut(this.auth); },
+    async logout() { this.manualOut = true; await this.api.signOut(this.auth); },
 
     // ---------- 本機資料 → 資料庫 ----------
     buildPush(id) {
@@ -193,7 +201,7 @@
       const body = s === "noadmin" ? `<p>${esc(this.user?.email || "")} 這個帳號還沒有編輯權限。<br>請把下面這串代碼交給管理員加入白名單，或換一個帳號登入：</p><p><b>${esc(this.user?.uid || "")}</b></p><button type="button" id="ed-g-out">換帳號登入</button>`
         : s === "error" ? `<p>${esc(this.msg)}</p><button type="button" id="ed-g-go">重試</button>`
         : s === "off" ? `<p>${esc(this.msg)}</p>`
-        : busy ? "<p>確認登入狀態中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
+        : busy ? "<p>確認登入狀態中…</p>" : `${this.msg ? `<p style="color:#b3401f;font-size:13px">${esc(this.msg)}</p>` : ""}<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
       g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
       const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.user ? this.onUser(this.user) : (this.started = false, this.init())) : this.login());
       const fm = $("#ed-g-form", g);
