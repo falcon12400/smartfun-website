@@ -170,7 +170,9 @@
     // 先登入並從資料庫載入、再改資料，原本的教具頁程式（等 ready）才會畫出修改後的內容
     const id = new URLSearchParams(location.search).get("id") || PRODUCTS[0].id;
     window.SmartFunEdit.ready = (async () => { await window.SmartFunCloud.gate(); applyOverlay(); })();
-    window.SmartFunEdit.ready.then(() => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setup(id)); else setup(id); });
+    // 教具頁的畫面（item.js）要等 ready 之後才畫，所以編輯功能要等畫面出現（#plays 有內容）再啟動，不然標題與虛線框加不上去
+    const rendered = () => new Promise(res => { let n = 0; const t = setInterval(() => { if (document.querySelector("#plays > *") || ++n > 100) { clearInterval(t); res(); } }, 50); });
+    window.SmartFunEdit.ready.then(rendered).then(() => { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setup(id)); else setup(id); });
   }
 
   function setup(id) {
