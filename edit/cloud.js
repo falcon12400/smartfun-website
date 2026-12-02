@@ -50,7 +50,7 @@
 
     async loadRemote() {
       const { get, ref } = this.api;
-      const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 9000))]);
+      const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 20000))]);
       const v = snap.val() || {};
       this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, seeded: v.seeded === true };
     },
@@ -84,7 +84,7 @@
         this.applyRemote(); this.originals = orig?.val() || {};   // 原始照片代碼（只有管理員讀得到）
         this.state = "admin"; this.render();
         if (this.gateRes) { this.gateRes(); this.gateRes = null; }
-      } catch (e) { this.state = "noadmin"; this.msg = e.message || String(e); this.render(); }
+      } catch (e) { this.state = "error"; this.msg = "讀取資料庫失敗（網路慢或中斷，不是權限問題）：" + (e.message || String(e)) + "。請按重試。"; this.render(); }   // 讀取失敗不能說成沒權限
     },
 
     // ---------- 登入／登出 ----------
@@ -195,7 +195,7 @@
         : s === "off" ? `<p>${esc(this.msg)}</p>`
         : busy ? "<p>確認登入狀態中…</p>" : `<p>編輯前請先登入（帳號需在管理員名單內），所有人看到的是同一份資料。</p><form id="ed-g-form" autocomplete="on"><input id="ed-g-mail" type="email" name="username" autocomplete="username" placeholder="帳號（Email）" value="${esc(this.lastMail || "")}"><input id="ed-g-pw" type="password" name="password" autocomplete="current-password" placeholder="密碼"><button type="submit" ${this.busyPw ? "disabled" : ""}>${this.busyPw ? "處理中…" : "登入"}</button><button type="button" id="ed-g-reg" class="alt" ${this.busyPw ? "disabled" : ""}>註冊新帳號</button><button type="button" id="ed-g-rst" class="alt" ${this.busyPw ? "disabled" : ""}>寄信設定／重設密碼（Google 帳號也可用）</button></form><button type="button" id="ed-g-go" class="alt">改用 Google 登入</button>${this.msg ? `<p class="err">${esc(this.msg)}</p>` : ""}`;
       g.innerHTML = `<div class="ed-gbox"><h2>✏️ 教具編輯</h2>${body}</div>`;
-      const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.started = false, this.init()) : this.login());
+      const go = $("#ed-g-go", g); if (go) go.onclick = () => (this.state === "error" ? (this.user ? this.onUser(this.user) : (this.started = false, this.init())) : this.login());
       const fm = $("#ed-g-form", g);
       if (fm) fm.onsubmit = e => { e.preventDefault(); this.lastMail = $("#ed-g-mail", g).value; this.loginPw(this.lastMail, $("#ed-g-pw", g).value); };
       const reg = $("#ed-g-reg", g);
@@ -219,7 +219,7 @@
       };
       const [text, cls] = map[this.state] || map.off;
       chip.className = "ed-cloud " + cls; chip.textContent = text;
-      chip.onclick = e => { e.stopPropagation(); if (this.state === "ready") this.login(); else if (this.state === "error") this.init(); else { const m = $("#ed-menu"); if (m) m.hidden = !m.hidden; } };
+      chip.onclick = e => { e.stopPropagation(); if (this.state === "ready") this.login(); else if (this.state === "error") (this.user ? this.onUser(this.user) : this.init()); else { const m = $("#ed-menu"); if (m) m.hidden = !m.hidden; } };
       const menu = $("#ed-menu"); if (!menu) return;
       menu.querySelectorAll(".ed-cm").forEach(x => x.remove());
       const items = [];
