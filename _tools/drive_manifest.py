@@ -82,6 +82,8 @@ def build(con, originals=None) -> dict:
     def walk(sid, cid, name):
         node = {"id": cid, "name": name, "folders": [], "files": []}
         for csid, ccid, title, is_folder, mime in children(sid):
+            if not ccid or str(ccid).startswith("local-"):
+                continue   # Drive 尚未同步完成前的本機暫時代碼，略過讓 --wait 繼續等真代碼
             if is_folder:
                 if (title or "") in EXCLUDE_FOLDERS:
                     continue
