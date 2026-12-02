@@ -232,7 +232,7 @@
     // ----- 每個可編輯元件周圍的淡淡虛線框（點選後才出現按鈕）-----
     function markEditable() {
       // 每個關卡外框左上角加一個「第 N 關」標籤：點它（或卡片空白處）就是選整個關卡
-      cards().forEach((c, i) => { let t = $(":scope > .ed-tag", c); if (!t) { t = document.createElement("span"); t.className = "ed-tag"; c.prepend(t); } t.innerHTML = `第 ${i + 1} 關<span class="ed-pen" aria-hidden="true">✎</span>`; });
+      cards().forEach((c, i) => { let t = $(":scope > .ed-tag", c); if (!t) { t = document.createElement("span"); t.className = "ed-tag"; c.prepend(t); } const dr = playsOf(id)[i]?.draft; c.classList.toggle("ed-draft", !!dr); t.innerHTML = `第 ${i + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; });
       ["#name", "#desc", "#tagline", "#facts .f:nth-child(2) b", ".frame", "#plays > .play", "#plays .play h3", "#plays .play p.in", "#plays .play .im",
         "#plays .detail ol li", "#plays .detail p", "#plays .detail ul li"].forEach(q => $$(q).forEach(el => {
         if (q === "#tagline" && !el.textContent.trim()) return;
@@ -258,7 +258,7 @@
         case "photo": { const n = (playsOf(id)[d.idx]?.photos || []).length;
           return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ["addphoto", "＋ 照片"]],
             menu: [["moveleft", "⇠ 往前排", "", d.ph === 0], ["moveright", "往後排 ⇢", "", d.ph >= n - 1]].concat(n ? [["delphoto", "🗑 刪除這張", "danger"]] : []) }; }
-        case "play": return { primary: [["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
+        case "play": return { primary: [["pub", playsOf(id)[d.idx]?.draft ? "✅ 公開這一關" : "🙈 設為草稿"], ["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
           menu: [["dup", "⧉ 複製這一關"], ["addplay", "＋ 在下面新增關卡"], ["del", "🗑 刪除這一關", "danger"]] };
         case "cover": return { primary: [["setcover", "🖼 換封面"]], menu: Store.data.products[id]?.cover ? [["clearcover", "還原原本封面"]] : [] };
       }
@@ -394,6 +394,7 @@
       if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); startEdit(sel); return renderTb(); }
       const P = () => ensurePlays(id);
       if (d.kind === "play") {
+        if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); return reloadWith({ kind: "play", idx: d.idx }); }
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return reloadWith({ kind: "play", idx: d.idx - 1 }); }
         if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
         if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return reloadWith({ kind: "play", idx: d.idx + 1 }); }

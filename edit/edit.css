@@ -156,3 +156,6 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .ed-gh small.st{background:#ffb400}
 .ed-showh{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0 8px;color:#7a5a45}
 .ed-showh input{width:18px;height:18px}
+/* 草稿關卡：編輯頁用虛線框與淡化標示（正式網站不顯示） */
+.play.ed-draft{outline:3px dashed #c98a00;outline-offset:-3px;opacity:.78}
+.play.ed-draft .ed-tag{background:#c98a00;color:#fff}
