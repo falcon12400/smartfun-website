@@ -396,7 +396,7 @@
       if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); startEdit(sel); return renderTb(); }
       const P = () => ensurePlays(id);
       if (d.kind === "play") {
-        if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); return reloadWith({ kind: "play", idx: d.idx }); }
+        if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); return renderTb(); }   // 不用重新載入畫面
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return reloadWith({ kind: "play", idx: d.idx - 1 }); }
         if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
         if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return reloadWith({ kind: "play", idx: d.idx + 1 }); }
