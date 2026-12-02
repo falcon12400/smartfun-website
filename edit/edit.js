@@ -203,6 +203,18 @@
       $$(".gallery-dot", card).forEach((d, i) => d.classList.toggle("on", i === n));
       const c = $(".gallery-count", card); if (c) c.textContent = `${n + 1} / ${imgs.length}`;
     };
+    // 照片區就地重畫（不重新載入畫面）：photos 是資料裡的照片清單，on 是要顯示第幾張
+    const syncGallery = (card, idx, photos, on) => {
+      const g = $("[data-gallery]", card); if (!g) return false;
+      const first = $(".gallery-image", g), style = first ? first.getAttribute("style") || "" : "", name = (playsOf(id)[idx] || {}).name || "";
+      const srcs = photos.length ? photos.map(s => PHOTO(s, "../")) : [V("../assets/plays/" + id + "-" + (idx + 1) + ".png")];
+      const n = srcs.length; on = Math.min(Math.max(on, 0), n - 1);
+      g.innerHTML = srcs.map((s, i) => '<img class="gallery-image' + (i === on ? " on" : "") + '" src="' + esc(s) + '" style="' + esc(style) + '" alt="' + esc(name) + '玩法示意圖 ' + (i + 1) + '" loading="lazy">').join("")
+        + (n > 1 ? '<button class="gallery-nav gallery-prev" type="button" data-gallery-step="-1" aria-label="上一張圖片">‹</button><button class="gallery-nav gallery-next" type="button" data-gallery-step="1" aria-label="下一張圖片">›</button><div class="gallery-dots">'
+          + srcs.map((_, i) => '<button class="gallery-dot' + (i === on ? " on" : "") + '" type="button" data-gallery-index="' + i + '" aria-label="查看第 ' + (i + 1) + ' 張圖片" aria-current="' + (i === on ? "true" : "false") + '"></button>').join("")
+          + '</div><span class="gallery-count">' + (on + 1) + " / " + n + "</span>" : "");
+      return true;
+    };
 
     // ----- 從點到的元素找出「是哪個元件」 -----
     function findTarget(el) {
@@ -412,17 +424,21 @@
           const to = d.ph + (a === "next" ? 1 : -1); if (to < 0 || to >= n) return;
           showPhoto(card, to); d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; return renderTb();
         }
-        if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph - 1, sort: true }); }
-        if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: d.ph + 1, sort: true }); }
-        if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return reloadWith({ kind: "photo", idx: d.idx, ph: Math.max(0, d.ph - 1) }); }
-        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { mut(() => arr().push(...srcs)); reloadWith({ kind: "photo", idx: d.idx, ph: arr().length - srcs.length }); }, { playName: P()[d.idx].name, used: arr() });
+        const refresh = to => { d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; syncGallery(card, d.idx, arr(), to); renderTb(); };   // 就地更新，不重新載入
+        if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return refresh(d.ph - 1); }
+        if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return refresh(d.ph + 1); }
+        if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return refresh(Math.max(0, d.ph - 1)); }
+        if (a === "addphoto") return openSheet(`第 ${d.idx + 1} 關：新增照片`, srcs => { const at = arr().length; mut(() => arr().push(...srcs)); refresh(at); }, { playName: P()[d.idx].name, used: arr() });
       }
       if (d.kind === "step") {
         const arr = () => P()[d.idx].steps;
-        if (a === "up" && d.s > 0) { mut(() => move(arr(), d.s, -1)); return reloadWith({ kind: "step", idx: d.idx, s: d.s - 1 }); }
-        if (a === "down" && d.s < arr().length - 1) { mut(() => move(arr(), d.s, 1)); return reloadWith({ kind: "step", idx: d.idx, s: d.s + 1 }); }
-        if (a === "add") { mut(() => arr().splice(d.s + 1, 0, "（新步驟，點一下編輯）")); return reloadWith({ kind: "step", idx: d.idx, s: d.s + 1 }); }
-        if (a === "del") { mut(() => arr().splice(d.s, 1)); return reloadWith({ kind: "play", idx: d.idx, open: true }); }
+        const card = cards()[d.idx], ol = d.el.parentElement;   // 就地更新，不重新載入
+        if (d.el.isContentEditable) commitText(d, true);
+        const relabel = () => { d.label = `第 ${d.idx + 1} 關・步驟 ${d.s + 1}`; renderTb(); setTimeout(place, 0); };
+        if (a === "up" && d.s > 0) { mut(() => move(arr(), d.s, -1)); ol.insertBefore(d.el, d.el.previousElementSibling); d.s -= 1; return relabel(); }
+        if (a === "down" && d.s < arr().length - 1) { mut(() => move(arr(), d.s, 1)); ol.insertBefore(d.el.nextElementSibling, d.el); d.s += 1; return relabel(); }
+        if (a === "add") { mut(() => arr().splice(d.s + 1, 0, "（新步驟，點一下編輯）")); const li = document.createElement("li"); li.className = d.el.className.replace(/\bed-sel\b/g, "").trim(); li.textContent = "（新步驟，點一下編輯）"; d.el.after(li); return select({ kind: "step", idx: d.idx, s: d.s + 1, el: li, label: `第 ${d.idx + 1} 關・步驟 ${d.s + 2}` }); }
+        if (a === "del") { mut(() => arr().splice(d.s, 1)); d.el.remove(); sel = null; return select({ kind: "play", idx: d.idx, el: card, label: `第 ${d.idx + 1} 關` }); }
       }
       if (d.kind === "cover") {
         if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); reloadWith({ kind: "cover" }); });
