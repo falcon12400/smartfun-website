@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-02T15:13:44+0800",
+ "generatedAt": "2026-12-02T16:12:12+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -73,6 +73,45 @@
      {
       "id": "1eL5Qns9TG3NT6dEwrANX66PQAM-ni2Vu",
       "name": "LINE_ALBUM_U型槓片_261129_5_v04_呈現視角雙腳踩桿修正.jpg"
+     }
+    ]
+   },
+   {
+    "id": "local-6522",
+    "name": "動動平衡組",
+    "folders": [],
+    "files": [
+     {
+      "id": "local-6536",
+      "name": "LINE_ALBUM_動態平衡組_261202_1_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6538",
+      "name": "LINE_ALBUM_動態平衡組_261202_1_v02_呈現視角安全區.jpg"
+     },
+     {
+      "id": "local-6540",
+      "name": "LINE_ALBUM_動態平衡組_261202_3_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6542",
+      "name": "LINE_ALBUM_動態平衡組_261202_3_v02_呈現視角安全區.jpg"
+     },
+     {
+      "id": "local-6544",
+      "name": "LINE_ALBUM_動態平衡組_261202_4_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6546",
+      "name": "LINE_ALBUM_動態平衡組_261202_4_v02_呈現視角安全區_需檢視.jpg"
+     },
+     {
+      "id": "local-6548",
+      "name": "LINE_ALBUM_動態平衡組_261202_6_v01_忠實視角安全區.jpg"
+     },
+     {
+      "id": "local-6550",
+      "name": "LINE_ALBUM_動態平衡組_261202_6_v02_呈現視角安全區.jpg"
      }
     ]
    },
