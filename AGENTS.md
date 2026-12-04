@@ -94,3 +94,9 @@ node serve.mjs            # http://127.0.0.1:8720/
 
 - 編輯頁登入畫面與「⋯」選單有「回報問題給管理員」：使用者描述問題後，連同操作紀錄（登入狀態、網路、分頁、JS 錯誤、上次開頁的紀錄；不含密碼）寫進 Firebase `smartfunReports/<推送代碼>`。規則：任何人可新增、不能改寫，只有管理員讀得到。
 - 看回報：`node E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js database:get /smartfunReports --project smartfunyearendparty`（Git Bash 加 `MSYS_NO_PATHCONV=1`）；處理完可 `database:remove` 該筆。
+
+## 照片重生說明（2026-12-04，使用者 #1508）
+
+- 編輯頁點玩法照片，底部有「📝 重生說明」：寫下這張圖哪裡不對、希望怎麼改（例如「鎚桿被大腿夾住」），依雲端硬碟檔案代碼存在 Firebase `smartfunTest/photoNotes/<檔案代碼>`（已有說明時按鈕顯示「✓」）。只有雲端硬碟的照片能寫。
+- 讀說明：`node E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js database:get /smartfunTest/photoNotes --project smartfunyearendparty`（Git Bash 加 `MSYS_NO_PATHCONV=1`）；檔案代碼對照 `edit/drive-manifest.json`。
+- 依說明重生：把說明整理成該玩法規格的 `occlusion`（被遮住的教具部分）或 `forbid_extra`（gemini-web-automation 的 specs/equipment.json），不要把單張照片的動作描述直接塞進通用提示詞；重生後在說明處註記已處理（或清除說明）。

@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -277,6 +277,23 @@
 
     // ----- 選取：元件旁邊浮出小按鈕；較少用的功能收在「⋯」裡 -----
     function clearSel() { if (sel) { sel.el.classList.remove("ed-sel"); if (sel.el.isContentEditable) commitText(sel, true); } sel = null; tb.hidden = true; closeSheet(); }
+    // ----- 照片「重生說明」：寫下哪裡要改，之後依說明重新生成（依雲端硬碟檔案代碼存在資料庫 photoNotes） -----
+    const photoFid = d => { const ph = (playsOf(id)[d.idx]?.photos || [])[d.ph]; const u = typeof ph === "string" ? ph : (ph && (ph.src || ph.url)) || ""; const m = String(u).match(/[?&]id=([\w-]{20,})/) || String(u).match(/\/d\/([\w-]{20,})/); return m ? m[1] : ""; };
+    const photoNoteOf = d => { try { const f = photoFid(d); return f ? ((Store.data.photoNotes || {})[f] || "") : ""; } catch { return ""; } };
+    function openNoteDialog(d) {
+      const fid = photoFid(d); if (!fid) { Ui.toast("只有雲端硬碟的照片可以寫重生說明"); return; }
+      const old = (Store.data.photoNotes || {})[fid] || "";
+      const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
+      wrap.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+      wrap.innerHTML = `<div style="background:#fff;border-radius:16px;padding:16px;max-width:520px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3);font-family:inherit"><div style="font-weight:800;margin-bottom:6px">📝 重生說明（${esc(d.label || "")}）</div><div style="font-size:13px;color:#666;margin-bottom:8px">寫下這張圖哪裡不對、希望怎麼改，例如「鎚桿被大腿夾住」「衣服只能單一顏色」。之後會依這段說明重新生成，這張圖和說明不會對外顯示。</div><textarea id="ed-note-ta" rows="6" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #ccc;border-radius:10px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" id="ed-note-clear" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;background:#fff">清除說明</button><button type="button" id="ed-note-cancel" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;background:#fff">取消</button><button type="button" id="ed-note-ok" style="padding:8px 14px;border-radius:10px;border:0;background:#d9552e;color:#fff;font-weight:800">儲存說明</button></div></div>`;
+      document.body.appendChild(wrap);
+      const ta = $("#ed-note-ta", wrap); ta.value = old; ta.focus();
+      const close = () => wrap.remove();
+      $("#ed-note-cancel", wrap).onclick = close;
+      $("#ed-note-clear", wrap).onclick = () => { mut(() => { delete (Store.data.photoNotes ||= {})[fid]; }); close(); renderTb(); Ui.toast("已清除說明"); };
+      $("#ed-note-ok", wrap).onclick = () => { const t = ta.value.trim().slice(0, 1000); mut(() => { const pn = (Store.data.photoNotes ||= {}); if (t) pn[fid] = t; else delete pn[fid]; }); close(); renderTb(); Ui.toast(t ? "已儲存重生說明" : "說明是空的，已清除"); };
+    }
+
     function select(d) {
       if (sel && sel.el === d.el) return;
       clearSel(); sel = d; d.el.classList.add("ed-sel");
@@ -291,7 +308,7 @@
         case "ptxt": return { primary: [["edit", "✎ 編輯"]], menu: d.f === "name" ? [["edit-tagline", "✎ 一句話介紹"], ["edit-desc", "✎ 說明"]] : [] };
         case "step": return { primary: [["edit", "✎ 編輯"], ["up", "↑", "", d.s === 0], ["down", "↓"]], menu: [["add", "＋ 下面加一步"], ["del", "🗑 刪除這一步", "danger"]] };
         case "photo": { const n = (playsOf(id)[d.idx]?.photos || []).length;
-          return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ["addphoto", "＋ 照片"]],
+          return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ["addphoto", "＋ 照片"], ["note", photoNoteOf(d) ? "📝 重生說明✓" : "📝 重生說明"]],
             menu: [["moveleft", "⇠ 往前排", "", d.ph === 0], ["moveright", "往後排 ⇢", "", d.ph >= n - 1]].concat(n ? [["delphoto", "🗑 刪除這張", "danger"]] : []) }; }
         case "play": return { primary: [["pub", playsOf(id)[d.idx]?.draft ? "✅ 公開這一關" : "🙈 設為草稿"], ["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
           menu: [["dup", "⧉ 複製這一關"], ["addplay", "＋ 在下面新增關卡"], ["del", "🗑 刪除這一關", "danger"]] };
@@ -428,6 +445,7 @@
       if (a === "edit") { startEdit(d); return renderTb(); }
       if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); startEdit(sel); return renderTb(); }
       const P = () => ensurePlays(id);
+      if (d.kind === "photo" && a === "note") return openNoteDialog(d);
       if (d.kind === "play") {
         if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); return renderTb(); }   // 不用重新載入畫面
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return redrawPlays({ idx: d.idx - 1 }); }
