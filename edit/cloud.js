@@ -67,7 +67,7 @@
       S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks };
       Object.entries(eq).forEach(([id, e]) => {
         const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
-        const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
+        const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
         if (e.image && e.image !== base.image) patch.cover = e.image;
         S.products[id] = patch;
         const list = Object.entries(acts).filter(([, a]) => a && a.equipmentId === id).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
@@ -170,7 +170,7 @@
       const p = E().productOf(id), plays = E().playsOf(id), order = PRODUCTS.findIndex(x => x.id === id);
       const upd = {};
       upd[`equipment/${id}`] = clean({
-        id, name: p.name, tagline: p.tagline, desc: p.desc, age: p.age, cat: p.cat, skills: p.skills, star: p.star,
+        id, name: p.name, tagline: p.tagline, desc: p.desc, age: p.age, cat: p.cat, skills: p.skills, star: p.star, draft: p.draft === true ? true : (p.draft === false ? false : undefined),
         image: p.cover || (typeof p.image === "string" ? p.image : undefined),
         photos: Array.isArray(p.photos) ? p.photos : undefined, safety: Array.isArray(p.safety) ? p.safety : undefined,
         active: true, order: order < 0 ? 9999 : order,

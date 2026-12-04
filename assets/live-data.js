@@ -9,7 +9,7 @@
     const eq = v.equipment || {}, acts = v.activities || {};
     PRODUCTS.forEach(p => {
       const e = eq[p.id]; if (!e) return;
-      ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star"].forEach(k => { if (e[k] !== undefined) p[k] = e[k]; });
+      ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) p[k] = e[k]; });
       if (e.image && e.image !== p.image) p.image = e.image;
       const list = Object.values(acts).filter(a => a && a.equipmentId === p.id).sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999))
         .map(a => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
@@ -22,6 +22,7 @@
     try { const r = await fetch(cfg.databaseURL + "/smartfunTest.json", { signal: ctl.signal }); if (r.ok) apply(await r.json()); }
     catch { /* 讀不到就用內建內容 */ }
     clearTimeout(t);
+    for (let i = PRODUCTS.length - 1; i >= 0; i--) if (PRODUCTS[i].draft === true) PRODUCTS.splice(i, 1);   // 草稿器材（尚未公開）不顯示；編輯頁按「公開這個器材」才出現
     if (typeof PLAYS !== "undefined") Object.keys(PLAYS).forEach(k => { PLAYS[k] = (PLAYS[k] || []).filter(pl => !pl.draft); });   // 草稿關卡（尚未公開）不顯示
   };
   window.SmartFunLive = { ready: load() };

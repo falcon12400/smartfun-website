@@ -295,7 +295,7 @@
             menu: [["moveleft", "⇠ 往前排", "", d.ph === 0], ["moveright", "往後排 ⇢", "", d.ph >= n - 1]].concat(n ? [["delphoto", "🗑 刪除這張", "danger"]] : []) }; }
         case "play": return { primary: [["pub", playsOf(id)[d.idx]?.draft ? "✅ 公開這一關" : "🙈 設為草稿"], ["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
           menu: [["dup", "⧉ 複製這一關"], ["addplay", "＋ 在下面新增關卡"], ["del", "🗑 刪除這一關", "danger"]] };
-        case "cover": return { primary: [["setcover", "🖼 換封面"]], menu: Store.data.products[id]?.cover ? [["clearcover", "還原原本封面"]] : [] };
+        case "cover": return { primary: [["setcover", "🖼 換封面"], ["pubeq", productOf(id).draft === true ? "✅ 公開這個器材" : "🙈 設為草稿"]], menu: Store.data.products[id]?.cover ? [["clearcover", "還原原本封面"]] : [] };
       }
       return { primary: [], menu: [] };
     };
@@ -461,6 +461,7 @@
       }
       if (d.kind === "cover") {
         if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); refreshCover(); renderTb(); });
+        if (a === "pubeq") { mut(() => { productPatch(id).draft = productOf(id).draft === true ? false : true; }); return renderTb(); }
         if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); refreshCover(); return renderTb(); }
       }
     }
