@@ -104,6 +104,7 @@ node serve.mjs            # http://127.0.0.1:8720/
 ## 照片狀態與審核（2026-12-07，使用者 #1609）
 
 - 編輯頁頂端「🖼 審核」（`edit/review.html`）列出全部照片，排序：🔁 待生圖（含審核沒過、尚未生圖）→ 👀 待審核 → ✅ 已完成（收合）→ 🚫 已隱藏（收合）。教具頁點照片也能按「✅ 完成」「🔁 重生」。
+- 審核清單會把原始照片與生圖並排（點圖放大比較）：靠檔名 `<原照檔名>_v01_…` 對 `smartfunPrivate/driveOriginals`。**上傳新原照後**要跑 `py -3 _tools/drive_manifest.py --originals-out <暫存檔>`，再 `database:update /smartfunPrivate <暫存檔>`（暫存檔不要提交），否則沒有原圖可比。
 - 存在 Firebase `smartfunTest/photoStatus/<雲端硬碟檔案代碼>`＝`done`｜`review`｜`redo`。沒標記時：已公開關卡的照片算 `done`，草稿算 `review`。
 - **生圖時先處理**：`photoStatus` 為 `redo` 的照片（搭配 `photoNotes` 的說明），再做沒有照片的關卡。讀取：`database:get /smartfunTest/photoStatus`。
 - **重生完成後**：新圖換掉該關的舊圖，寫 `photoStatus/<新代碼>`＝`review`（不寫的話，已公開關卡的新圖會被當成已完成），並清掉舊代碼的 `photoStatus` 與 `photoNotes`。

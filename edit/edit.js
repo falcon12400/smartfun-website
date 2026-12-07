@@ -79,10 +79,27 @@
       });
       return g;
     };
+    // 找出生圖用的原始照片：檔名 <原照檔名>_v01_<說明> → 私有清單（只有管理員讀得到）裡的檔案代碼
+    await Drive.init();
+    const fileName = new Map(); Drive.nodes.forEach(n => (n.files || []).forEach(f => fileName.set(f.id, f.name)));
+    const origOf = src => {
+      const fid = parsePhoto(src)?.drive || Drive.siteMap?.[src];
+      const m = (fileName.get(fid) || "").replace(/\.[^.]+$/, "").match(/^(.*?)_v\d+(?:_.*)?$/);
+      return m ? window.SmartFunCloud?.originals?.[m[1].replace(/[.$#\[\]\/]/g, "_")] || "" : "";
+    };
+    const bigUrl = src => { const fid = parsePhoto(src)?.drive; return fid ? Drive.thumb(fid, 1600) : PHOTO(src, "../"); };
+    function compare(src, title) {
+      const o = origOf(src), w = document.createElement("div"); w.id = "rv-cmp";
+      w.innerHTML = `<div class="rv-ch"><b>${esc(title)}</b><button type="button">關閉 ✕</button></div><div class="rv-cb">${o ? `<figure><img src="${esc(Drive.thumb(o, 1600))}" alt="原圖"><figcaption>原圖</figcaption></figure>` : ""}<figure><img src="${esc(bigUrl(src))}" alt="生圖"><figcaption>生圖</figcaption></figure></div>${o ? "" : '<p>這張找不到對應的原圖。</p>'}`;
+      w.addEventListener("click", e => { if (e.target.tagName !== "IMG") w.remove(); });
+      document.body.appendChild(w);
+    }
     const card = (x, st) => {
       const href = `item.html?id=${encodeURIComponent(x.pid)}` + (x.i != null ? `&play=${x.i + 1}&ph=${(x.ph || 0) + 1}` : "");
       const fid = x.src && parsePhoto(x.src)?.drive, note = fid ? (Store.data.photoNotes || {})[fid] : "";
-      const img = x.src ? `<a class="rv-im" href="${esc(fid ? Drive.thumb(fid, 1600) : PHOTO(x.src, "../"))}" target="_blank" rel="noopener"><img src="${esc(fid ? Drive.thumb(fid) : PHOTO(x.src, "../"))}" alt="" loading="lazy"></a>` : `<div class="rv-im rv-no">${esc(x.empty)}</div>`;
+      const o = x.src ? origOf(x.src) : "";
+      const pic = (u, label) => `<span class="rv-im"><img src="${esc(u)}" alt="${label}" loading="lazy"><u>${label}</u></span>`;
+      const img = x.src ? `<button type="button" class="rv-pics${o ? " two" : ""}" data-cmp aria-label="放大比較">${o ? pic(Drive.thumb(o), "原圖") : ""}${pic(fid ? Drive.thumb(fid) : PHOTO(x.src, "../"), o ? "生圖" : "生圖（無原圖可比）")}</button>` : `<div class="rv-im rv-no">${esc(x.empty)}</div>`;
       const btn = (v, label) => `<button type="button" data-set="${v}" class="${st === v ? "on" : ""}">${label}</button>`;
       return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}</div>
         ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
@@ -91,7 +108,7 @@
     const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
     const render = () => {
       const g = collect(), keys = ["redo", "review", "done", "hidden"];
-      root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
+      root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
         + keys.filter(k => !only || only === k).map(k => {
           const open = only === k || openSecs.has(k);
@@ -108,6 +125,7 @@
       const t = e.target.closest("[data-only]"); if (t) { only = t.dataset.only; return render(); }
       const c = e.target.closest(".rv-card"); if (!c) return;
       const src = c.dataset.src;
+      if (e.target.closest("[data-cmp]")) return compare(src, $(".rv-t b", c).textContent + "　" + $(".rv-t span", c).textContent);
       const s = e.target.closest("[data-set]"); if (s) return change(() => setStatus(src, s.dataset.set), s.dataset.set === "done" ? "已標為完成" : "已標為要重生");
       if (e.target.closest("[data-hide]")) { const k = statusKey(src); return change(() => { const pm = (Store.data.photoMarks ||= {}); if (pm[k] === "hide") delete pm[k]; else pm[k] = "hide"; }, "已更新隱藏狀態"); }
       const n = e.target.closest("[data-note]"); if (n) {
