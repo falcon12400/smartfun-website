@@ -100,3 +100,10 @@ node serve.mjs            # http://127.0.0.1:8720/
 - 編輯頁點玩法照片，底部有「📝 重生說明」：寫下這張圖哪裡不對、希望怎麼改（例如「鎚桿被大腿夾住」），依雲端硬碟檔案代碼存在 Firebase `smartfunTest/photoNotes/<檔案代碼>`（已有說明時按鈕顯示「✓」）。只有雲端硬碟的照片能寫。
 - 讀說明：`node E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js database:get /smartfunTest/photoNotes --project smartfunyearendparty`（Git Bash 加 `MSYS_NO_PATHCONV=1`）；檔案代碼對照 `edit/drive-manifest.json`。
 - 依說明重生：把說明整理成該玩法規格的 `occlusion`（被遮住的教具部分）或 `forbid_extra`（gemini-web-automation 的 specs/equipment.json），不要把單張照片的動作描述直接塞進通用提示詞；重生後在說明處註記已處理（或清除說明）。
+
+## 照片狀態與審核（2026-12-07，使用者 #1609）
+
+- 編輯頁頂端「🖼 審核」（`edit/review.html`）列出全部照片，排序：🔁 待生圖（含審核沒過、尚未生圖）→ 👀 待審核 → ✅ 已完成（收合）→ 🚫 已隱藏（收合）。教具頁點照片也能按「✅ 完成」「🔁 重生」。
+- 存在 Firebase `smartfunTest/photoStatus/<雲端硬碟檔案代碼>`＝`done`｜`review`｜`redo`。沒標記時：已公開關卡的照片算 `done`，草稿算 `review`。
+- **生圖時先處理**：`photoStatus` 為 `redo` 的照片（搭配 `photoNotes` 的說明），再做沒有照片的關卡。讀取：`database:get /smartfunTest/photoStatus`。
+- **重生完成後**：新圖換掉該關的舊圖，寫 `photoStatus/<新代碼>`＝`review`（不寫的話，已公開關卡的新圖會被當成已完成），並清掉舊代碼的 `photoStatus` 與 `photoNotes`。

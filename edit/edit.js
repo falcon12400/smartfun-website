@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -51,6 +51,77 @@
     });
   }
 
+  // ───────── 照片狀態 ─────────
+  // photoStatus/<代碼>："done" 已完成｜"review" 待審核｜"redo" 要重生。沒標記時：已公開關卡的照片算已完成，草稿的算待審核。
+  const ST = { redo: "🔁 待生圖", review: "👀 待審核", done: "✅ 已完成", hidden: "🚫 已隱藏" };
+  const statusKey = src => parsePhoto(src)?.drive || "x_" + String(src).replace(/[.$#\[\]\/]/g, "_").slice(-300);
+  const statusOf = (src, pid, play) => {
+    const k = statusKey(src);
+    if ((Store.data.photoMarks || {})[k] === "hide") return "hidden";
+    return (Store.data.photoStatus || {})[k] || (play && !play.draft && productOf(pid).draft !== true ? "done" : "review");
+  };
+  const setStatus = (src, v) => { const k = statusKey(src); (Store.data.photoStatus ||= {})[k] = v; if ((Store.data.photoMarks ||= {})[k] === "hide") delete Store.data.photoMarks[k]; };
+
+  // ───────── 照片審核清單 ─────────
+  async function initReview() {
+    await window.SmartFunCloud.gate(); applyOverlay();
+    const root = $("#ed-root"); let only = "";
+    const collect = () => {
+      const g = { redo: [], review: [], done: [], hidden: [] };
+      PRODUCTS.forEach(p => {
+        const name = productOf(p.id).name || p.name, plays = playsOf(p.id);
+        if (!plays.length) g.redo.push({ pid: p.id, name, empty: "還沒有玩法" });
+        plays.forEach((pl, i) => {
+          const photos = pl.photos?.length ? pl.photos : (pl.photo ? [pl.photo] : []);
+          if (!photos.length) g.redo.push({ pid: p.id, name, i, play: pl.name, empty: "尚未生圖" });
+          photos.forEach((src, ph) => g[statusOf(src, p.id, pl)].push({ pid: p.id, name, i, play: pl.name, ph, src, draft: pl.draft }));
+        });
+      });
+      return g;
+    };
+    const card = (x, st) => {
+      const href = `item.html?id=${encodeURIComponent(x.pid)}` + (x.i != null ? `&play=${x.i + 1}&ph=${(x.ph || 0) + 1}` : "");
+      const fid = x.src && parsePhoto(x.src)?.drive, note = fid ? (Store.data.photoNotes || {})[fid] : "";
+      const img = x.src ? `<a class="rv-im" href="${esc(fid ? Drive.thumb(fid, 1600) : PHOTO(x.src, "../"))}" target="_blank" rel="noopener"><img src="${esc(fid ? Drive.thumb(fid) : PHOTO(x.src, "../"))}" alt="" loading="lazy"></a>` : `<div class="rv-im rv-no">${esc(x.empty)}</div>`;
+      const btn = (v, label) => `<button type="button" data-set="${v}" class="${st === v ? "on" : ""}">${label}</button>`;
+      return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}</div>
+        ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
+    };
+    const listHtml = (g, k) => g[k].map(x => card(x, k)).join("") || '<p class="mp-p">目前沒有。</p>';
+    const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
+    const render = () => {
+      const g = collect(), keys = ["redo", "review", "done", "hidden"];
+      root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
+        <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
+        + keys.filter(k => !only || only === k).map(k => {
+          const open = only === k || openSecs.has(k);
+          return `<details class="rv-sec" data-sec="${k}" ${open ? "open" : ""}><summary>${ST[k]}（${g[k].length}）</summary><div class="rv-list">${open ? listHtml(g, k) : ""}</div></details>`;
+        }).join("");
+      $$(".rv-sec", root).forEach(d => d.addEventListener("toggle", () => {
+        const k = d.dataset.sec, l = $(".rv-list", d);
+        if (d.open) { openSecs.add(k); if (!l.innerHTML) l.innerHTML = listHtml(collect(), k); } else openSecs.delete(k);
+      }));
+    };
+    const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };   // 保留展開的區塊與捲動位置
+    const change = (fn, msg) => { pushUndo(); fn(); Store.save(); redraw(); Ui.toast(msg, true); };
+    root.addEventListener("click", e => {
+      const t = e.target.closest("[data-only]"); if (t) { only = t.dataset.only; return render(); }
+      const c = e.target.closest(".rv-card"); if (!c) return;
+      const src = c.dataset.src;
+      const s = e.target.closest("[data-set]"); if (s) return change(() => setStatus(src, s.dataset.set), s.dataset.set === "done" ? "已標為完成" : "已標為要重生");
+      if (e.target.closest("[data-hide]")) { const k = statusKey(src); return change(() => { const pm = (Store.data.photoMarks ||= {}); if (pm[k] === "hide") delete pm[k]; else pm[k] = "hide"; }, "已更新隱藏狀態"); }
+      const n = e.target.closest("[data-note]"); if (n) {
+        const fid = n.dataset.note, old = (Store.data.photoNotes || {})[fid] || "";
+        const t2 = prompt("這張圖哪裡不對、希望怎麼改？（清空＝刪除說明）", old); if (t2 === null) return;
+        const v = t2.trim().slice(0, 1000);
+        return change(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(src, "redo"); } else delete pn[fid]; }, v ? "已儲存說明，並標為要重生" : "已清除說明");
+      }
+    });
+    Ui.bar(redraw, "照片審核", "review");
+    window.__redrawAfterUndo = redraw;
+    render();
+  }
+
   // ───────── 共用 UI（頂端細條、提示）─────────
   const Ui = {
     timer: null,
@@ -62,10 +133,10 @@
       if (undo) $("#ed-undo-now").onclick = () => doUndo();
     },
     download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); },
-    bar(afterChange, hint) {
+    bar(afterChange, hint, page) {
       const bar = $("#ed-bar"); if (!bar) return;
       bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 教具編輯${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・修改會自動存到資料庫（全部帳號共用同一份）</span></span><span id="ed-status" class="ed-st"></span>
-        <span class="ed-btns"><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
+        <span class="ed-btns">${page === "review" ? '<a href="index.html" class="ed-rvl">‹ 教具</a>' : '<a href="review.html" class="ed-rvl">🖼 審核</a>'}<button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
         <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a></div>`;
       $("#ed-undo").onclick = () => doUndo();
       $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };
@@ -264,6 +335,14 @@
       return null;
     }
 
+    // ----- 每張照片左下角的狀態標籤 -----
+    const stBadges = () => cards().forEach((c, i) => {
+      const im = $(".im", c); if (!im) return;
+      const pl = playsOf(id)[i], src = (pl?.photos || [])[photoIndexOf(c)];
+      let b = $(".ed-st-b", im); if (!b) { b = document.createElement("span"); im.appendChild(b); }
+      const st = src ? statusOf(src, id, pl) : "redo"; b.className = "ed-st-b " + st; b.textContent = ST[st];
+    });
+
     // ----- 每個可編輯元件周圍的淡淡虛線框（點選後才出現按鈕）-----
     function markEditable() {
       // 每個關卡外框左上角加一個「第 N 關」標籤：點它（或卡片空白處）就是選整個關卡
@@ -273,6 +352,7 @@
         if (q === "#tagline" && !el.textContent.trim()) return;
         if (findTarget(el)) el.classList.add("ed-ed");
       }));
+      stBadges();
     }
 
     // ----- 選取：元件旁邊浮出小按鈕；較少用的功能收在「⋯」裡 -----
@@ -291,7 +371,7 @@
       const close = () => wrap.remove();
       $("#ed-note-cancel", wrap).onclick = close;
       $("#ed-note-clear", wrap).onclick = () => { mut(() => { delete (Store.data.photoNotes ||= {})[fid]; }); close(); renderTb(); Ui.toast("已清除說明"); };
-      $("#ed-note-ok", wrap).onclick = () => { const t = ta.value.trim().slice(0, 1000); mut(() => { const pn = (Store.data.photoNotes ||= {}); if (t) pn[fid] = t; else delete pn[fid]; }); close(); renderTb(); Ui.toast(t ? "已儲存重生說明" : "說明是空的，已清除"); };
+      $("#ed-note-ok", wrap).onclick = () => { const t = ta.value.trim().slice(0, 1000); mut(() => { const pn = (Store.data.photoNotes ||= {}); if (t) { pn[fid] = t; setStatus(fid, "redo"); } else delete pn[fid]; }); close(); stBadges(); renderTb(); Ui.toast(t ? "已儲存重生說明" : "說明是空的，已清除"); };
     }
 
     function select(d) {
@@ -307,8 +387,8 @@
         case "ptext": case "dtext": return { primary: [["edit", "✎ 編輯"]], menu: [] };
         case "ptxt": return { primary: [["edit", "✎ 編輯"]], menu: d.f === "name" ? [["edit-tagline", "✎ 一句話介紹"], ["edit-desc", "✎ 說明"]] : [] };
         case "step": return { primary: [["edit", "✎ 編輯"], ["up", "↑", "", d.s === 0], ["down", "↓"]], menu: [["add", "＋ 下面加一步"], ["del", "🗑 刪除這一步", "danger"]] };
-        case "photo": { const n = (playsOf(id)[d.idx]?.photos || []).length;
-          return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ["addphoto", "＋ 照片"], ["note", photoNoteOf(d) ? "📝 重生說明✓" : "📝 重生說明"]],
+        case "photo": { const pl = playsOf(id)[d.idx], n = (pl?.photos || []).length, st = n ? statusOf(pl.photos[d.ph], id, pl) : "";
+          return { primary: [["prev", "◀", "", d.ph === 0], ["next", "▶", "", d.ph >= n - 1], ...(n ? [["st-done", "✅ 完成", st === "done" ? "now" : ""], ["st-redo", "🔁 重生", st === "redo" ? "now" : ""]] : []), ["addphoto", "＋ 照片"], ["note", photoNoteOf(d) ? "📝 重生說明✓" : "📝 重生說明"]],
             menu: [["moveleft", "⇠ 往前排", "", d.ph === 0], ["moveright", "往後排 ⇢", "", d.ph >= n - 1]].concat(n ? [["delphoto", "🗑 刪除這張", "danger"]] : []) }; }
         case "play": return { primary: [["pub", playsOf(id)[d.idx]?.draft ? "✅ 公開這一關" : "🙈 設為草稿"], ["up", "↑ 上移", "", d.idx === 0], ["down", "↓ 下移", "", d.idx >= total - 1]],
           menu: [["dup", "⧉ 複製這一關"], ["addplay", "＋ 在下面新增關卡"], ["del", "🗑 刪除這一關", "danger"]] };
@@ -402,12 +482,13 @@
           const hiddenN = imgs.filter(isHid).length;
           const groups = new Map();
           imgs.filter(f => showHidden || !isHid(f)).forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
-          groups.forEach(list => list.sort((a, b) => (marks[a.id] === "star" ? 0 : 1) - (marks[b.id] === "star" ? 0 : 1)));   // 星星照片排組內最前面
+          const pos = f => marks[f.id] === "hide" ? 2 : marks[f.id] === "star" ? 0 : 1;
+          groups.forEach(list => list.sort((a, b) => pos(a) - pos(b)));   // 星星照片排組內最前面、隱藏的排最後
           const hasUsed = k => groups.get(k).some(f => usedIds.has(f.id)), hasStar = k => groups.get(k).some(f => marks[f.id] === "star");
-          const rank = k => hasUsed(k) ? 0 : isCur(k) ? 1 : hasStar(k) ? 2 : 3;      // 這關已有照片的組最前面，其次有星星的組
+          const rank = k => groups.get(k).every(f => marks[f.id] === "hide") ? 4 : hasUsed(k) ? 0 : isCur(k) ? 1 : hasStar(k) ? 2 : 3;      // 這關已有照片的組最前面，其次有星星的組
           const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b));
           const th = f => { const mk = marks[f.id], used = usedIds.has(f.id);
-            return `<div class="ed-tc${mk === "hide" ? " hid" : ""}"><button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i>${used ? '<u class="used">這關已有</u>' : mk === "hide" ? '<u class="hidn">已隱藏</u>' : ""}${mk === "star" ? '<s>★</s>' : ""}</span><em>${esc(nm(f).rest)}</em></button>
+            return `<div class="ed-tc${mk === "hide" ? " hid" : ""}"><button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i>${used ? '<u class="used">這關已有</u>' : mk === "hide" ? '<u class="hidn">已隱藏</u>' : ""}${mk === "star" ? '<s>★</s>' : ""}</span><em>${esc(nm(f).rest)}${mk !== "hide" && (Store.data.photoStatus || {})[f.id] ? `<br>${ST[(Store.data.photoStatus || {})[f.id]]}` : ""}</em></button>
               <div class="ed-mk"><button type="button" data-mark="star" data-fid="${esc(f.id)}" class="${mk === "star" ? "on" : ""}">${mk === "star" ? "★" : "☆"}</button><button type="button" data-mark="hide" data-fid="${esc(f.id)}" class="${mk === "hide" ? "on" : ""}">${mk === "hide" ? "取消隱藏" : "🚫 隱藏"}</button></div></div>`; };
           grid.innerHTML = (hiddenN || showHidden ? `<label class="ed-showh"><input type="checkbox" data-showh ${showHidden ? "checked" : ""}> 顯示已隱藏的照片（${hiddenN}）</label>` : "") + (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
             + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(label(k))}${hasUsed(k) ? "<small>這關已有</small>" : isCur(k) ? "<small>這一關</small>" : ""}${hasStar(k) ? "<small class=st>★</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).some(f => nm(f).orig) ? thOrig(k) : ""}${groups.get(k).map(th).join("")}</div>`).join("")
@@ -446,6 +527,7 @@
       if (a === "edit-tagline" || a === "edit-desc") { const f = a === "edit-tagline" ? "tagline" : "desc"; const el = $("#" + f); clearSel(); select({ kind: "ptxt", f, el, label: f === "tagline" ? "一句話介紹" : "說明" }); el.classList.add("ed-sel"); startEdit(sel); return renderTb(); }
       const P = () => ensurePlays(id);
       if (d.kind === "photo" && a === "note") return openNoteDialog(d);
+      if (d.kind === "photo" && (a === "st-done" || a === "st-redo")) { const src = (playsOf(id)[d.idx]?.photos || [])[d.ph]; if (!src) return; mut(() => setStatus(src, a === "st-done" ? "done" : "redo")); stBadges(); renderTb(); return Ui.toast(a === "st-done" ? "已標為完成" : "已標為要重生（可按「重生說明」寫要改哪裡）"); }
       if (d.kind === "play") {
         if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); return renderTb(); }   // 不用重新載入畫面
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return redrawPlays({ idx: d.idx - 1 }); }
@@ -459,9 +541,9 @@
         const card = cards()[d.idx], n = arr().length;
         if (a === "prev" || a === "next") {      // 只切換目前看的照片，不重繪、不改順序
           const to = d.ph + (a === "next" ? 1 : -1); if (to < 0 || to >= n) return;
-          showPhoto(card, to); d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; return renderTb();
+          showPhoto(card, to); stBadges(); d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; return renderTb();
         }
-        const refresh = to => { d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; syncGallery(card, d.idx, arr(), to); renderTb(); };   // 就地更新，不重新載入
+        const refresh = to => { d.ph = to; d.label = `第 ${d.idx + 1} 關・照片 ${to + 1}`; syncGallery(card, d.idx, arr(), to); stBadges(); renderTb(); };   // 就地更新，不重新載入
         if (a === "moveleft" && d.ph > 0) { mut(() => move(arr(), d.ph, -1)); return refresh(d.ph - 1); }
         if (a === "moveright" && d.ph < n - 1) { mut(() => move(arr(), d.ph, 1)); return refresh(d.ph + 1); }
         if (a === "delphoto") { mut(() => arr().splice(d.ph, 1)); return refresh(Math.max(0, d.ph - 1)); }
@@ -503,6 +585,12 @@
 
     markEditable();
 
+    $("#plays")?.addEventListener("click", e => { if (e.target.closest("[data-gallery-step],.gallery-dot")) setTimeout(stBadges, 0); });
+
+    // 從審核清單點「到這一關」：捲到該關並顯示那張照片
+    const qs = new URLSearchParams(location.search), goPlay = +qs.get("play");
+    if (goPlay) { const c = cards()[goPlay - 1]; if (c) { showPhoto(c, (+qs.get("ph") || 1) - 1); stBadges(); setTimeout(() => c.scrollIntoView({ block: "center" }), 300); } }
+
     // 用原本相簿的箭頭或圓點換照片時，選取的照片編號跟著更新
     $("#plays")?.addEventListener("click", e => {
       if (!e.target.closest("[data-gallery-step],.gallery-dot") || !sel || sel.kind !== "photo") return;
@@ -530,5 +618,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, esc, drive: Drive, productOf, playsOf, pushUndo };
+  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo };
 })();

@@ -58,13 +58,13 @@
       const { get, ref } = this.api;
       const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 20000))]);
       const v = snap.val() || {};
-      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, seeded: v.seeded === true };
+      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, photoStatus: v.photoStatus || {}, seeded: v.seeded === true };
     },
 
     // 資料庫內容 → 編輯資料（記憶體內）
     applyRemote() {
       const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
-      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes };
+      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus };
       Object.entries(eq).forEach(([id, e]) => {
         const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
         const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
@@ -74,7 +74,7 @@
           .map(([, a]) => { const { equipmentId, order, active, ...pl } = a; return { type: "", age: [], limit: [], skills: [], props: [], steps: [], photos: [], ...pl }; });
         if (list.length) S.plays[id] = list;   // 資料庫沒有關卡時沿用網站原本內容（避免玩法消失）
       });
-      this.lastFolder = JSON.stringify(S.folderMap); this.lastMarks = { ...S.photoMarks }; this.lastNotes = { ...S.photoNotes };
+      this.lastFolder = JSON.stringify(S.folderMap); this.lastMarks = { ...S.photoMarks }; this.lastNotes = { ...S.photoNotes }; this.lastStatus = { ...S.photoStatus };
       PRODUCTS.forEach(p => { this.lastPushed[p.id] = this.sig(p.id); });
     },
 
@@ -195,7 +195,8 @@
       const fm = JSON.stringify(S.folderMap || {}), fmDirty = fm !== this.lastFolder;
       const pm = S.photoMarks || {}, lm = this.lastMarks || {}, mkKeys = [...new Set([...Object.keys(pm), ...Object.keys(lm)])].filter(k => pm[k] !== lm[k]);
       const pn = S.photoNotes || {}, ln = this.lastNotes || {}, ntKeys = [...new Set([...Object.keys(pn), ...Object.keys(ln)])].filter(k => pn[k] !== ln[k]);
-      if (!todo.length && !fmDirty && !mkKeys.length && !ntKeys.length) { if (all) E().Ui.toast("資料庫已經是最新的"); return true; }
+      const ps = S.photoStatus || {}, ls = this.lastStatus || {}, stKeys = [...new Set([...Object.keys(ps), ...Object.keys(ls)])].filter(k => ps[k] !== ls[k]);
+      if (!todo.length && !fmDirty && !mkKeys.length && !ntKeys.length && !stKeys.length) { if (all) E().Ui.toast("資料庫已經是最新的"); return true; }
       this.busy = true; this.render(); let ok = true;
       try {
         const { update, ref } = this.api, upd = {};
@@ -203,9 +204,10 @@
         if (fmDirty) upd.folderMap = Object.keys(S.folderMap || {}).length ? clean(S.folderMap) : null;
         mkKeys.forEach(k => { upd[`photoMarks/${k}`] = pm[k] || null; });
         ntKeys.forEach(k => { upd[`photoNotes/${k}`] = pn[k] || null; });   // 照片重生說明：逐張寫入   // 照片星星/隱藏：逐張寫入，多人同時標記不會互相覆蓋
+        stKeys.forEach(k => { upd[`photoStatus/${k}`] = ps[k] || null; });   // 照片狀態：逐張寫入
         await update(ref(this.db, "smartfunTest"), upd);
         await this.loadRemote();
-        todo.forEach(id => { this.lastPushed[id] = this.sig(id); }); this.lastFolder = fm; this.lastMarks = { ...pm }; this.lastNotes = { ...pn };
+        todo.forEach(id => { this.lastPushed[id] = this.sig(id); }); this.lastFolder = fm; this.lastMarks = { ...pm }; this.lastNotes = { ...pn }; this.lastStatus = { ...ps };
         this.lastSync = new Date(); this.msg = "";
         if (all) E().Ui.toast(`已把 ${todo.length} 個器材存到資料庫`);
       } catch (e) { this.msg = /PERMISSION_DENIED/i.test(e.message || "") ? "沒有寫入權限（帳號不在 smartfunAdmins 白名單）" : "儲存到資料庫失敗：" + (e.message || e); E().Ui.toast(this.msg); ok = false; }

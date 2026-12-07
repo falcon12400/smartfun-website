@@ -171,3 +171,19 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 #ed-report .ed-rb button{border:0;border-radius:12px;padding:12px;font-size:15px;font-weight:700;background:#e8663d;color:#fff;cursor:pointer;font-family:inherit}
 #ed-report .ed-rb .alt{background:#fff4e8;color:#4a352a}
 #ed-report .ed-rb button:disabled{opacity:.5}
+
+/* 照片狀態與審核清單 */
+.ed-st-b{position:absolute;left:10px;bottom:10px;z-index:3;font-size:12px;font-weight:900;padding:3px 9px;border-radius:12px;background:#fff;color:#5a3b2a;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.ed-st-b.redo{background:#d9552e;color:#fff}.ed-st-b.review{background:#ffc23d;color:#5a3d00}.ed-st-b.done{background:#e3f4dc;color:#2f6b1f}
+#ed-tb{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 16px)}
+#ed-tb button.now{outline:3px solid #ffc23d;outline-offset:-3px}
+.ed-rvl{display:inline-block;white-space:nowrap;padding:5px 10px;margin-right:6px;border-radius:16px;background:#fff;color:#b3401f;font-weight:800;font-size:13px;text-decoration:none}
+.rv-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.rv-tabs button{padding:8px 13px;border-radius:20px;border:1px solid #e3d6c8;background:#fff;font-weight:700;font-size:13px}.rv-tabs button.on{background:#d9552e;border-color:#d9552e;color:#fff}
+.rv-sec{margin-bottom:18px}.rv-sec summary{font-weight:900;font-size:17px;cursor:pointer;padding:8px 0}
+.rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.rv-card{background:#fff;border-radius:16px;padding:10px;box-shadow:0 3px 10px rgba(150,90,40,.1);display:flex;flex-direction:column;gap:8px}
+.rv-im{display:block;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#fff1de}.rv-im img{width:100%;height:100%;object-fit:contain}
+.rv-no{aspect-ratio:auto;height:72px;display:flex;align-items:center;justify-content:center;color:#9a7a60;font-weight:800}
+.rv-t b{display:block}.rv-t span{font-size:13px;color:#7a6050}.rv-t u{text-decoration:none;background:#fff1cc;border-radius:8px;padding:0 6px;font-size:11px}.rv-t p{font-size:12px;color:#b3401f;margin:4px 0 0}
+.rv-b{display:flex;gap:6px;flex-wrap:wrap}.rv-b button{flex:1;white-space:nowrap;padding:8px 6px;border-radius:10px;border:1px solid #e3d6c8;background:#fff;font-weight:700;font-size:13px}.rv-b button.on{background:#5a3b2a;border-color:#5a3b2a;color:#fff}
+.rv-go{font-size:13px;color:#d9552e;font-weight:700;align-self:flex-end}
