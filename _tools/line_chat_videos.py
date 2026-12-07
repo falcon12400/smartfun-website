@@ -151,8 +151,9 @@ def main():
             diff = ImageStat.Stat(ImageChops.difference(title_of(wid), Image.open(title_file).convert("RGB"))).mean
             if sum(diff) / 3 > 4:
                 raise SystemExit("目前的聊天室和記住的不同，已停止。請在 LINE 點開正確的聊天室。")
-        last, same = None, 0
+        last, same, idle = None, 0, 0
         for page in range(a.pages):
+            found = len(picked)
             rows = [(x, y, w) for x, y, w in tiles(wid) if y >= 70 and y + w <= 718]
             img = capture(wid)
             for x, y, w in rows:
@@ -172,8 +173,9 @@ def main():
             same = same + 1 if last and not ImageChops.difference(area, last).getbbox() else 0
             last = area
             print(f"第 {page + 1} 頁，累計 {len(picked)} 支", flush=True)
-            if same >= 3:
-                break                                        # 捲到底了
+            idle = 0 if len(picked) > found else idle + 1
+            if same >= 3 or idle >= 25:
+                break                                        # 捲到底，或後面只剩舊的／已過期的
             dg("scroll", f"windowId={wid}", "x=300", "y=400", "clicks=-2")
             time.sleep(2 if not same else 5)
         if a.scan or not picked:
