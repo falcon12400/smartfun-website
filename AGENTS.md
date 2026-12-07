@@ -108,3 +108,10 @@ node serve.mjs            # http://127.0.0.1:8720/
 - 存在 Firebase `smartfunTest/photoStatus/<雲端硬碟檔案代碼>`＝`done`｜`review`｜`redo`。沒標記時：已公開關卡的照片算 `done`，草稿算 `review`。
 - **生圖時先處理**：`photoStatus` 為 `redo` 的照片（搭配 `photoNotes` 的說明），再做沒有照片的關卡。讀取：`database:get /smartfunTest/photoStatus`。
 - **重生完成後**：新圖換掉該關的舊圖，寫 `photoStatus/<新代碼>`＝`review`（不寫的話，已公開關卡的新圖會被當成已完成），並清掉舊代碼的 `photoStatus` 與 `photoNotes`。
+
+## 共用腳本（2026-12-08，使用者 #1689／#1695）
+
+重複性工作用同一支腳本，不要各 AI 自己做一套。
+
+- 重生照片：`py -3 _tools/redo.py`（`--list` 只看清單）。點兩下版：`D:\Document\聰明動\網頁\重生照片.bat`。參考圖只吃 `AI重繪\_遮臉參考\<原照檔名>.jpg`；缺的要先遮臉放進去，腳本不會送原照。生圖走 Codex 桌面版的 codex.exe。
+- 下載聊天室影片：`_tools/line_chat_videos.py`（先在電腦版 LINE 點開聊天室）。影片存倉庫外。
