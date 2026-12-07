@@ -16,6 +16,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
 MASKED = ART / "_遮臉參考"
+SCALE = ART / "_比例參考"          # <器材編號>.jpg
 DRIVE = Path("G:/我的雲端硬碟/聰明動/聰明動器材網頁")
 SPECS = Path("D:/VSCode/gemini-web-automation/specs/equipment.json")
 FIREBASE = ["node", "E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js"]
@@ -108,9 +109,14 @@ def codex_exe():
 
 
 def generate(item, ref):
+    images_in, prompt = [str(ref)], prompt_for(item)
+    scale = SCALE / f"{item['aid'].split('-')[0]}.jpg"        # 使用者認可比例的成品圖（AI 圖，沒有真人）
+    if scale.exists():
+        images_in.append(str(scale))
+        prompt += "\n第二張附圖只用來參考「教具和小朋友的大小比例」（使用者認可），構圖與動作仍照第一張；第一張因拍攝角度看起來較大時，以第二張的比例為準。"
     with tempfile.TemporaryDirectory() as tmp:
-        p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", str(ref), "-"],
-                           cwd=tmp, input=prompt_for(item).encode("utf-8"), capture_output=True, timeout=900)
+        p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(images_in), "-"],
+                           cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=900)
     out = (p.stdout + p.stderr).decode("utf-8", "replace")
     limit = re.search(r"usage limit.*?try again at ([^\n.]+(?:\.m\.)?)", out)
     if limit:
