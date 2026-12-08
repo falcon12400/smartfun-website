@@ -67,8 +67,14 @@ def version_of(name):
     return int(m.group(1)) if m else 0
 
 
+def site_key(path):
+    """網站內建舊圖（p03/xxx.jpg）在資料庫的狀態鍵，和 edit.js 的 statusKey 相同。"""
+    return "x_" + re.sub(r"[.$#\[\]/]", "_", path)[-300:]
+
+
 def todo(db, files, only):
     items = []
+    site_map = json.loads((ROOT / "edit/site-photo-map.json").read_text(encoding="utf-8"))   # 內建舊圖 → 雲端硬碟代碼
     for aid, act in sorted(db.get("activities", {}).items()):
         if only and aid not in only:
             continue
@@ -78,12 +84,18 @@ def todo(db, files, only):
                           "intro": act.get("intro", "")})
         for url in act.get("photos") or []:
             m = re.search(r"id=([\w-]{20,})", url)
-            if not m or db.get("photoStatus", {}).get(m.group(1)) != "redo" or m.group(1) not in files:
+            status_id = m.group(1) if m else site_key(url)
+            if db.get("photoStatus", {}).get(status_id) != "redo":
                 continue
-            folder, name = files[m.group(1)]
-            items.append({"aid": aid, "fid": m.group(1), "folder": folder, "base": base_of(name),
-                          "version": version_of(name), "key": f"{aid}_v{version_of(name):02d}",
-                          "note": db.get("photoNotes", {}).get(m.group(1), ""), "title": act.get("name", "")})
+            fid = m.group(1) if m else site_map.get(url)
+            if fid not in files:
+                print(f"{aid}：標了重生但找不到來源檔，跳過（{url}）")
+                continue
+            folder, name = files[fid]
+            suffix = "" if m else "_" + Path(url).stem          # 同一關多張內建舊圖要分開
+            items.append({"aid": aid, "fid": status_id, "url": url, "folder": folder, "base": base_of(name),
+                          "version": version_of(name), "key": f"{aid}_v{version_of(name):02d}{suffix}",
+                          "note": db.get("photoNotes", {}).get(status_id, ""), "title": act.get("name", "")})
     return items
 
 
@@ -163,7 +175,7 @@ def publish(done):
         photos = update.get(path) or list(db["activities"][item["aid"]].get("photos") or [])
         update[f"photoStatus/{new}"] = "review"
         if item["fid"]:
-            update[path] = [THUMB.format(new) if item["fid"] in u else u for u in photos]
+            update[path] = [THUMB.format(new) if u == item["url"] else u for u in photos]
             update[f"photoStatus/{item['fid']}"] = None
             update[f"photoNotes/{item['fid']}"] = None
         else:
@@ -182,7 +194,11 @@ def publish(done):
     git = ["git", "-C", str(ROOT)]
     if subprocess.run([*git, "diff", "--quiet", "--", "edit/drive-manifest.json"]).returncode:
         subprocess.run([*git, "commit", "-m", "照片清單：重生照片", "--", "edit/drive-manifest.json"], check=True)
-        subprocess.run([*git, "push", "origin", "HEAD:gh-pages"], check=False)
+        # 別人可能剛發布過：先併進來。清單衝突時以本機剛產生的為準（它讀的是最新的雲端硬碟）
+        subprocess.run([*git, "fetch", "-q", "origin", "gh-pages"], check=False)
+        subprocess.run([*git, "merge", "-q", "--no-edit", "-X", "ours", "origin/gh-pages"], check=False)
+        if subprocess.run([*git, "push", "origin", "HEAD:gh-pages"]).returncode:
+            print("照片已換好，但照片清單沒有發布成功（不影響網站顯示）；請再執行一次或通知維護者。")
 
 
 def main():
