@@ -116,10 +116,16 @@ def codex_exe():
 
 def generate(item, ref):
     images_in, prompt = [str(ref)], prompt_for(item)
+    spec = json.loads(SPECS.read_text(encoding="utf-8"))["equipment"].get(item["aid"].split("-")[0], {}) if SPECS.exists() else {}
+    product = next((p for p in spec.get("reference_full") or [] if Path(p).exists()), None)
+    if product:                                              # 教具本身以商品照為準（只有教具、沒有人）
+        images_in.append(product)
+        prompt += ("\n第二張附圖是這件教具的商品照：教具的形狀、每一塊的條紋層數與粗細、配色、配件一律照商品照，"
+                   "一層一層畫清楚、不可減少或合併；第一張只用來參考人的動作與教具擺放位置，不要沿用第一張的教具花紋。")
     scale = SCALE / f"{item['aid'].split('-')[0]}.jpg"        # 使用者認可比例的成品圖（AI 圖，沒有真人）
     if scale.exists():
         images_in.append(str(scale))
-        prompt += "\n第二張附圖只用來參考「教具和小朋友的大小比例」（使用者認可），構圖與動作仍照第一張；第一張因拍攝角度看起來較大時，以第二張的比例為準。"
+        prompt += "\n最後一張附圖只用來參考「教具和小朋友的大小比例」（使用者認可），構圖與動作仍照第一張；第一張因拍攝角度看起來較大時，以它的比例為準。"
     with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(images_in), "-"],
                            cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=900)
