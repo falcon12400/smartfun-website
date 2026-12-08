@@ -209,3 +209,5 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .card .ed-flag{display:block;text-align:center;background:#e8663d;color:#fff;border-radius:12px;font-weight:900;font-size:15px;padding:6px;margin-bottom:8px}
 .card .ed-flag.part{background:#ffe3a3;color:#6a4200;font-size:13px}
 .card:has(.ed-flag) .tag,.card:has(.ed-flag) .star{margin-top:42px}
+.rv-sec[data-sec="none"] .rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rv-eq{grid-column:1/-1;margin:10px 0 0;font-size:15px}

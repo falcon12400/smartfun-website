@@ -93,9 +93,9 @@
       try {
         const { get, ref } = this.api;
         // 三件事同時讀（白名單、資料庫內容、原始照片代碼），比一件一件等快
-        const [adm, , orig] = await Promise.all([get(ref(this.db, `smartfunAdmins/${u.uid}`)), this.loadRemote(), get(ref(this.db, "smartfunPrivate/driveOriginals")).catch(() => null)]);
+        const [adm, , orig] = await Promise.all([get(ref(this.db, `smartfunAdmins/${u.uid}`)), this.loadRemote(), get(ref(this.db, "smartfunPrivate")).catch(() => null)]);
         if (adm.val() !== true) { this.state = "noadmin"; return this.render(); }
-        this.applyRemote(); this.originals = orig?.val() || {};   // 原始照片代碼（只有管理員讀得到）
+        this.applyRemote(); this.originals = orig?.val()?.driveOriginals || {}; this.originalFolders = orig?.val()?.driveOriginalFolders || {};   // 原始照片代碼（只有管理員讀得到）
         this.state = "admin"; this.render();
         if (this.gateRes) { this.gateRes(); this.gateRes = null; }
       } catch (e) { this.log("讀取資料庫失敗 " + (e.message || e)); this.state = "error"; this.msg = "讀取資料庫失敗（網路慢或中斷，不是權限問題）：" + (e.message || String(e)) + "。請按重試。"; this.render(); }   // 讀取失敗不能說成沒權限

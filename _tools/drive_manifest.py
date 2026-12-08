@@ -69,7 +69,7 @@ def natural(s: str):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 
-def build(con, originals=None) -> dict:
+def build(con, originals=None, folders=None) -> dict:
     row = con.execute("select stable_id,id from items where local_title=? and is_folder=1 and trashed=0 and is_tombstone=0", (ROOT_NAME,)).fetchone()
     if not row:
         raise SystemExit(f"快取裡找不到資料夾「{ROOT_NAME}」")
@@ -90,6 +90,8 @@ def build(con, originals=None) -> dict:
                 node["folders"].append(walk(csid, ccid, title or ""))
             elif originals is not None and RAW_PREFIX.search(title or "") and not AI_VERSION.search(title or "") and not EXCLUDE_ALWAYS.search(title or "") and Path(title or "").suffix.lower() in IMAGE_EXT:
                 originals[re.sub(r"[.$#\[\]/]", "_", Path(title).stem)] = ccid   # 原始照只進私有清單（不進公開倉庫）
+                if folders is not None:
+                    folders[re.sub(r"[.$#\[\]/]", "_", Path(title).stem)] = name
             elif ((mime or "").lower().startswith("image/") or Path(title or "").suffix.lower() in IMAGE_EXT) and not is_excluded_name(title or ""):
                 node["files"].append({"id": ccid, "name": title or ""})
         node["folders"].sort(key=lambda x: natural(x["name"]))
@@ -132,7 +134,8 @@ def main(argv=None) -> int:
         con, tmp = open_copy()
         try:
             originals = {} if a.originals_out else None
-            tree = build(con, originals)
+            folders = {}
+            tree = build(con, originals, folders)
         finally:
             con.close(); shutil.rmtree(tmp, ignore_errors=True)
         missing = sorted(local_images() - names_in(tree))
@@ -146,7 +149,7 @@ def main(argv=None) -> int:
     tmpfile.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(tmpfile, out)
     if a.originals_out:
-        Path(a.originals_out).write_text(json.dumps({"driveOriginals": originals}, ensure_ascii=False), encoding="utf-8")
+        Path(a.originals_out).write_text(json.dumps({"driveOriginals": originals, "driveOriginalFolders": folders}, ensure_ascii=False), encoding="utf-8")
         print(f"已寫入私有原照清單 {a.originals_out}：{len(originals)} 張（用 firebase database:set 存到 /smartfunPrivate，不要提交）")
     print(f"已寫入 {out}：{count_images(tree)} 張圖片，{len(tree['folders'])} 個子資料夾")
     if missing:

@@ -53,7 +53,7 @@
 
   // ───────── 照片狀態 ─────────
   // photoStatus/<代碼>："done" 已完成｜"review" 待審核｜"redo" 要重生。沒標記時：已公開關卡的照片算已完成，草稿的算待審核。
-  const ST = { redo: "🔁 待生圖", review: "👀 待審核", done: "✅ 已完成", hidden: "🚫 已隱藏" };
+  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 原照未生圖", done: "✅ 已完成", hidden: "🚫 已隱藏" };
   const statusKey = src => parsePhoto(src)?.drive || "x_" + String(src).replace(/[.$#\[\]\/]/g, "_").slice(-300);
   const statusOf = (src, pid, play) => {
     const k = statusKey(src);
@@ -66,8 +66,17 @@
   async function initReview() {
     await window.SmartFunCloud.gate(); applyOverlay();
     const root = $("#ed-root"); let only = "";
+    // 雲端硬碟裡還沒生過圖的原照：沒有任何 <原照檔名>_vNN 的成品
+    const ungenerated = () => {
+      const made = new Set();
+      Drive.nodes.forEach(n => (n.files || []).forEach(f => { const m = f.name.match(/^(.*?)_v\d+/); if (m) made.add(m[1].replace(/[.$#\[\]\/]/g, "_")); }));
+      const folders = window.SmartFunCloud?.originalFolders || {};
+      return Object.entries(window.SmartFunCloud?.originals || {}).filter(([k]) => !made.has(k))
+        .map(([k, fid]) => ({ key: k, fid, folder: folders[k] || "其他" }))
+        .sort((a, b) => a.folder.localeCompare(b.folder, "zh-Hant") || a.key.localeCompare(b.key, "zh-Hant", { numeric: true }));
+    };
     const collect = () => {
-      const g = { redo: [], review: [], done: [], hidden: [] };
+      const g = { redo: [], review: [], none: ungenerated(), done: [], hidden: [] };
       PRODUCTS.forEach(p => {
         const name = productOf(p.id).name || p.name, plays = playsOf(p.id);
         if (!plays.length) g.redo.push({ pid: p.id, name, empty: "還沒有玩法" });
@@ -88,9 +97,14 @@
       return m ? window.SmartFunCloud?.originals?.[m[1].replace(/[.$#\[\]\/]/g, "_")] || "" : "";
     };
     const bigUrl = src => { const fid = parsePhoto(src)?.drive; return fid ? Drive.thumb(fid, 1600) : PHOTO(src, "../"); };
+    const fig = (u, label) => `<figure><img src="${esc(u)}" alt="${label}"><figcaption>${label}</figcaption></figure>`;
     function compare(src, title) {
-      const o = origOf(src), w = document.createElement("div"); w.id = "rv-cmp";
-      w.innerHTML = `<div class="rv-ch"><b>${esc(title)}</b></div><div class="rv-cb">${o ? `<figure><img src="${esc(Drive.thumb(o, 1600))}" alt="原圖"><figcaption>原圖</figcaption></figure>` : ""}<figure><img src="${esc(bigUrl(src))}" alt="生圖"><figcaption>生圖</figcaption></figure></div>${o ? "" : '<p>這張找不到對應的原圖。</p>'}<button type="button" class="rv-close">✕ 關閉</button>`;
+      const o = origOf(src);
+      zoom(title, (o ? fig(Drive.thumb(o, 1600), "原圖") : "") + fig(bigUrl(src), "生圖"), o ? "" : "<p>這張找不到對應的原圖。</p>");
+    }
+    function zoom(title, figures, note = "") {
+      const w = document.createElement("div"); w.id = "rv-cmp";
+      w.innerHTML = `<div class="rv-ch"><b>${esc(title)}</b></div><div class="rv-cb">${figures}</div>${note}<button type="button" class="rv-close">✕ 關閉</button>`;
       // 手機的返回鍵＝關掉放大畫面；關掉後停在原本看的位置
       const y = scrollY, page = document.documentElement;
       const closed = () => { removeEventListener("popstate", closed); w.remove(); page.style.overflow = ""; scrollTo({ top: y, behavior: "instant" }); requestAnimationFrame(() => scrollTo({ top: y, behavior: "instant" })); };
@@ -110,10 +124,11 @@
       return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}</div>
         ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
     };
-    const listHtml = (g, k) => g[k].map(x => card(x, k)).join("") || '<p class="mp-p">目前沒有。</p>';
+    const rawCards = list => list.map((x, i) => `${i && list[i - 1].folder === x.folder ? "" : `<h3 class="rv-eq">${esc(x.folder)}（${list.filter(y => y.folder === x.folder).length}）</h3>`}<div class="rv-card rv-raw" data-orig="${esc(x.fid)}" data-title="${esc(x.folder)}"><button type="button" class="rv-pics" data-cmp aria-label="放大"><span class="rv-im"><img src="${esc(Drive.thumb(x.fid))}" alt="原圖" loading="lazy"><u>尚未生圖</u></span></button></div>`).join("");
+    const listHtml = (g, k) => (k === "none" ? rawCards(g[k]) : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
     const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
     const render = () => {
-      const g = collect(), keys = ["redo", "review", "done", "hidden"];
+      const g = collect(), keys = ["redo", "review", "none", "done", "hidden"];
       root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
         + keys.filter(k => !only || only === k).map(k => {
@@ -130,6 +145,7 @@
     root.addEventListener("click", e => {
       const t = e.target.closest("[data-only]"); if (t) { only = t.dataset.only; return render(); }
       const c = e.target.closest(".rv-card"); if (!c) return;
+      if (c.dataset.orig) { if (e.target.closest("[data-cmp]")) zoom(c.dataset.title + "　尚未生圖", fig(Drive.thumb(c.dataset.orig, 1600), "原圖")); return; }
       const src = c.dataset.src;
       if (e.target.closest("[data-cmp]")) return compare(src, $(".rv-t b", c).textContent + "　" + $(".rv-t span", c).textContent);
       const s = e.target.closest("[data-set]"); if (s) return change(() => setStatus(src, s.dataset.set), s.dataset.set === "done" ? "已標為完成" : "已標為要重生");
