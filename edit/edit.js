@@ -367,8 +367,26 @@
       const st = src ? statusOf(src, id, pl) : "redo"; b.className = "ed-st-b " + st; b.textContent = ST[st];
     });
 
+    // ----- 頁面最上方的「公開狀態」列：不用先點封面就能公開器材 -----
+    const pubBar = () => {
+      let bar = $("#ed-pub");
+      if (!bar) {
+        bar = document.createElement("div"); bar.id = "ed-pub"; $("section.hero").before(bar);
+        bar.addEventListener("click", e => {
+          if (!e.target.closest("button")) return;
+          mut(() => { productPatch(id).draft = productOf(id).draft === true ? false : true; });
+          pubBar(); if (sel) renderTb();
+          Ui.toast(productOf(id).draft === true ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了", true);
+        });
+      }
+      const draft = productOf(id).draft === true, n = playsOf(id).filter(pl => pl.draft).length;
+      bar.className = draft ? "draft" : "";
+      bar.innerHTML = `<span><b>${draft ? "🙈 這個器材是草稿，正式網站看不到" : "✅ 這個器材已公開"}</b>${n ? `<i>另有 ${n} 關是草稿，要點進該關按「公開這一關」</i>` : ""}</span><button type="button">${draft ? "✅ 公開這個器材" : "設為草稿"}</button>`;
+    };
+
     // ----- 每個可編輯元件周圍的淡淡虛線框（點選後才出現按鈕）-----
     function markEditable() {
+      pubBar();
       // 每個關卡外框左上角加一個「第 N 關」標籤：點它（或卡片空白處）就是選整個關卡
       cards().forEach((c, i) => { let t = $(":scope > .ed-tag", c); if (!t) { t = document.createElement("span"); t.className = "ed-tag"; c.prepend(t); } const dr = playsOf(id)[i]?.draft; c.classList.toggle("ed-draft", !!dr); t.innerHTML = `第 ${i + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; });
       ["#name", "#desc", "#tagline", "#facts .f:nth-child(2) b", ".frame", "#plays > .play", "#plays .play h3", "#plays .play p.in", "#plays .play .im",
@@ -553,7 +571,7 @@
       if (d.kind === "photo" && a === "note") return openNoteDialog(d);
       if (d.kind === "photo" && (a === "st-done" || a === "st-redo")) { const src = (playsOf(id)[d.idx]?.photos || [])[d.ph]; if (!src) return; mut(() => setStatus(src, a === "st-done" ? "done" : "redo")); stBadges(); renderTb(); return Ui.toast(a === "st-done" ? "已標為完成" : "已標為要重生（可按「重生說明」寫要改哪裡）"); }
       if (d.kind === "play") {
-        if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); return renderTb(); }   // 不用重新載入畫面
+        if (a === "pub") { mut(() => { const pl = P()[d.idx]; if (pl.draft) delete pl.draft; else pl.draft = true; }); const c = cards()[d.idx], dr = P()[d.idx].draft; if (c) { c.classList.toggle("ed-draft", !!dr); const tg = $(":scope > .ed-tag", c); if (tg) tg.innerHTML = `第 ${d.idx + 1} 關${dr ? "・草稿（未公開）" : ""}<span class="ed-pen" aria-hidden="true">✎</span>`; } Ui.toast(dr ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了"); pubBar(); return renderTb(); }   // 不用重新載入畫面
         if (a === "up" && d.idx > 0) { mut(() => move(P(), d.idx, -1)); return redrawPlays({ idx: d.idx - 1 }); }
         if (a === "down" && d.idx < playsOf(id).length - 1) { mut(() => move(P(), d.idx, 1)); return redrawPlays({ idx: d.idx + 1 }); }
         if (a === "dup") { mut(() => { const c = clone(P()[d.idx]); c.name += "（複製）"; P().splice(d.idx + 1, 0, c); }); return redrawPlays({ idx: d.idx + 1 }); }
@@ -585,7 +603,7 @@
       }
       if (d.kind === "cover") {
         if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); refreshCover(); renderTb(); });
-        if (a === "pubeq") { mut(() => { productPatch(id).draft = productOf(id).draft === true ? false : true; }); return renderTb(); }
+        if (a === "pubeq") { mut(() => { productPatch(id).draft = productOf(id).draft === true ? false : true; }); pubBar(); return renderTb(); }
         if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); refreshCover(); return renderTb(); }
       }
     }
@@ -593,7 +611,7 @@
     // ----- 事件 -----
     tb.addEventListener("click", e => { const a = e.target.closest("button")?.dataset.a; if (a && !e.target.closest(".off")) act(a); });
     document.addEventListener("click", e => {
-      if (e.target.closest("#ed-tb,#ed-sheet,#ed-bar,#ed-toast,#ed-menu")) return;
+      if (e.target.closest("#ed-tb,#ed-sheet,#ed-bar,#ed-toast,#ed-menu,#ed-pub")) return;
       if (e.target.closest("[data-gallery-step],.gallery-dot,.more,.sf-menu-toggle,#sf-mobile-drawer,.rel,.crumb a,a.logo,nav.main a")) return;   // 原本的功能照舊
       if (sel && sel.el.isContentEditable && sel.el.contains(e.target)) return;
       const d = findTarget(e.target);
