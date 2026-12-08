@@ -35,7 +35,9 @@ for (const f of files) {
 }
 for (const key of Object.keys(old)) if (!man[key]) {
   const base = key.slice(0, -extname(key).length);
-  for (const k of Object.keys(SIZES)) rmSync(join(OUT, `${base}-${k}.webp`), { force: true });
+  // 只換副檔名（png→jpg）時壓縮版檔名相同，不能把剛做好的刪掉
+  if (!Object.keys(man).some(k => k.slice(0, -extname(k).length) === base))
+    for (const k of Object.keys(SIZES)) rmSync(join(OUT, `${base}-${k}.webp`), { force: true });
   removed++;
 }
 writeFileSync(MAN, JSON.stringify(man, null, 1) + "\n");
