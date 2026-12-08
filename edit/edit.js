@@ -53,7 +53,9 @@
 
   // ───────── 照片狀態 ─────────
   // photoStatus/<代碼>："done" 已完成｜"review" 待審核｜"redo" 要重生。沒標記時：已公開關卡的照片算已完成，草稿的算待審核。
-  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 原照未生圖", done: "✅ 已完成", hidden: "🚫 已隱藏" };
+  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 老師相簿未生圖", done: "✅ 已完成", hidden: "🚫 已隱藏", group: "📁 教案群組（暫不處理）" };
+  // 原照來源：教案分享群組的相簿名稱（使用者 #1869：除非要求，否則不處理）；其餘是饅頭老師的相簿
+  const GROUP_ALBUM = /^LINE_ALBUM_(11\d-|匹克球_261123|半圓專注石_261123)/;
   const statusKey = src => parsePhoto(src)?.drive || "x_" + String(src).replace(/[.$#\[\]\/]/g, "_").slice(-300);
   const statusOf = (src, pid, play) => {
     const k = statusKey(src);
@@ -76,7 +78,8 @@
         .sort((a, b) => a.folder.localeCompare(b.folder, "zh-Hant") || a.key.localeCompare(b.key, "zh-Hant", { numeric: true }));
     };
     const collect = () => {
-      const g = { redo: [], review: [], none: ungenerated(), done: [], hidden: [] };
+      const raw = ungenerated();
+      const g = { redo: [], review: [], none: raw.filter(x => !GROUP_ALBUM.test(x.key)), done: [], hidden: [], group: raw.filter(x => GROUP_ALBUM.test(x.key)) };
       PRODUCTS.forEach(p => {
         const name = productOf(p.id).name || p.name, plays = playsOf(p.id);
         if (!plays.length) g.redo.push({ pid: p.id, name, empty: "還沒有玩法" });
@@ -125,10 +128,10 @@
         ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
     };
     const rawCards = list => list.map((x, i) => `${i && list[i - 1].folder === x.folder ? "" : `<h3 class="rv-eq">${esc(x.folder)}（${list.filter(y => y.folder === x.folder).length}）</h3>`}<div class="rv-card rv-raw" data-orig="${esc(x.fid)}" data-title="${esc(x.folder)}"><button type="button" class="rv-pics" data-cmp aria-label="放大"><span class="rv-im"><img src="${esc(Drive.thumb(x.fid))}" alt="原圖" loading="lazy"><u>尚未生圖</u></span></button></div>`).join("");
-    const listHtml = (g, k) => (k === "none" ? rawCards(g[k]) : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
+    const listHtml = (g, k) => (k === "none" || k === "group" ? rawCards(g[k]) : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
     const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
     const render = () => {
-      const g = collect(), keys = ["redo", "review", "none", "done", "hidden"];
+      const g = collect(), keys = ["redo", "review", "none", "done", "hidden", "group"];
       root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
         + keys.filter(k => !only || only === k).map(k => {
