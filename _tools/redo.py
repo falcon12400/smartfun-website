@@ -8,6 +8,11 @@
 
 參考圖只用「遮臉版」：AI重繪/_遮臉參考/<原照檔名>.jpg。沒有遮臉版的照片會列出來並跳過，
 絕不把原始照片送出去。生圖用 Codex 桌面版附的 codex.exe（吃 Codex 額度）。
+
+熔斷保護（自動排程每幾分鐘跑一次，使用者要求一直失敗就停）：
+  - 同一張失敗 2 次：之後跳過它（改了重生說明才會再試）。
+  - 連續 2 次沒拿到圖，或 Codex 額度用完：寫 AI重繪/_redo.paused 整個暫停；
+    出現新的待重生項目時自動解除，或人工執行 py -3 _tools/redo.py --resume。
 """
 import argparse, glob, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -31,6 +36,66 @@ COMMON = """請用內建生圖工具生成「一張」圖，不要寫程式、�
 
 class Quota(Exception):
     pass
+
+
+LIMIT = 2
+
+
+class Breaker:
+    """失敗紀錄與暫停檔。"""
+
+    def __init__(self, folder):
+        self.state_file, self.paused_file = folder / "_redo.state.json", folder / "_redo.paused"
+        try:
+            self.state = json.loads(self.state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.state = {"fails": {}, "streak": 0}
+
+    @staticmethod
+    def sig(item):
+        return f"{item['aid']}|{item['fid'] or 'new'}|{note_text(item['note'])}"
+
+    def save(self):
+        self.state_file.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
+
+    def reset(self):
+        self.state = {"fails": {}, "streak": 0}
+        self.state_file.unlink(missing_ok=True)
+        self.paused_file.unlink(missing_ok=True)
+
+    def paused(self, items):
+        """還在暫停就回傳原因；出現暫停時沒有的新項目就解除。"""
+        if not self.paused_file.exists():
+            return ""
+        info = json.loads(self.paused_file.read_text(encoding="utf-8"))
+        if any(self.sig(it) not in info["items"] for it in items):
+            self.paused_file.unlink()
+            self.state["streak"] = 0
+            self.save()
+            print("有新的待重生項目，解除暫停。")
+            return ""
+        return f"{info['at']} {info['reason']}"
+
+    def pause(self, reason, items):
+        info = {"at": time.strftime("%Y-%m-%d %H:%M"), "reason": reason, "items": [self.sig(it) for it in items]}
+        self.paused_file.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"⏸ 已暫停：{reason}（解除：py -3 _tools/redo.py --resume，或有新的待重生項目時自動解除）")
+
+    def blocked(self, item):
+        return self.state["fails"].get(self.sig(item), 0) >= LIMIT
+
+    def failed(self, item):
+        """記一次失敗；回傳是否該整個暫停。"""
+        key = self.sig(item)
+        self.state["fails"][key] = self.state["fails"].get(key, 0) + 1
+        self.state["streak"] += 1
+        self.save()
+        return self.state["streak"] >= LIMIT
+
+    def succeeded(self, item):
+        self.state["fails"].pop(self.sig(item), None)
+        self.state["streak"] = 0
+        self.save()
 
 
 def firebase(*args):
@@ -182,14 +247,17 @@ def publish(done):
             update[path] = photos + [THUMB.format(new)]
         swapped.append((item, new))
     if not update:
-        return
+        return []
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
         json.dump(update, f, ensure_ascii=False)
     firebase("database:update", "/smartfunTest", f.name, "--force")
     os.unlink(f.name)
     after = database()
+    written = []
     for item, new in swapped:
         ok = any(new in u for u in after["activities"][item["aid"]].get("photos", []))
+        if ok:
+            written.append(item)
         print(f"{item['key']}：{'已換上，待審核' if ok else '寫入後又被蓋回舊圖，請再執行一次'}")
     git = ["git", "-C", str(ROOT)]
     if subprocess.run([*git, "diff", "--quiet", "--", "edit/drive-manifest.json"]).returncode:
@@ -199,6 +267,7 @@ def publish(done):
         subprocess.run([*git, "merge", "-q", "--no-edit", "-X", "ours", "origin/gh-pages"], check=False)
         if subprocess.run([*git, "push", "origin", "HEAD:gh-pages"]).returncode:
             print("照片已換好，但照片清單沒有發布成功（不影響網站顯示）；請再執行一次或通知維護者。")
+    return written
 
 
 def main():
@@ -206,45 +275,67 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--from", dest="source")
+    ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄並解除暫停")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
+    breaker = Breaker(ART)
+    if a.resume:
+        breaker.reset()
+        print("已解除暫停、清掉失敗紀錄")
     lock = ART / "_redo.lock"
-    if lock.exists() and time.time() - lock.stat().st_mtime < 3600:
-        raise SystemExit("另一個重生工作正在跑（或一小時內異常中斷過：刪掉 AI重繪/_redo.lock 再試）")
+    if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600:
+        print("另一個重生工作正在跑，這次略過（異常中斷過的話刪掉 AI重繪/_redo.lock）")
+        return
     items = todo(database(), drive_files(), set(a.only))
     print(f"要重生 {len(items)} 張")
     for it in items:
         has = "" if a.source or (MASKED / f"{it['base']}.jpg").exists() else "（缺遮臉版，會跳過）"
+        if breaker.blocked(it):
+            has += "（已失敗多次，跳過；改重生說明或 --resume 才會再試）"
         print(f"  {it['key']} {it['title']} {note_text(it['note'])[:40]}{has}")
-    if a.list or not items:
+    reason = breaker.paused(items)
+    if reason:
+        print(f"⏸ 暫停中：{reason}（解除：--resume）")
         return
-    done = []
+    todo_now = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
+    if a.list or not todo_now:
+        return
+    done, stop = [], ""
     lock.write_text(str(os.getpid()))
     try:
-        for it in items:
+        for it in todo_now:
             lock.touch()
             if a.source:
                 image = Path(a.source) / f"{it['key']}.png"
                 image = image if image.exists() else None
             else:
-                ref = MASKED / f"{it['base']}.jpg"
-                if not ref.exists():
-                    continue
                 print(f"生圖 {it['key']} …", flush=True)
                 try:
-                    image = generate(it, ref)
+                    image = generate(it, MASKED / f"{it['base']}.jpg")
                 except Quota as q:
-                    print(f"Codex 額度用完，{q} 之後再執行一次即可接著做")
+                    stop = f"Codex 額度用完（{q}）"
                     break
                 except subprocess.TimeoutExpired:
                     image = None
             if not image:
                 print(f"{it['key']}：沒有拿到圖，跳過")
+                if breaker.failed(it):
+                    stop = f"連續 {LIMIT} 次沒有拿到圖（可能一直被拒絕）"
+                    break
                 continue
+            breaker.state["streak"] = 0
             done.append((it, upload(it, image)))
         if done:
-            publish(done)
-        print(f"完成 {len(done)}／{len(items)} 張")
+            written = publish(done)
+            for it, _ in done:
+                # 圖畫好了但沒換上也算失敗，否則排程會一直重畫、吃額度
+                if it in written:
+                    breaker.succeeded(it)
+                elif breaker.failed(it):
+                    stop = stop or "圖畫好了但一直換不上（雲端硬碟或資料庫有問題）"
+        print(f"完成 {len(done)}／{len(todo_now)} 張")
+        if stop:
+            breaker.pause(stop, items)
     finally:
         lock.unlink(missing_ok=True)
 
