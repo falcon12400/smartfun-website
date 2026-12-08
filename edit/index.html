@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="../assets/base.css">
 <link rel="stylesheet" href="../assets/mobile-nav.css">
-<link rel="stylesheet" href="edit.css?v=20261208b">
+<link rel="stylesheet" href="edit.css?v=20261208c">
 <style>
 :root{--teal:#d9552e;--coral:#f2874f;--sun:#ffc23d;--accent:#e8663d;--accent-ink:#fff;--radius:18px}
 body{background:#fff8ee;color:#4a352a}
@@ -81,7 +81,7 @@ footer{text-align:center;color:#999;font-size:13px;padding:22px}
 
 <section class="sec" id="catalog"><div class="wrap">
 <div class="title"><h2>教具<span>系列</span></h2><p>依訓練能力挑選，點教具看詳細介紹</p></div>
-<div class="filters" id="filters"></div><div class="grid" id="grid"></div></div></section>
+<div id="ed-unpub" hidden></div><div class="filters" id="filters"></div><div class="grid" id="grid"></div></div></section>
 
 <section class="trust"><div class="wrap">
 <div><em>🛡</em><span><b>安全安心材質</b>軟式泡棉，摔了不痛</span></div>
@@ -97,12 +97,15 @@ footer{text-align:center;color:#999;font-size:13px;padding:22px}
 <script src="../assets/catalog.js"></script>
 <script src="../assets/mobile-nav.js"></script>
 <script src="../assets/firebase-config.js"></script>
-<script src="edit.js?v=20261208b"></script>
-<script src="cloud.js?v=20261208b"></script>
+<script src="edit.js?v=20261208c"></script>
+<script src="cloud.js?v=20261208c"></script>
 <script>
 SmartFunEdit.initHome().then(()=>{
+const drafts=p=>(SmartFunEdit.playsOf(p.id)||[]).filter(x=>x.draft).length;
+const off=PRODUCTS.filter(p=>p.draft===true), box=document.getElementById("ed-unpub");
+if(off.length){box.hidden=false;box.innerHTML=`<b>🙈 有 ${off.length} 個器材還沒公開（正式網站看不到）</b><div>${off.map(p=>`<a href="item.html?id=${p.id}">${SmartFunEdit.esc(p.name)} ›</a>`).join("")}</div>`;}
 initCatalog({grid:"#grid",filters:"#filters",card:(p,src)=>
- `<div class="card" data-id="${p.id}"><span class="tag">${p.cat}</span>${p.star?'<span class="star">招牌</span>':''}<div class="im"><img src="${src}" alt="${p.name}" loading="lazy"></div><h3>${p.name}</h3><p>${p.desc}</p><div class="bdgs" style="justify-content:flex-start">${p.badges||""}</div></div>`});
+ `<div class="card${p.draft===true?" ed-off":""}" data-id="${p.id}">${p.draft===true?'<span class="ed-flag">🙈 未公開</span>':drafts(p)?`<span class="ed-flag part">${drafts(p)} 關草稿</span>`:""}<span class="tag">${p.cat}</span>${p.star?'<span class="star">招牌</span>':''}<div class="im"><img src="${src}" alt="${p.name}" loading="lazy"></div><h3>${p.name}</h3><p>${p.desc}</p><div class="bdgs" style="justify-content:flex-start">${p.badges||""}</div></div>`});
 initMobileNav();
 });
 </script>
