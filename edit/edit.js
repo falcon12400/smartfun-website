@@ -53,7 +53,7 @@
 
   // ───────── 照片狀態 ─────────
   // photoStatus/<代碼>："done" 已完成｜"review" 待審核｜"redo" 要重生。沒標記時：已公開關卡的照片算已完成，草稿的算待審核。
-  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 老師相簿未生圖", done: "✅ 已完成", hidden: "🚫 已隱藏", group: "📁 教案群組（暫不處理）" };
+  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 老師相簿未生圖", empty: "📭 還沒有圖的關卡", done: "✅ 已完成", hidden: "🚫 已隱藏", group: "📁 教案群組（暫不處理）" };
   // 原照來源：教案分享群組的相簿名稱（使用者 #1869：除非要求，否則不處理）；其餘是饅頭老師的相簿
   const GROUP_ALBUM = /^LINE_ALBUM_(11\d-|匹克球_261123|半圓專注石_261123)/;
   const statusKey = src => parsePhoto(src)?.drive || "x_" + String(src).replace(/[.$#\[\]\/]/g, "_").slice(-300);
@@ -79,13 +79,13 @@
     };
     const collect = () => {
       const raw = ungenerated();
-      const g = { redo: [], review: [], none: raw.filter(x => !GROUP_ALBUM.test(x.key)), done: [], hidden: [], group: raw.filter(x => GROUP_ALBUM.test(x.key)) };
+      const g = { redo: [], review: [], none: raw.filter(x => !GROUP_ALBUM.test(x.key)), empty: [], done: [], hidden: [], group: raw.filter(x => GROUP_ALBUM.test(x.key)) };
       PRODUCTS.forEach(p => {
         const name = productOf(p.id).name || p.name, plays = playsOf(p.id);
-        if (!plays.length) g.redo.push({ pid: p.id, name, empty: "還沒有玩法" });
+        if (!plays.length) g.empty.push({ pid: p.id, name, empty: "還沒有玩法" });
         plays.forEach((pl, i) => {
           const photos = pl.photos?.length ? pl.photos : (pl.photo ? [pl.photo] : []);
-          if (!photos.length) g.redo.push({ pid: p.id, name, i, play: pl.name, empty: "尚未生圖" });
+          if (!photos.length) g.empty.push({ pid: p.id, name, i, play: pl.name, empty: "尚未生圖" });
           photos.forEach((src, ph) => g[statusOf(src, p.id, pl)].push({ pid: p.id, name, i, play: pl.name, ph, src, draft: pl.draft }));
         });
       });
@@ -131,7 +131,7 @@
     const listHtml = (g, k) => (k === "none" || k === "group" ? rawCards(g[k]) : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
     const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
     const render = () => {
-      const g = collect(), keys = ["redo", "review", "none", "done", "hidden", "group"];
+      const g = collect(), keys = ["redo", "review", "none", "empty", "done", "hidden", "group"];
       root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
         + keys.filter(k => !only || only === k).map(k => {
