@@ -1,4 +1,4 @@
-"""重生審核標「重生」的照片：讀清單 → Codex 生圖 → 上傳雲端硬碟 → 換上關卡、標「待審核」。
+"""重生審核標「重生」的照片，並替有 refBase 但沒照片的新關卡生圖：讀清單 → Codex 生圖 → 上傳雲端硬碟 → 換上關卡、標「待審核」。
 
 誰執行結果都一樣（使用者 #1689）。
   py -3 _tools/redo.py --list          只列出要做哪些
@@ -72,6 +72,10 @@ def todo(db, files, only):
     for aid, act in sorted(db.get("activities", {}).items()):
         if only and aid not in only:
             continue
+        if not act.get("photos") and act.get("refBase"):      # 還沒有照片的新關卡
+            items.append({"aid": aid, "fid": None, "folder": DRIVE / act["driveFolder"], "base": act["refBase"],
+                          "version": 0, "key": f"{aid}_v00", "note": "", "title": act.get("name", ""),
+                          "intro": act.get("intro", "")})
         for url in act.get("photos") or []:
             m = re.search(r"id=([\w-]{20,})", url)
             if not m or db.get("photoStatus", {}).get(m.group(1)) != "redo" or m.group(1) not in files:
@@ -89,6 +93,8 @@ def note_text(note):
 
 def prompt_for(item):
     lines = [COMMON, f"玩法名稱：{item['title']}"]
+    if item.get("intro"):
+        lines.append(f"玩法：{item['intro']}")
     spec = json.loads(SPECS.read_text(encoding="utf-8"))["equipment"].get(item["aid"].split("-")[0], {}) if SPECS.exists() else {}
     if spec:
         lines.append(f"教具：{spec.get('name', '')}。{spec.get('geometry', '')}")
@@ -128,6 +134,7 @@ def generate(item, ref):
 
 
 def upload(item, image):
+    item["folder"].mkdir(parents=True, exist_ok=True)
     pattern = re.compile(re.escape(item["base"]) + r"_v(\d+)")
     used = [int(m.group(1)) for f in item["folder"].iterdir() if (m := pattern.match(f.name))]
     target = item["folder"] / f"{item['base']}_v{max(used, default=0) + 1:02d}_codex.jpg"
@@ -147,11 +154,14 @@ def publish(done):
             print(f"{item['key']}：雲端硬碟還沒同步好，這次沒換上（下次執行會重做）")
             continue
         path = f"activities/{item['aid']}/photos"
-        photos = update.get(path) or list(db["activities"][item["aid"]]["photos"])
-        update[path] = [THUMB.format(new) if item["fid"] in u else u for u in photos]
+        photos = update.get(path) or list(db["activities"][item["aid"]].get("photos") or [])
         update[f"photoStatus/{new}"] = "review"
-        update[f"photoStatus/{item['fid']}"] = None
-        update[f"photoNotes/{item['fid']}"] = None
+        if item["fid"]:
+            update[path] = [THUMB.format(new) if item["fid"] in u else u for u in photos]
+            update[f"photoStatus/{item['fid']}"] = None
+            update[f"photoNotes/{item['fid']}"] = None
+        else:
+            update[path] = photos + [THUMB.format(new)]
         swapped.append((item, new))
     if not update:
         return
@@ -161,7 +171,7 @@ def publish(done):
     os.unlink(f.name)
     after = database()
     for item, new in swapped:
-        ok = any(new in u for u in after["activities"][item["aid"]]["photos"])
+        ok = any(new in u for u in after["activities"][item["aid"]].get("photos", []))
         print(f"{item['key']}：{'已換上，待審核' if ok else '寫入後又被蓋回舊圖，請再執行一次'}")
     git = ["git", "-C", str(ROOT)]
     if subprocess.run([*git, "diff", "--quiet", "--", "edit/drive-manifest.json"]).returncode:
