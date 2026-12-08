@@ -211,3 +211,14 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .card:has(.ed-flag) .tag,.card:has(.ed-flag) .star{margin-top:42px}
 .rv-sec[data-sec="none"] .rv-list,.rv-sec[data-sec="group"] .rv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .rv-eq{grid-column:1/-1;margin:10px 0 0;font-size:15px}
+#ed-note-dlg{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+.nd-box{background:#fff;border-radius:16px;padding:16px;max-width:520px;width:100%;margin:auto 0}
+.nd-box p{margin:4px 0 8px;font-size:13px;color:#666}
+.nd-box textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #ccc;border-radius:10px}
+.nd-box button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ccc;background:#fff;color:inherit}
+.nd-q small{display:block;margin:8px 0 4px;color:#666}
+.nd-q span{display:flex;gap:6px;margin-bottom:6px}
+.nd-q [data-use]{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;background:#fff6ec;border-color:#eddcc8}
+.nd-q [data-del]{flex:none;color:#999}
+.nd-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.nd-b [data-a="ok"]{background:#d9552e;border:0;color:#fff;font-weight:800}

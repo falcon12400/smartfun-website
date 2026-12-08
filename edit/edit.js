@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, noteQuick: [], updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -63,6 +63,39 @@
     return (Store.data.photoStatus || {})[k] || (play && !play.draft && productOf(pid).draft !== true ? "done" : "review");
   };
   const setStatus = (src, v) => { const k = statusKey(src); (Store.data.photoStatus ||= {})[k] = v; if ((Store.data.photoMarks ||= {})[k] === "hide") delete Store.data.photoMarks[k]; };
+
+  // ───────── 重生說明（含常用說明，最多 5 句，大家共用）─────────
+  const QUICK_MAX = 5;
+  const quickNotes = () => {
+    const q = Store.data.noteQuick;
+    return (q && q.length ? q : [...new Set(Object.values(Store.data.photoNotes || {}))]).slice(0, QUICK_MAX);
+  };
+  // 用過的排前面；整段都是由常用句組成時不另外新增，避免清單塞滿組合句
+  const rememberNote = text => {
+    const old = quickNotes(), parts = text.split("；").map(s => s.trim()).filter(Boolean);
+    const used = parts.every(p => old.includes(p)) ? parts : [text];
+    Store.data.noteQuick = [...new Set([...used, ...old])].slice(0, QUICK_MAX);
+  };
+  function noteDialog(old, label, onSave) {
+    const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
+    wrap.innerHTML = `<div class="nd-box"><b>📝 重生說明${label ? `（${esc(label)}）` : ""}</b><p>寫下這張圖哪裡不對、希望怎麼改。</p><textarea rows="4"></textarea><div class="nd-q"></div><div class="nd-b"><button type="button" data-a="clear">清除說明</button><button type="button" data-a="cancel">取消</button><button type="button" data-a="ok">儲存說明</button></div></div>`;
+    document.body.appendChild(wrap);
+    const ta = $("textarea", wrap), box = $(".nd-q", wrap); ta.value = old;
+    const draw = () => {
+      const list = quickNotes();
+      box.innerHTML = list.length ? "<small>常用說明（點一下加入）</small>" + list.map((n, i) => `<span><button type="button" data-use="${i}">${esc(n)}</button><button type="button" data-del="${i}" aria-label="移除這句">✕</button></span>`).join("") : "";
+    };
+    draw();
+    wrap.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      const list = quickNotes();
+      if (b.dataset.use) { const n = list[+b.dataset.use]; if (!ta.value.includes(n)) ta.value = ta.value.trim() ? `${ta.value.trim()}；${n}` : n; return; }
+      if (b.dataset.del) { list.splice(+b.dataset.del, 1); Store.data.noteQuick = list; Store.save(); return draw(); }
+      wrap.remove();
+      if (b.dataset.a === "ok") { const v = ta.value.trim().slice(0, 1000); if (v) rememberNote(v); onSave(v); }
+      if (b.dataset.a === "clear") onSave("");
+    });
+  }
 
   // ───────── 照片審核清單 ─────────
   async function initReview() {
@@ -155,9 +188,7 @@
       if (e.target.closest("[data-hide]")) { const k = statusKey(src); return change(() => { const pm = (Store.data.photoMarks ||= {}); if (pm[k] === "hide") delete pm[k]; else pm[k] = "hide"; }, "已更新隱藏狀態"); }
       const n = e.target.closest("[data-note]"); if (n) {
         const fid = n.dataset.note, old = (Store.data.photoNotes || {})[fid] || "";
-        const t2 = prompt("這張圖哪裡不對、希望怎麼改？（清空＝刪除說明）", old); if (t2 === null) return;
-        const v = t2.trim().slice(0, 1000);
-        return change(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(src, "redo"); } else delete pn[fid]; }, v ? "已儲存說明，並標為要重生" : "已清除說明");
+        return noteDialog(old, $(".rv-t b", c).textContent, v => change(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(src, "redo"); } else delete pn[fid]; }, v ? "已儲存說明，並標為要重生" : "已清除說明"));
       }
     });
     Ui.bar(redraw, "照片審核", "review");
@@ -423,16 +454,10 @@
     const photoNoteOf = d => { try { const f = photoFid(d); return f ? ((Store.data.photoNotes || {})[f] || "") : ""; } catch { return ""; } };
     function openNoteDialog(d) {
       const fid = photoFid(d); if (!fid) { Ui.toast("只有雲端硬碟的照片可以寫重生說明"); return; }
-      const old = (Store.data.photoNotes || {})[fid] || "";
-      const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
-      wrap.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
-      wrap.innerHTML = `<div style="background:#fff;border-radius:16px;padding:16px;max-width:520px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3);font-family:inherit"><div style="font-weight:800;margin-bottom:6px">📝 重生說明（${esc(d.label || "")}）</div><div style="font-size:13px;color:#666;margin-bottom:8px">寫下這張圖哪裡不對、希望怎麼改，例如「鎚桿被大腿夾住」「衣服只能單一顏色」。之後會依這段說明重新生成，這張圖和說明不會對外顯示。</div><textarea id="ed-note-ta" rows="6" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #ccc;border-radius:10px"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" id="ed-note-clear" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;background:#fff">清除說明</button><button type="button" id="ed-note-cancel" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;background:#fff">取消</button><button type="button" id="ed-note-ok" style="padding:8px 14px;border-radius:10px;border:0;background:#d9552e;color:#fff;font-weight:800">儲存說明</button></div></div>`;
-      document.body.appendChild(wrap);
-      const ta = $("#ed-note-ta", wrap); ta.value = old; ta.focus();
-      const close = () => wrap.remove();
-      $("#ed-note-cancel", wrap).onclick = close;
-      $("#ed-note-clear", wrap).onclick = () => { mut(() => { delete (Store.data.photoNotes ||= {})[fid]; }); close(); renderTb(); Ui.toast("已清除說明"); };
-      $("#ed-note-ok", wrap).onclick = () => { const t = ta.value.trim().slice(0, 1000); mut(() => { const pn = (Store.data.photoNotes ||= {}); if (t) { pn[fid] = t; setStatus(fid, "redo"); } else delete pn[fid]; }); close(); stBadges(); renderTb(); Ui.toast(t ? "已儲存重生說明" : "說明是空的，已清除"); };
+      noteDialog((Store.data.photoNotes || {})[fid] || "", d.label || "", v => {
+        mut(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(fid, "redo"); } else delete pn[fid]; });
+        stBadges(); renderTb(); Ui.toast(v ? "已儲存重生說明" : "已清除說明");
+      });
     }
 
     function select(d) {
