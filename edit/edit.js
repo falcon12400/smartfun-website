@@ -90,8 +90,14 @@
     const bigUrl = src => { const fid = parsePhoto(src)?.drive; return fid ? Drive.thumb(fid, 1600) : PHOTO(src, "../"); };
     function compare(src, title) {
       const o = origOf(src), w = document.createElement("div"); w.id = "rv-cmp";
-      w.innerHTML = `<div class="rv-ch"><b>${esc(title)}</b><button type="button">關閉 ✕</button></div><div class="rv-cb">${o ? `<figure><img src="${esc(Drive.thumb(o, 1600))}" alt="原圖"><figcaption>原圖</figcaption></figure>` : ""}<figure><img src="${esc(bigUrl(src))}" alt="生圖"><figcaption>生圖</figcaption></figure></div>${o ? "" : '<p>這張找不到對應的原圖。</p>'}`;
-      w.addEventListener("click", e => { if (e.target.tagName !== "IMG") w.remove(); });
+      w.innerHTML = `<div class="rv-ch"><b>${esc(title)}</b></div><div class="rv-cb">${o ? `<figure><img src="${esc(Drive.thumb(o, 1600))}" alt="原圖"><figcaption>原圖</figcaption></figure>` : ""}<figure><img src="${esc(bigUrl(src))}" alt="生圖"><figcaption>生圖</figcaption></figure></div>${o ? "" : '<p>這張找不到對應的原圖。</p>'}<button type="button" class="rv-close">✕ 關閉</button>`;
+      // 手機的返回鍵＝關掉放大畫面；關掉後停在原本看的位置
+      const y = scrollY, page = document.documentElement;
+      const closed = () => { removeEventListener("popstate", closed); w.remove(); page.style.overflow = ""; scrollTo({ top: y, behavior: "instant" }); requestAnimationFrame(() => scrollTo({ top: y, behavior: "instant" })); };
+      history.pushState({ rvCmp: 1 }, "");
+      addEventListener("popstate", closed);
+      w.addEventListener("click", () => history.back(), { once: true });
+      page.style.overflow = "hidden";
       document.body.appendChild(w);
     }
     const card = (x, st) => {
