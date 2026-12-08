@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartFun 測試器材頁</title><link rel="stylesheet" href="test.css"></head><body>
 <div class="testbar">測試網站 · 內容由 Firebase 測試資料庫提供，不影響正式網站</div><header class="top"><div class="wrap"><a class="brand" href="index.html"><b>聰明動</b><small>SMART FUN TEST</small></a><nav><a href="index.html">測試首頁</a><a class="admin" href="../admin/">管理資料</a></nav></div></header>
 <main class="wrap item"><a class="back" href="index.html">回到測試器材列表</a><div id="content"><div class="empty">正在讀取資料庫…</div></div></main><footer>© 聰明動 SMART FUN · Firebase 測試環境</footer>
-<script src="../assets/plays.js"></script><script src="../assets/catalog.js?v=20261208f"></script><script src="../assets/firebase-config.js"></script><script src="../assets/test-data.js"></script>
+<script src="../assets/plays.js"></script><script src="../assets/catalog.js?v=20261208g"></script><script src="../assets/firebase-config.js"></script><script src="../assets/test-data.js"></script>
 <script type="module">
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 await SMARTFUN_TEST_READY;const id=new URLSearchParams(location.search).get('id');const p=SMARTFUN_PRODUCTS.find(x=>x.id===id);const root=document.getElementById('content');
