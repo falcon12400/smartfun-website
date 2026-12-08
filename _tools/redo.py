@@ -11,10 +11,14 @@
 
 熔斷保護（自動排程每幾分鐘跑一次，使用者要求一直失敗就停）：
   - 同一張失敗 2 次：之後跳過它（改了重生說明才會再試）。
-  - 連續 2 次沒拿到圖，或 Codex 額度用完：寫 AI重繪/_redo.paused 整個暫停；
+  - 連續 2 次沒拿到圖：寫 AI重繪/_redo.paused 整個暫停；
     出現新的待重生項目時自動解除，或人工執行 py -3 _tools/redo.py --resume。
+
+額度保護（每張生圖前向本機平台查 Codex 額度；不寫暫停檔，重置或進入放行時間後下次自動繼續）：
+  - 用量到 STOP_AT％ 就停；快重置時（5 小時視窗 30 分鐘內、每週視窗 4 小時內）放行用到完。
+  - 查不到額度時照常執行；--ignore-quota 可略過保護。
 """
-import argparse, glob, json, os, re, subprocess, sys, tempfile, time
+import argparse, glob, json, os, re, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 from PIL import Image
 
@@ -39,6 +43,38 @@ class Quota(Exception):
 
 
 LIMIT = 2
+
+# 額度保護：太保守或太寬鬆就改這裡
+QUOTA_URL = "http://127.0.0.1:8702/api/v1/quota"
+QUOTA_WINDOWS = (   # (欄位, 名稱, 用量到幾％就停, 距重置幾分鐘內放行)
+    ("primary", "5 小時額度", 85, 30),
+    ("secondary", "每週額度", 85, 240),
+)
+
+
+def quota_limits():
+    """讀不到就回傳 None。"""
+    try:
+        with urllib.request.urlopen(QUOTA_URL, timeout=10) as r:
+            return json.load(r)["codex"]["rateLimits"]
+    except Exception:
+        return None
+
+
+def quota_block(limits, now=None):
+    """該停就回傳原因，否則空字串。"""
+    now = time.time() if now is None else now
+    for key, label, stop_at, free_minutes in QUOTA_WINDOWS:
+        window = (limits or {}).get(key) or {}
+        used, resets = window.get("usedPercent"), window.get("resetsAt")
+        if used is None or (resets and resets <= now):
+            continue
+        minutes = (resets - now) / 60 if resets else None
+        if used < stop_at or (used < 100 and minutes is not None and minutes <= free_minutes):
+            continue
+        left = "重置時間不明" if minutes is None else f"{int(minutes // 60)} 小時 {int(minutes % 60)} 分後重置"
+        return f"{label}剩 {max(0, 100 - used):g}%，{left}"
+    return ""
 
 
 class Breaker:
@@ -276,6 +312,7 @@ def main():
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--from", dest="source")
     ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄並解除暫停")
+    ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
     breaker = Breaker(ART)
@@ -298,6 +335,11 @@ def main():
         print(f"⏸ 暫停中：{reason}（解除：--resume）")
         return
     todo_now = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
+    guard = not (a.source or a.ignore_quota)
+    hold = quota_block(quota_limits()) if guard and todo_now else ""
+    if hold:
+        print(f"⏳ 額度保護：{hold}。這次不生圖。")
+        return
     if a.list or not todo_now:
         return
     done, stop = [], ""
@@ -309,11 +351,18 @@ def main():
                 image = Path(a.source) / f"{it['key']}.png"
                 image = image if image.exists() else None
             else:
+                hold = quota_block(quota_limits()) if guard else ""
+                if hold:
+                    print(f"⏳ 額度保護：{hold}。剩下的下次再做。")
+                    break
                 print(f"生圖 {it['key']} …", flush=True)
                 try:
                     image = generate(it, MASKED / f"{it['base']}.jpg")
                 except Quota as q:
-                    stop = f"Codex 額度用完（{q}）"
+                    if quota_limits():                       # 查得到額度就交給額度保護，不用整個暫停
+                        print(f"Codex 額度用完（{q}），重置後自動繼續")
+                    else:
+                        stop = f"Codex 額度用完（{q}）"
                     break
                 except subprocess.TimeoutExpired:
                     image = None
