@@ -1,0 +1,227 @@
+"""redo.py 的選路：生圖用哪個引擎、成品由誰先看一眼（使用者 2026-12-09）。
+
+生圖：先 Gemini 網頁版（走本機平台的瀏覽器服務，不吃 Codex 額度）→ 不行才 Codex。
+驗圖：agy 臨時推論 → 不行時在 Claude 與 Codex 中挑額度較寬裕的。
+只會送出遮臉參考、商品照和 AI 成品，不送原始照片。
+"""
+import json, re, shutil, subprocess, sys, tempfile, time, urllib.request
+from datetime import datetime
+from pathlib import Path
+
+HUB = "http://127.0.0.1:8702"
+HUB_KEY = Path("D:/VSCode/local-hub/data/relay.key")
+GEMINI_SRC = Path("D:/VSCode/gemini-web-automation/src")   # platform_runner.py：送平台瀏覽器工作
+
+# 額度保護：太保守或太寬鬆就改這裡。(視窗, 名稱, 用量到幾％就停, 距重置幾分鐘內放行)
+QUOTA_WINDOWS = (("primary", "5 小時額度", 85, 30), ("secondary", "每週額度", 85, 240))
+GEMINI_LIMIT = 2            # 連續幾次拿不到圖就冷卻
+GEMINI_COOLDOWN = 60 * 60   # 冷卻秒數，之後再試一次
+
+
+# ---------- 額度 ----------
+
+def _epoch(value):
+    if isinstance(value, str):
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    return value
+
+
+def all_quota():
+    """三家額度統一成 {名稱: {"primary": {usedPercent, resetsAt}, "secondary": …}}；讀不到回傳 {}。"""
+    try:
+        with urllib.request.urlopen(HUB + "/api/v1/quota", timeout=10) as r:
+            data = json.load(r)
+    except Exception:
+        return {}
+    out = {}
+
+    def window(used, resets):
+        return {"usedPercent": used, "resetsAt": _epoch(resets)}
+
+    try:
+        limits = data["codex"]["rateLimits"]
+        out["codex"] = {k: window(limits[k]["usedPercent"], limits[k]["resetsAt"]) for k in ("primary", "secondary") if limits.get(k)}
+    except Exception:
+        pass
+    try:
+        claude = data["claude"]
+        out["claude"] = {k: window(claude[n]["usedPercent"], claude[n]["resetsAt"])
+                         for k, n in (("primary", "fiveHour"), ("secondary", "weekly")) if claude.get(n)}
+    except Exception:
+        pass
+    try:
+        group = next(g for g in data["antigravity"]["groups"] if g["id"] == "GEMINI MODELS")
+        out["agy"] = {k: window(100 - group[n]["remainingPercent"], group[n]["resetsAt"])
+                      for k, n in (("primary", "fiveHour"), ("secondary", "weekly")) if group.get(n)}
+    except Exception:
+        pass
+    return out
+
+
+def quota_block(limits, now=None):
+    """該停就回傳原因，否則空字串。"""
+    now = time.time() if now is None else now
+    for key, label, stop_at, free_minutes in QUOTA_WINDOWS:
+        window = (limits or {}).get(key) or {}
+        used, resets = window.get("usedPercent"), window.get("resetsAt")
+        if used is None or (resets and resets <= now):
+            continue
+        minutes = (resets - now) / 60 if resets else None
+        if used < stop_at or (used < 100 and minutes is not None and minutes <= free_minutes):
+            continue
+        left = "重置時間不明" if minutes is None else f"{int(minutes // 60)} 小時 {int(minutes % 60)} 分後重置"
+        return f"{label}剩 {max(0, 100 - used):.0f}%，{left}"
+    return ""
+
+
+def judge_order(quota, now=None):
+    """驗圖的嘗試順序。"""
+    now = time.time() if now is None else now
+    if not quota:
+        return ["agy"]
+
+    def room(name):   # 每小時還能用多少％：剩越多、越快重置越高
+        scores = []
+        for w in quota[name].values():
+            used, resets = w.get("usedPercent"), w.get("resetsAt")
+            if used is not None:
+                hours = max((resets - now) / 3600, 1) if resets else 168
+                scores.append((100 - used) / hours)
+        return min(scores, default=0)
+
+    order = ["agy"] if "agy" in quota and not quota_block(quota["agy"], now) else []
+    others = [n for n in ("claude", "codex") if n in quota and not quota_block(quota[n], now)]
+    return order + sorted(others, key=room, reverse=True)
+
+
+# ---------- Gemini 網頁版 ----------
+
+class Gemini:
+    """冷卻紀錄：AI重繪/_gemini_cooldown.json。"""
+
+    def __init__(self, art):
+        self.art, self.file = art, art / "_gemini_cooldown.json"
+        try:
+            self.state = json.loads(self.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.state = {"until": 0, "streak": 0, "skip": {}}
+
+    def save(self):
+        self.file.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
+
+    def reset(self):
+        self.state = {"until": 0, "streak": 0, "skip": {}}
+        self.file.unlink(missing_ok=True)
+
+    def connected(self):
+        try:
+            with urllib.request.urlopen(HUB + "/api/v1/browser/status", timeout=10) as r:
+                return bool(json.load(r)["connection"]["ready"])
+        except Exception:
+            return False
+
+    def unavailable(self, sig="", now=None):
+        now = time.time() if now is None else now
+        if self.state["until"] > now:
+            return f"Gemini 冷卻中（{int((self.state['until'] - now) // 60) + 1} 分鐘後再試）"
+        if self.state["skip"].get(sig, 0) >= GEMINI_LIMIT:
+            return "這張 Gemini 已拒絕或結果不明，不再重送"
+        if not self.connected():
+            return "平台瀏覽器沒有連上 Chrome"
+        return ""
+
+    def succeeded(self, sig):
+        self.state.update(until=0, streak=0)
+        self.state["skip"].pop(sig, None)
+        self.save()
+
+    def failed(self, sig, status):
+        # 結果不明可能已經送出，這張就不再送 Gemini
+        if status != "paused":                    # paused＝沒送出（瀏覽器端問題），不算在這張頭上
+            self.state["skip"][sig] = GEMINI_LIMIT if status == "uncertain" else self.state["skip"].get(sig, 0) + 1
+        self.state["streak"] += 1
+        if self.state["streak"] >= GEMINI_LIMIT:
+            self.state["until"] = time.time() + GEMINI_COOLDOWN
+            self.state["streak"] = GEMINI_LIMIT - 1   # 冷卻完試一次，再失敗就繼續冷卻
+        self.save()
+
+    def generate(self, aid, images, prompt):
+        """回傳 (狀態 ok|failed|uncertain|paused, 圖片路徑或 None, 原因)。"""
+        if str(GEMINI_SRC) not in sys.path:
+            sys.path.insert(0, str(GEMINI_SRC))
+        import platform_runner
+        folder = self.art / "_gemini"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"redo-{aid}-{time.strftime('%Y%m%d-%H%M%S')}"
+        output = folder / f"{name}.jpg"
+        job = {"id": name, "prompt": prompt, "outputPath": str(output), "referenceImages": [str(Path(i)) for i in images],
+               "keepOpenOnFailure": False}
+        with tempfile.TemporaryDirectory() as tmp:
+            job_file = Path(tmp) / "job.json"
+            job_file.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+            result = platform_runner.run(job_file, Path(tmp) / "result.json", True, False, False, 1200)
+        ok = result["status"] == "ok" and output.exists()
+        return ("ok" if ok else result["status"]), (output if ok else None), str(result.get("reason", ""))[:200]
+
+
+# ---------- 驗圖 ----------
+
+JUDGE_PROMPT = """第一張是參考照（模糊處是故意遮掉的），第二張是 AI 重畫的成品。玩法：{title}
+只在成品有「明顯」缺陷時判不通過：肢體多或少、人物沒有頭或臉糊掉、教具缺少或形狀明顯不對、動作和參考照不同。
+換了人物、背景、衣服是正常的。只回一行 JSON：{{"pass": true 或 false, "reason": "二十字內"}}"""
+
+
+def _verdict(text):
+    for found in reversed(re.findall(r"\{[^{}]*\"pass\"[^{}]*\}", text or "")):
+        try:
+            data = json.loads(found)
+            return bool(data["pass"]), str(data.get("reason", ""))[:100]
+        except (ValueError, KeyError):
+            continue
+    return None
+
+
+def _ask_agy(prompt, images):
+    body = {"task": "general", "model": "fast", "prompt": prompt, "images": [str(i) for i in images],
+            "caller": "smartfun-redo", "timeoutSeconds": 90}
+    req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", "X-Requested-With": "local-hub",
+                                          "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.load(r).get("text", "")
+
+
+def _ask_claude(prompt, images):
+    exe = shutil.which("claude")
+    folder = Path(images[0]).parent
+    ask = "先用 Read 讀這兩張圖：" + "、".join(str(i) for i in images) + "\n" + prompt
+    p = subprocess.run([exe, "-p", "--model", "haiku", "--allowed-tools", "Read", "--no-session-persistence",
+                        "--add-dir", str(folder)], input=ask.encode("utf-8"), cwd=folder, capture_output=True, timeout=180)
+    return p.stdout.decode("utf-8", "replace")
+
+
+def _ask_codex(prompt, images, codex):
+    with tempfile.TemporaryDirectory() as tmp:
+        p = subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(map(str, images)), "-"],
+                           cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=240)
+    return p.stdout.decode("utf-8", "replace")
+
+
+def judge(art, ref, image, title, codex):
+    """回傳 (通過與否, 原因, 誰看的)。沒有人能看就放行，反正還要給使用者審核。"""
+    folder = art / "_judge"                    # 臨時推論只能讀 AI重繪 底下的檔案
+    folder.mkdir(parents=True, exist_ok=True)
+    copies = [folder / ("ref" + Path(ref).suffix), folder / ("new" + Path(image).suffix)]
+    shutil.copy(ref, copies[0])
+    shutil.copy(image, copies[1])
+    prompt = JUDGE_PROMPT.format(title=title)
+    ask = {"agy": _ask_agy, "claude": _ask_claude, "codex": lambda p, i: _ask_codex(p, i, codex)}
+    for name in judge_order(all_quota()):
+        try:
+            verdict = _verdict(ask[name](prompt, copies))
+        except Exception as error:             # 這家不行就換下一家
+            print(f"驗圖（{name}）失敗：{type(error).__name__}")
+            continue
+        if verdict:
+            return (*verdict, name)
+    return True, "沒有可用的驗圖對話", ""

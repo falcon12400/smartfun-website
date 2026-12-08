@@ -1,4 +1,4 @@
-"""重生審核標「重生」的照片，並替有 refBase 但沒照片的新關卡生圖：讀清單 → Codex 生圖 → 上傳雲端硬碟 → 換上關卡、標「待審核」。
+"""重生審核標「重生」的照片，並替有 refBase 但沒照片的新關卡生圖：讀清單 → 生圖（Gemini 網頁版，不行才 Codex）→ 驗圖 → 上傳雲端硬碟 → 換上關卡、標「待審核」。
 
 誰執行結果都一樣（使用者 #1689）。
   py -3 _tools/redo.py --list          只列出要做哪些
@@ -7,20 +7,27 @@
   py -3 _tools/redo.py --from <資料夾>  不生圖，改用資料夾裡已畫好的 <關卡>_vNN.png
 
 參考圖只用「遮臉版」：AI重繪/_遮臉參考/<原照檔名>.jpg。沒有遮臉版的照片會列出來並跳過，
-絕不把原始照片送出去。生圖用 Codex 桌面版附的 codex.exe（吃 Codex 額度）。
+絕不把原始照片送出去。
+
+選路（細節在 engines.py）：
+  - 生圖先用 Gemini 網頁版；連續 2 次拿不到圖就冷卻 60 分鐘，改用 Codex（桌面版的 codex.exe，吃 Codex 額度）。
+  - 成品先讓臨時對話看一眼（agy → Claude／Codex），明顯有問題就重畫一次，第二張一律送使用者審核。
 
 熔斷保護（自動排程每幾分鐘跑一次，使用者要求一直失敗就停）：
   - 同一張失敗 2 次：之後跳過它（改了重生說明才會再試）。
   - 連續 2 次沒拿到圖：寫 AI重繪/_redo.paused 整個暫停；
     出現新的待重生項目時自動解除，或人工執行 py -3 _tools/redo.py --resume。
 
-額度保護（每張生圖前向本機平台查 Codex 額度；不寫暫停檔，重置或進入放行時間後下次自動繼續）：
+額度保護（用 Codex 生圖前向本機平台查額度；不寫暫停檔，重置或進入放行時間後下次自動繼續）：
   - 用量到 STOP_AT％ 就停；快重置時（5 小時視窗 30 分鐘內、每週視窗 4 小時內）放行用到完。
-  - 查不到額度時照常執行；--ignore-quota 可略過保護。
+  - 查不到額度時照常執行；--ignore-quota 可略過保護。--codex-only 不用 Gemini。
 """
-import argparse, glob, json, os, re, subprocess, sys, tempfile, time, urllib.request
+import argparse, glob, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engines import QUOTA_WINDOWS, Gemini, all_quota, judge, quota_block
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
@@ -44,37 +51,9 @@ class Quota(Exception):
 
 LIMIT = 2
 
-# 額度保護：太保守或太寬鬆就改這裡
-QUOTA_URL = "http://127.0.0.1:8702/api/v1/quota"
-QUOTA_WINDOWS = (   # (欄位, 名稱, 用量到幾％就停, 距重置幾分鐘內放行)
-    ("primary", "5 小時額度", 85, 30),
-    ("secondary", "每週額度", 85, 240),
-)
-
-
 def quota_limits():
-    """讀不到就回傳 None。"""
-    try:
-        with urllib.request.urlopen(QUOTA_URL, timeout=10) as r:
-            return json.load(r)["codex"]["rateLimits"]
-    except Exception:
-        return None
-
-
-def quota_block(limits, now=None):
-    """該停就回傳原因，否則空字串。"""
-    now = time.time() if now is None else now
-    for key, label, stop_at, free_minutes in QUOTA_WINDOWS:
-        window = (limits or {}).get(key) or {}
-        used, resets = window.get("usedPercent"), window.get("resetsAt")
-        if used is None or (resets and resets <= now):
-            continue
-        minutes = (resets - now) / 60 if resets else None
-        if used < stop_at or (used < 100 and minutes is not None and minutes <= free_minutes):
-            continue
-        left = "重置時間不明" if minutes is None else f"{int(minutes // 60)} 小時 {int(minutes % 60)} 分後重置"
-        return f"{label}剩 {max(0, 100 - used):g}%，{left}"
-    return ""
+    """Codex 的額度；讀不到就回傳 None。"""
+    return all_quota().get("codex")
 
 
 class Breaker:
@@ -227,7 +206,8 @@ def codex_exe():
     return max(found, key=os.path.getmtime)
 
 
-def generate(item, ref):
+def inputs_for(item, ref):
+    """要附的圖與提示詞（兩個引擎共用）。"""
     images_in, prompt = [str(ref)], prompt_for(item)
     spec = json.loads(SPECS.read_text(encoding="utf-8"))["equipment"].get(item["aid"].split("-")[0], {}) if SPECS.exists() else {}
     product = next((p for p in spec.get("reference_full") or [] if Path(p).exists()), None)
@@ -239,6 +219,12 @@ def generate(item, ref):
     if scale.exists():
         images_in.append(str(scale))
         prompt += "\n最後一張附圖只用來參考「教具和小朋友的大小比例」（使用者認可），構圖與動作仍照第一張；第一張因拍攝角度看起來較大時，以它的比例為準。"
+    return images_in, prompt
+
+
+def generate(item, ref):
+    """用 Codex 生圖。"""
+    images_in, prompt = inputs_for(item, ref)
     with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(images_in), "-"],
                            cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=900)
@@ -306,6 +292,37 @@ def publish(done):
     return written
 
 
+def draw(item, ref, gemini, guard, use_gemini):
+    """選引擎畫一張。回傳 (圖片或 None, 引擎, 狀況)；狀況：ok｜wait（下次再說）｜failed（算一次失敗）｜quota。"""
+    sig = Breaker.sig(item)
+    why = gemini.unavailable(sig) if use_gemini else "這次不用 Gemini"
+    if not why:
+        print(f"生圖 {item['key']}（Gemini）…", flush=True)
+        images_in, prompt = inputs_for(item, ref)
+        status, image, reason = gemini.generate(item["aid"], images_in, prompt)
+        if status == "ok":
+            gemini.succeeded(sig)
+            return image, "gemini", "ok"
+        print(f"{item['key']}：Gemini 沒有拿到圖（{status}）{reason}")
+        gemini.failed(sig, status)
+        why = gemini.unavailable(sig)
+        if not why:
+            return None, "gemini", "wait"
+    hold = quota_block(quota_limits()) if guard else ""
+    if hold:
+        print(f"⏳ {item['key']}：{why}；Codex 額度保護：{hold}。先略過。")
+        return None, "", "wait"
+    print(f"生圖 {item['key']}（Codex；{why}）…", flush=True)
+    try:
+        image = generate(item, ref)
+    except subprocess.TimeoutExpired:
+        image = None
+    except Quota as q:
+        print(f"Codex 額度用完（{q}）")
+        return None, "codex", "wait" if quota_limits() else "quota"
+    return image, "codex", "ok" if image else "failed"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
@@ -313,11 +330,14 @@ def main():
     ap.add_argument("--from", dest="source")
     ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄並解除暫停")
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
+    ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
+    ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
-    breaker = Breaker(ART)
+    breaker, gemini = Breaker(ART), Gemini(ART)
     if a.resume:
         breaker.reset()
+        gemini.reset()
         print("已解除暫停、清掉失敗紀錄")
     lock = ART / "_redo.lock"
     if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600:
@@ -336,10 +356,6 @@ def main():
         return
     todo_now = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
     guard = not (a.source or a.ignore_quota)
-    hold = quota_block(quota_limits()) if guard and todo_now else ""
-    if hold:
-        print(f"⏳ 額度保護：{hold}。這次不生圖。")
-        return
     if a.list or not todo_now:
         return
     done, stop = [], ""
@@ -351,21 +367,20 @@ def main():
                 image = Path(a.source) / f"{it['key']}.png"
                 image = image if image.exists() else None
             else:
-                hold = quota_block(quota_limits()) if guard else ""
-                if hold:
-                    print(f"⏳ 額度保護：{hold}。剩下的下次再做。")
+                ref = MASKED / f"{it['base']}.jpg"
+                image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only)
+                if outcome == "wait":
+                    continue
+                if outcome == "quota":
+                    stop = "Codex 額度用完"
                     break
-                print(f"生圖 {it['key']} …", flush=True)
-                try:
-                    image = generate(it, MASKED / f"{it['base']}.jpg")
-                except Quota as q:
-                    if quota_limits():                       # 查得到額度就交給額度保護，不用整個暫停
-                        print(f"Codex 額度用完（{q}），重置後自動繼續")
-                    else:
-                        stop = f"Codex 額度用完（{q}）"
-                    break
-                except subprocess.TimeoutExpired:
-                    image = None
+                if image and not a.no_judge:
+                    ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
+                    if not ok:                      # 只重畫一次，第二張直接給使用者審核
+                        print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
+                        again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
+                        second, _, _ = draw(again, ref, gemini, guard, not a.codex_only)
+                        image = second or image
             if not image:
                 print(f"{it['key']}：沒有拿到圖，跳過")
                 if breaker.failed(it):
