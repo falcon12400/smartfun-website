@@ -193,7 +193,12 @@ class Gemini:
                 job_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                 return platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200, provider=self.provider)
 
-        result = run(job, False)
+        try:
+            result = run(job, False)
+        except (OSError, SystemExit) as error:      # 連不到平台（重啟中）：不當成這張的錯，也不讓整支程式掛掉；等 3 分鐘再試
+            self.state["until"] = time.time() + 180
+            self.save()
+            return "paused", None, f"平台連不上（可能重啟中）：{type(error).__name__}"
         status, reason = result["status"], str(result.get("reason", ""))[:200]
         if status == "ok" and output.exists():
             return "ok", output, reason
