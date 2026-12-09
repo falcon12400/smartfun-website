@@ -360,7 +360,7 @@ def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
             gemini.succeeded(sig)
             return image, "gemini", "ok"
         print(f"{item['key']}：Gemini 沒有拿到圖（{status}）{reason}")
-        gemini.failed(sig, status)
+        gemini.failed(sig, status, reason)
         why = gemini.unavailable(sig)
         if not why:
             return None, "gemini", "wait"

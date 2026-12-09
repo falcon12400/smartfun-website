@@ -140,7 +140,25 @@ class Gemini:
         self.state["skip"].pop(sig, None)
         self.save()
 
-    def failed(self, sig, status):
+    @staticmethod
+    def quota_reset(reason):
+        """頁面說額度用完並寫了重設時間（例：已達限制. 將於下午7:29 重設）→ 回傳該時間的 epoch；看不懂回 None。"""
+        if not re.search(r"額度|额度|已達限制|已达限制", reason or ""):
+            return None
+        m = re.search(r"(上午|下午|凌晨|晚上)?\s*(\d{1,2})[:：](\d{2})\s*重[設置]", reason)
+        if not m:
+            return time.time() + GEMINI_COOLDOWN
+        h = int(m.group(2)) % 12 + (12 if m.group(1) in ("下午", "晚上") else 0) if m.group(1) else int(m.group(2))
+        now = time.localtime()
+        target = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, h, int(m.group(3)), 0, 0, 0, -1))
+        return target if target > time.time() else target + 86400
+
+    def failed(self, sig, status, reason=""):
+        reset = self.quota_reset(reason)
+        if reset:                                  # 額度用完：不是這張的問題，冷卻到重設時間再說
+            self.state["until"] = reset + 120
+            self.save()
+            return
         # 結果不明可能已經送出，這張就不再送 Gemini
         if status != "paused":                    # paused＝沒送出（瀏覽器端問題），不算在這張頭上
             self.state["skip"][sig] = GEMINI_LIMIT if status == "uncertain" else self.state["skip"].get(sig, 0) + 1
