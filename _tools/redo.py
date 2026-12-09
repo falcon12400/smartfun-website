@@ -27,7 +27,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engines import QUOTA_WINDOWS, Gemini, all_quota, judge, quota_block, record_unknown
+from engines import QUOTA_WINDOWS, AgyImage, Gemini, all_quota, judge, quota_block, record_unknown
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
@@ -67,6 +67,7 @@ PART_TEXT = {"background": "背景（牆面、地板與背景擺設）", "people
 FLOW_NAME = {"A": "A 純白去背", "B": "B 保透視換背景", "AB": "A、B 各生一張"}
 EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條紋|直角|三角|商品照")   # 備註在講教具長相時，第 2 步才附商品照
 
+AGY = None          # 第二層 agy 生圖（main 建立；--no-agy 或單元測試時為 None）
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
 
@@ -350,6 +351,7 @@ def publish(done):
 
 
 def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
+    agy = AGY
     """選引擎畫一步。回傳 (圖片或 None, 引擎, 狀況)；狀況：ok｜wait（下次再說）｜failed（算一次失敗）。"""
     sig = Breaker.sig(item)
     why = gemini.unavailable(sig) if use_gemini else "這次不用 Gemini"
@@ -364,6 +366,14 @@ def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
         why = gemini.unavailable(sig)
         if not why:
             return None, "gemini", "wait"
+    if agy is not None and not (agy_why := agy.unavailable()):       # 第二層：agy 生圖（有自己的額度保護與短冷卻）
+        print(f"生圖 {item['key']}{tag}（agy 生圖；{why}）…", flush=True)
+        image, reason = agy.generate(item["key"], images_in, prompt)
+        if image:
+            return image, "agy", "ok"
+        print(f"{item['key']}：agy 沒有拿到圖：{reason}")
+    elif agy is not None:
+        print(f"{item['key']}：略過 agy 生圖（{agy_why}）")
     hold = "這一輪已回報額度用完" if CODEX_OUT else (quota_block(quota_limits()) if guard else "")
     if hold:
         print(f"⏳ {item['key']}：{why}；Codex 額度保護：{hold}。先略過。")
@@ -433,6 +443,7 @@ def main():
     ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄並解除暫停")
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
     ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
+    ap.add_argument("--no-agy", action="store_true", help="不用 agy 生圖（第二層）")
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
     ap.add_argument("--single", action="store_true", help="用舊的單段式生圖")
     ap.add_argument("--flow", choices=["A", "B", "AB"], help="指定流程（沒指定就依審核頁的選擇，預設 A）")
@@ -440,6 +451,8 @@ def main():
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
     breaker, gemini = Breaker(ART), Gemini(ART)
+    global AGY
+    AGY = None if (a.codex_only or a.no_agy) else AgyImage(ART)
     if a.resume:
         breaker.reset()
         gemini.reset()

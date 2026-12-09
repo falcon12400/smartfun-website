@@ -4,6 +4,7 @@
 驗圖：agy 臨時推論 → 不行時在 Claude 與 Codex 中挑額度較寬裕的。
 只會送出遮臉參考、商品照和 AI 成品，不送原始照片。
 """
+import urllib.error
 import json, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -281,6 +282,89 @@ def _ask_agy(prompt, images):
                                           "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()})
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r).get("text", "")
+
+
+# ---------- agy 生圖（第二層）----------
+AGY_SHORT = 30 * 60         # 503／額度不足：短冷卻後再試
+AGY_LIMIT = 2               # 連續幾次沒圖就冷卻 1 小時
+
+
+def agy_image_block(quota=None, now=None):
+    """agy 生圖不能用就回傳原因，否則空字串。看 GEMINI MODELS 5h/7d 與 images 估算。"""
+    now = time.time() if now is None else now
+    if quota is None:
+        try:
+            with urllib.request.urlopen(HUB + "/api/v1/quota", timeout=10) as r:
+                quota = json.load(r).get("antigravity") or {}
+        except (OSError, ValueError):
+            return ""                                        # 讀不到就放行，真的不行會自己失敗
+    for g in quota.get("groups") or []:
+        if g.get("id") != "GEMINI MODELS":
+            continue
+        for key, label, floor in (("fiveHour", "5 小時", 15), ("weekly", "每週", 10)):
+            w = g.get(key) or {}
+            left = w.get("remainingPercent")
+            if left is not None and left < floor:
+                return f"agy Gemini {label}額度剩 {left:.0f}%（重置 {w.get('resetsAt')}）"
+    img = quota.get("images") or {}
+    if img.get("exhausted"):
+        return f"agy 生圖額度已用完（{img.get('exhausted')}）"
+    est = img.get("estimate") or {}
+    if est.get("remaining") is not None and est["remaining"] <= 0:
+        return f"agy 生圖額度預估用完，等 {est.get('windowEndsAt')} 重置"
+    return ""
+
+
+class AgyImage:
+    """第二層引擎：經平台臨時推論呼叫 agy 的 image-generator。冷卻狀態存 _agy_cooldown.json。"""
+
+    def __init__(self, art):
+        self.art, self.file = art, art / "_agy_cooldown.json"
+        try:
+            self.state = json.loads(self.file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.state = {"until": 0, "streak": 0}
+
+    def save(self):
+        self.file.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
+
+    def unavailable(self, now=None):
+        now = time.time() if now is None else now
+        if self.state["until"] > now:
+            return f"agy 生圖冷卻中（{int((self.state['until'] - now) // 60) + 1} 分鐘後再試）"
+        return agy_image_block(None, now)
+
+    def generate(self, key, images, prompt):
+        """回傳 (圖片路徑或 None, 原因)。不寫 _redo.paused；失敗只冷卻。"""
+        out = self.art / "_agy" / f"{key}-{time.strftime('%H%M%S')}.png"
+        out.parent.mkdir(exist_ok=True)
+        ask = ("請呼叫你的 image-generator 工具生成「一張」圖：先讀附圖當參考，依下列需求生圖，存成這個絕對路徑：" + str(out) + "\n"
+               "完成後只回覆該檔案路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
+        body = {"task": "general", "model": "smart", "prompt": ask, "images": [str(i) for i in images],
+                "caller": "smartfun-redo", "timeoutSeconds": 280}
+        req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
+                                     headers={"Content-Type": "application/json", "X-Requested-With": "local-hub",
+                                              "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()})
+        text = ""
+        try:
+            with urllib.request.urlopen(req, timeout=320) as r:
+                text = json.load(r).get("text", "")
+        except urllib.error.HTTPError as ex:
+            text = f"HTTP {ex.code} " + ex.read().decode("utf-8", "replace")[:300]
+        except (OSError, ValueError) as ex:
+            text = f"呼叫失敗：{ex}"
+        if out.exists() and out.stat().st_size > 10000:
+            self.state.update(until=0, streak=0)
+            self.save()
+            return out, ""
+        capacity = re.search(r"503|No capacity|capacity|額度|额度|quota|exhausted|RESOURCE", text, re.I)
+        self.state["streak"] += 1
+        if capacity:
+            self.state["until"] = time.time() + AGY_SHORT
+        elif self.state["streak"] >= AGY_LIMIT:
+            self.state.update(until=time.time() + 3600, streak=AGY_LIMIT - 1)
+        self.save()
+        return None, ("額度／容量不足：" if capacity else "沒有產出圖片：") + text[:200]
 
 
 def _ask_claude(prompt, images, folder):
