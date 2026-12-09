@@ -45,6 +45,23 @@ COMMON = """請用內建生圖工具生成「一張」圖，不要寫程式、�
 動作、人數、人與教具的相對位置忠實附圖；教具形狀、層數忠實附圖，不多畫其他器材；人物與教具完整入鏡。"""
 
 
+# 兩段式：第 1 步只把人物局部轉成乾淨 2D 卡通（鎖定姿態、教具不動），第 2 步再把卡通人物轉成全新寫實人物。
+# 先切斷原照的像素血緣，人物才會真的換新、動作又不會跑掉（agy 實測，使用者 2026-12-09 同意多生一次換品質）。
+CLASS_STYLE = ("統一教室風格：明亮乾淨的北歐簡約風室內兒童體能教室，淺橡木色霧面木質地板（無任何彩色或黑色膠帶與雜物）、"
+               "柔和暖米白色素面牆面與白色踢腳板（可點綴淡莫蘭迪色小布三角旗，無白板、黑板、海報、雜物籃或文字）、"
+               "均勻明亮的自然日光窗光、35mm 單眼寫實紀錄攝影風、人物穿素面單色運動服與乾淨運動鞋")
+STEP1 = """請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。這是「局部修圖」，附圖是遮臉的實拍照：
+1. 只把照片裡的「人物」（小朋友與大人）局部重畫成乾淨的 2D 卡通角色：每張臉清晰可愛、素面單色衣褲，不可有馬賽克、模糊、口罩、制服圖案、校徽、文字或名字。
+2. 人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 鎖定附圖，不可改動作。
+3. 教具 100% 保持實拍原樣不動（形狀、層數、顏色、數量、擺放位置都不變），不要新增或刪除教具。
+4. 背景換成統一體能教室，清掉雜物、地板膠帶與切半的路人。人物與教具完整入鏡，橫式 4:3。"""
+STEP2 = """請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。附圖是構圖草稿，裡面的人物是 2D 卡通角色：
+1. 把每位卡通人物重畫成全新、自然的寫實台灣小朋友（約 5 歲）或大人（老師），臉部清晰自然、表情自然；衣服素面單色。
+2. 人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 沿用附圖，不可改動作。
+3. 教具 100% 原封不動（形狀、層數、顏色、數量、位置都不變），不要新增或刪除教具。
+4. 清掉地板上殘留的膠帶線與雜物，統一光影。橫式 4:3、寫實攝影風，人物與教具完整入鏡。"""
+EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條紋|直角|三角|商品照")   # 備註在講教具長相時，第 2 步才附商品照
+
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
 
@@ -186,20 +203,42 @@ def note_text(note):
     return note.get("text", "") if isinstance(note, dict) else str(note or "")
 
 
-def prompt_for(item):
-    lines = [COMMON, f"玩法名稱：{item['title']}"]
-    if item.get("intro"):
-        lines.append(f"玩法：{item['intro']}")
-    spec = json.loads(SPECS.read_text(encoding="utf-8"))["equipment"].get(item["aid"].split("-")[0], {}) if SPECS.exists() else {}
+def spec_of(item):
+    return json.loads(SPECS.read_text(encoding="utf-8"))["equipment"].get(item["aid"].split("-")[0], {}) if SPECS.exists() else {}
+
+
+def spec_lines(item):
+    spec, lines = spec_of(item), []
     if spec:
         lines.append(f"教具：{spec.get('name', '')}。{spec.get('geometry', '')}")
         lines += [f"- {p.get('name')}：{p.get('shape')}" for p in spec.get("parts_detail", [])]
         for key, label in (("connections", "連接方式"), ("assembly_forbid", "不可這樣組"), ("forbid", "禁止")):
             if spec.get(key):
                 lines.append(f"{label}：{json.dumps(spec[key], ensure_ascii=False)}")
-    if note_text(item["note"]):
-        lines.append(f"【最重要：上一張被退回的原因，一定要改好】{note_text(item['note'])}")
-    return "\n".join(lines)
+    return lines
+
+
+def note_line(item):
+    return [f"【最重要：上一張被退回的原因，一定要改好】{note_text(item['note'])}"] if note_text(item["note"]) else []
+
+
+def prompt_for(item):
+    """單段式（舊流程，--single 才用）。"""
+    lines = [COMMON, f"玩法名稱：{item['title']}"]
+    if item.get("intro"):
+        lines.append(f"玩法：{item['intro']}")
+    return "\n".join(lines + spec_lines(item) + note_line(item))
+
+
+def prompt_step1(item):
+    return "\n".join([STEP1, CLASS_STYLE, f"玩法名稱：{item['title']}"] + note_line(item))
+
+
+def prompt_step2(item, with_product):
+    lines = [STEP2, CLASS_STYLE, f"玩法名稱：{item['title']}"]
+    if with_product:
+        lines += ["第二張附圖是這件教具的商品照：教具的形狀、每一塊的條紋層數與粗細、配色、配件以商品照為準，一層一層畫清楚、不可減少或合併；人物動作與位置仍照第一張。"] + spec_lines(item)
+    return "\n".join(lines + note_line(item))
 
 
 def codex_exe():
@@ -225,9 +264,8 @@ def inputs_for(item, ref):
     return images_in, prompt
 
 
-def generate(item, ref):
+def generate(images_in, prompt):
     """用 Codex 生圖。"""
-    images_in, prompt = inputs_for(item, ref)
     with tempfile.TemporaryDirectory() as tmp:
         p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(images_in), "-"],
                            cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=900)
@@ -295,13 +333,12 @@ def publish(done):
     return written
 
 
-def draw(item, ref, gemini, guard, use_gemini):
-    """選引擎畫一張。回傳 (圖片或 None, 引擎, 狀況)；狀況：ok｜wait（下次再說）｜failed（算一次失敗）｜quota。"""
+def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
+    """選引擎畫一步。回傳 (圖片或 None, 引擎, 狀況)；狀況：ok｜wait（下次再說）｜failed（算一次失敗）。"""
     sig = Breaker.sig(item)
     why = gemini.unavailable(sig) if use_gemini else "這次不用 Gemini"
     if not why:
-        print(f"生圖 {item['key']}（Gemini）…", flush=True)
-        images_in, prompt = inputs_for(item, ref)
+        print(f"生圖 {item['key']}{tag}（Gemini）…", flush=True)
         status, image, reason = gemini.generate(item["aid"], images_in, prompt)
         if status == "ok":
             gemini.succeeded(sig)
@@ -315,9 +352,9 @@ def draw(item, ref, gemini, guard, use_gemini):
     if hold:
         print(f"⏳ {item['key']}：{why}；Codex 額度保護：{hold}。先略過。")
         return None, "", "wait"
-    print(f"生圖 {item['key']}（Codex；{why}）…", flush=True)
+    print(f"生圖 {item['key']}{tag}（Codex；{why}）…", flush=True)
     try:
-        image = generate(item, ref)
+        image = generate(images_in, prompt)
     except subprocess.TimeoutExpired:
         image = None
     except Quota as q:
@@ -329,6 +366,29 @@ def draw(item, ref, gemini, guard, use_gemini):
     return image, "codex", "ok" if image else "failed"
 
 
+def draw(item, ref, gemini, guard, use_gemini, single=False):
+    """畫一張成品。預設兩段式；第 1 步的結果暫存，第 2 步被擋下來時下一輪接著做。"""
+    if single:
+        images_in, prompt = inputs_for(item, ref)
+        return draw_step(item, images_in, prompt, gemini, guard, use_gemini)
+    cache = ART / "_stage1" / f"{item['key']}.jpg"
+    cache.parent.mkdir(exist_ok=True)
+    if not (cache.exists() and time.time() - cache.stat().st_mtime < 6 * 3600):
+        image, engine, outcome = draw_step(item, [str(ref)], prompt_step1(item), gemini, guard, use_gemini, "（第 1 步：人物轉卡通）")
+        if not image:
+            return image, engine, outcome
+        Image.open(image).convert("RGB").save(cache, quality=92)
+    with_product = bool(EQUIP_NOTE.search(note_text(item["note"])))
+    images_in = [str(cache)]
+    product = next((p for p in spec_of(item).get("reference_full") or [] if Path(p).exists()), None) if with_product else None
+    if product:
+        images_in.append(product)
+    image, engine, outcome = draw_step(item, images_in, prompt_step2(item, bool(product)), gemini, guard, use_gemini, "（第 2 步：轉成寫實）")
+    if image:
+        cache.unlink(missing_ok=True)
+    return image, engine, outcome
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
@@ -338,6 +398,7 @@ def main():
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
     ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
+    ap.add_argument("--single", action="store_true", help="用舊的單段式生圖（預設兩段式）")
     ap.add_argument("--max", type=int, default=3, help="一輪最多做幾張就先寫進網站（預設 3）")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
@@ -376,7 +437,7 @@ def main():
                 image = image if image.exists() else None
             else:
                 ref = MASKED / f"{it['base']}.jpg"
-                image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only)
+                image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only, a.single)
                 if outcome == "wait":
                     continue
                 if image and not a.no_judge:
@@ -384,7 +445,7 @@ def main():
                     if not ok:                      # 只重畫一次，第二張直接給使用者審核
                         print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
                         again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
-                        second, _, _ = draw(again, ref, gemini, guard, not a.codex_only)
+                        second, _, _ = draw(again, ref, gemini, guard, not a.codex_only, a.single)
                         image = second or image
             if not image:
                 print(f"{it['key']}：沒有拿到圖，跳過")
