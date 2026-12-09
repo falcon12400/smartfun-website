@@ -22,6 +22,7 @@ UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修
 UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
 MAINTAINER = "claude:聰明動教具網站"
 HUB_CLI = "D:/VSCode/local-hub/src/cli.mjs"
+ART_DIR = Path("D:/Document/聰明動/網頁/AI重繪")
 
 
 # ---------- 額度 ----------
@@ -275,7 +276,7 @@ def _verdict(text):
 
 
 def _ask_agy(prompt, images):
-    body = {"task": "general", "model": "fast", "prompt": prompt, "images": [str(i) for i in images],
+    body = {"task": "general", "model": "fast", "prompt": prompt, "images": allowed_images(images, ART_DIR),
             "caller": "smartfun-redo", "timeoutSeconds": 90}
     req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json", "X-Requested-With": "local-hub",
@@ -287,6 +288,21 @@ def _ask_agy(prompt, images):
 # ---------- agy 生圖（第二層）----------
 AGY_SHORT = 30 * 60         # 503／額度不足：短冷卻後再試
 AGY_LIMIT = 2               # 連續幾次沒圖就冷卻 1 小時
+
+
+def allowed_images(images, art):
+    """平台臨時推論只讀 AI重繪 底下的圖：不在裡面的（例如雲端硬碟的成品）先複製一份到 _agy/_in。"""
+    root, out = Path(art).resolve(), []
+    for i in images:
+        p = Path(i).resolve()
+        if root in p.parents:
+            out.append(str(p))
+            continue
+        dst = root / "_agy" / "_in" / f"{abs(hash(str(p))) % 10**8}_{p.name}"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, dst)
+        out.append(str(dst))
+    return out
 
 
 def agy_image_block(quota=None, now=None):
@@ -340,7 +356,7 @@ class AgyImage:
         out.parent.mkdir(exist_ok=True)
         ask = ("請呼叫你的 image-generator 工具生成「一張」圖：先讀附圖當參考，依下列需求生圖，存成這個絕對路徑：" + str(out) + "\n"
                "完成後只回覆該檔案路徑；拿到子代理產生的圖後請複製到上面的路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
-        body = {"task": "general", "model": "smart", "prompt": ask, "images": [str(i) for i in images],
+        body = {"task": "general", "model": "smart", "prompt": ask, "images": allowed_images(images, self.art),
                 "caller": "smartfun-redo", "timeoutSeconds": 280}
         req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
                                      headers={"Content-Type": "application/json", "X-Requested-With": "local-hub",
