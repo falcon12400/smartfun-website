@@ -332,6 +332,7 @@ def main():
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
     ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
+    ap.add_argument("--max", type=int, default=3, help="一輪最多做幾張就先寫進網站（預設 3）")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
     breaker, gemini = Breaker(ART), Gemini(ART)
@@ -356,6 +357,7 @@ def main():
         return
     todo_now = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
     guard = not (a.source or a.ignore_quota)
+    todo_now.sort(key=lambda it: not it["fid"])          # 使用者按「重生」的先做，再做還沒有圖的關卡
     if a.list or not todo_now:
         return
     done, stop = [], ""
@@ -389,6 +391,8 @@ def main():
                 continue
             breaker.state["streak"] = 0
             done.append((it, upload(it, image)))
+            if len(done) >= a.max:
+                break                                       # 先寫進網站讓使用者看得到，剩下的下一輪接著做
         if done:
             written = publish(done)
             for it, _ in done:
