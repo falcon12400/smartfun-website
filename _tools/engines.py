@@ -16,6 +16,7 @@ GEMINI_SRC = Path("D:/VSCode/gemini-web-automation/src")   # platform_runner.py�
 QUOTA_WINDOWS = (("primary", "5 小時額度", 85, 30), ("secondary", "每週額度", 85, 240))
 GEMINI_LIMIT = 2            # 連續幾次拿不到圖就冷卻
 GEMINI_COOLDOWN = 60 * 60   # 冷卻秒數，之後再試一次
+GEMINI_SHORT = 10 * 60      # 還沒送出就卡住（畫面沒準備好）只休息這麼久
 UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修腳本
 UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
 MAINTAINER = "claude:聰明動教具網站"
@@ -145,7 +146,7 @@ class Gemini:
             self.state["skip"][sig] = GEMINI_LIMIT if status == "uncertain" else self.state["skip"].get(sig, 0) + 1
         self.state["streak"] += 1
         if self.state["streak"] >= GEMINI_LIMIT:
-            self.state["until"] = time.time() + GEMINI_COOLDOWN
+            self.state["until"] = time.time() + (GEMINI_SHORT if status == "paused" else GEMINI_COOLDOWN)
             self.state["streak"] = GEMINI_LIMIT - 1   # 冷卻完試一次，再失敗就繼續冷卻
         self.save()
 

@@ -45,6 +45,9 @@ COMMON = """請用內建生圖工具生成「一張」圖，不要寫程式、�
 動作、人數、人與教具的相對位置忠實附圖；教具形狀、層數忠實附圖，不多畫其他器材；人物與教具完整入鏡。"""
 
 
+CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
+
+
 class Quota(Exception):
     pass
 
@@ -308,7 +311,7 @@ def draw(item, ref, gemini, guard, use_gemini):
         why = gemini.unavailable(sig)
         if not why:
             return None, "gemini", "wait"
-    hold = quota_block(quota_limits()) if guard else ""
+    hold = "這一輪已回報額度用完" if CODEX_OUT else (quota_block(quota_limits()) if guard else "")
     if hold:
         print(f"⏳ {item['key']}：{why}；Codex 額度保護：{hold}。先略過。")
         return None, "", "wait"
@@ -319,7 +322,8 @@ def draw(item, ref, gemini, guard, use_gemini):
         image = None
     except Quota as q:
         print(f"Codex 額度用完（{q}）")
-        return None, "codex", "wait" if quota_limits() else "quota"
+        CODEX_OUT.append(str(q))
+        return None, "codex", "wait"
     if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
         record_unknown(ART, {"at": time.strftime("%m-%d %H:%M"), "item": item["key"], "status": "codex", "reason": "Codex 沒有產出圖片，原因不明", "llm": "", "recovered": False, "url": ""})
     return image, "codex", "ok" if image else "failed"
@@ -375,9 +379,6 @@ def main():
                 image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only)
                 if outcome == "wait":
                     continue
-                if outcome == "quota":
-                    stop = "Codex 額度用完"
-                    break
                 if image and not a.no_judge:
                     ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
                     if not ok:                      # 只重畫一次，第二張直接給使用者審核
