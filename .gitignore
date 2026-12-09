@@ -4,3 +4,5 @@ _t.html
 */_t.html
 .claude/
 firebase-debug.log
+__pycache__/
+*.pyc
