@@ -571,9 +571,13 @@
           // 換封面：這個器材的原圖（商品照）與歷次繪製封面排最上面，方便比對（檔名 封面_<器材>_商品照／_vNN）
           let covers = "";
           if (opts.coverFor) {
-            const list = [...new Map([...Drive.nodes.values()].flatMap(n => n.files || []).filter(f => f.name.startsWith(`封面_${opts.coverFor}_`)).map(f => [f.id, f])).values()];
+            const cur = parsePhoto(productOf(opts.coverFor).cover || "")?.drive || "";
+            const listed = Object.entries(Store.data.coverList?.[opts.coverFor] || {}).map(([fid, name]) => ({ id: fid, name }));   // 剛換上、照片清單還沒收到的版本
+            const all = new Map([...Drive.nodes.values()].flatMap(n => n.files || []).filter(f => f.name.startsWith(`封面_${opts.coverFor}_`)).concat(listed).map(f => [f.id, f]));
+            if (cur && !all.has(cur)) all.set(cur, { id: cur, name: "目前封面" });
+            const list = [...all.values()];
             const ver = f => f.name.includes("商品照") ? 1e9 : +((f.name.match(/_v(\d+)/) || [])[1] || 0);
-            const tag = f => f.name.includes("商品照") ? "原圖（商品照）" : `繪製 第 ${ver(f)} 版`;
+            const tag = f => (f.name.includes("商品照") ? "原圖（商品照）" : ver(f) ? `繪製 第 ${ver(f)} 版` : "繪製") + (f.id === cur ? "・目前使用" : "");
             list.sort((a, b) => ver(b) - ver(a));   // 原圖第一格，接著新版到舊版
             if (list.length) covers = `<h4 class="ed-gh cur">這個器材的封面（原圖和繪製）</h4><div class="ed-thumbs ed-covers">${list.map(f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id, 600))}" alt="${esc(tag(f))}" loading="lazy"><i>✓</i></span><em>${esc(tag(f))}</em></button>`).join("")}</div>`;
           }

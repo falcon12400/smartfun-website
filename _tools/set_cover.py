@@ -47,6 +47,9 @@ def main():
         update = Path(tmp) / "update.json"
         update.write_text(json.dumps({"image": THUMB.format(fid)}), encoding="utf-8")
         firebase("database:update", f"/smartfunTest/equipment/{a.equipment}", str(update), "--force")
+        listed = Path(tmp) / "covers.json"          # 編輯頁「換封面」靠這份清單，不用等照片清單發布
+        listed.write_text(json.dumps({fid: name}, ensure_ascii=False), encoding="utf-8")
+        firebase("database:update", f"/smartfunTest/coverList/{a.equipment}", str(listed), "--force")
     if database()["equipment"][a.equipment].get("image") != THUMB.format(fid):
         raise SystemExit("資料庫沒有寫進去，請再試一次。")
     print(f"{eq['name']} 封面已換好。重新整理網頁就看得到（開著的編輯頁要先重新整理，避免蓋回舊封面）。")

@@ -58,13 +58,13 @@
       const { get, ref } = this.api;
       const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 20000))]);
       const v = snap.val() || {};
-      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, photoStatus: v.photoStatus || {}, noteQuick: Object.values(v.noteQuick || {}), seeded: v.seeded === true };
+      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, photoStatus: v.photoStatus || {}, noteQuick: Object.values(v.noteQuick || {}), coverList: v.coverList || {}, seeded: v.seeded === true };
     },
 
     // 資料庫內容 → 編輯資料（記憶體內）
     applyRemote() {
       const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
-      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus }; S.noteQuick = [...this.remote.noteQuick];
+      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus }; S.noteQuick = [...this.remote.noteQuick]; S.coverList = this.remote.coverList;
       Object.entries(eq).forEach(([id, e]) => {
         const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
         const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
