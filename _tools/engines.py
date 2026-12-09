@@ -356,6 +356,16 @@ class AgyImage:
             return f"agy 生圖冷卻中（{int((self.state['until'] - now) // 60) + 1} 分鐘後再試）"
         return agy_image_block(None, now)
 
+    def platform_down(self, retry_after, why=""):
+        """平台重啟中：只短暫等待（不算 agy 失敗、不累計連續失敗）。"""
+        try:
+            wait = min(max(int(retry_after), 30), 600)
+        except (TypeError, ValueError):
+            wait = 180
+        self.state["until"] = time.time() + wait
+        self.save()
+        return None, f"平台重啟中，{wait} 秒後再試{('：' + why) if why else ''}"
+
     def generate(self, key, images, prompt):
         """回傳 (圖片路徑或 None, 原因)。不寫 _redo.paused；失敗只冷卻。"""
         out = self.art / "_agy" / f"{key}-{time.strftime('%H%M%S')}.png"
@@ -373,6 +383,10 @@ class AgyImage:
                 text = json.load(r).get("text", "")
         except urllib.error.HTTPError as ex:
             text = f"HTTP {ex.code} " + ex.read().decode("utf-8", "replace")[:300]
+            if ex.code == 503 and ex.headers.get("Retry-After") and not re.search(r"capacity", text, re.I):
+                return self.platform_down(ex.headers.get("Retry-After"))      # 平台代收者回的「重啟中」，不是 agy 容量不足
+        except urllib.error.URLError as ex:
+            return self.platform_down(None, str(ex.reason))                     # 連不上平台（重啟中）
         except (OSError, ValueError) as ex:
             text = f"呼叫失敗：{ex}"
         if not out.exists():                         # image-generator 子代理一律存在 brain 資料夾：從回覆裡找實際存在的圖檔，複製過來
