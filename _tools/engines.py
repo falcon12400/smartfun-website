@@ -20,6 +20,8 @@ GEMINI_SRC = Path("D:/VSCode/gemini-web-automation/src")   # platform_runner.py�
 QUOTA_WINDOWS = (("primary", "5 小時額度", 85, 30), ("secondary", "每週額度", 85, 240))
 GEMINI_LIMIT = 2            # 連續幾次拿不到圖就冷卻
 GEMINI_COOLDOWN = 60 * 60   # 冷卻秒數，之後再試一次
+WEB_WAIT = 10 * 60          # 網頁版生圖遇到平台暫時不可用時，最多原地退避等多久
+WEB_SLEEP = time.sleep      # 測試時換成假的
 GEMINI_SHORT = 10 * 60      # 還沒送出就卡住（畫面沒準備好）只休息這麼久
 UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修腳本
 UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
@@ -191,17 +193,34 @@ class Gemini:
                "keepOpenOnFailure": False}
 
         def run(payload, download_only):
-            with tempfile.TemporaryDirectory() as tmp:
-                job_file = Path(tmp) / "job.json"
-                job_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-                return platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200, provider=self.provider)
+            """送一次平台工作。連不到平台／平台暫時不可用（結果標 transient）就退避等待，用同一個 clientRequestId 重送
+            （平台依編號辨識重複，不會多生一張）；等太久就把 transient 結果交回去，由下面當成「平台暫時不可用」處理。"""
+            rid = f"smartfun-{self.provider}-{name}{'-dl' if download_only else ''}"[:120]
+            delay, waited = resilient.BACKOFF_START, 0
+            while True:
+                with tempfile.TemporaryDirectory() as tmp:
+                    job_file = Path(tmp) / "job.json"
+                    job_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+                    try:
+                        result = platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200,
+                                                     provider=self.provider, client_request_id=rid)
+                    except (OSError, SystemExit) as error:
+                        result = {"status": "paused", "transient": True, "reason": f"平台連不上：{type(error).__name__}"}
+                if not result.get("transient") or waited + delay > WEB_WAIT:
+                    return result
+                resilient._note({"event": "wait", "request": rid, "retry_in": delay, "reason": str(result.get("reason", ""))[:80]})
+                WEB_SLEEP(delay)
+                waited += delay
+                delay = min(delay * 2, resilient.BACKOFF_MAX)
 
         try:
             result = run(job, False)
-        except (OSError, SystemExit) as error:      # 連不到平台（重啟中）：不當成這張的錯，也不讓整支程式掛掉；等 3 分鐘再試
+        except Exception as error:
+            result = {"status": "paused", "transient": True, "reason": f"{type(error).__name__}：{error}"}
+        if result.get("transient"):                 # 等了一輪平台還是不可用：不是這張的錯，引擎先休息 3 分鐘
             self.state["until"] = time.time() + 180
             self.save()
-            return "paused", None, f"平台連不上（可能重啟中）：{type(error).__name__}"
+            return "paused", None, f"平台暫時不可用：{str(result.get('reason', ''))[:150]}"
         status, reason = result["status"], str(result.get("reason", ""))[:200]
         if status == "ok" and output.exists():
             return "ok", output, reason

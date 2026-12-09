@@ -97,6 +97,41 @@ def test_agy_waits_through_platform_restart():
     assert img and img.exists() and state["n"] == 3 and a.state["streak"] == 0, (img, why, state)
 
 
+def test_web_engine_waits_with_same_request_id():
+    """網頁版生圖：平台暫時不可用（transient）時退避等待、同一個 clientRequestId 重送，成功後不算失敗。"""
+    import tempfile, json as j
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import engines
+    tmp = Path(tempfile.mkdtemp())
+    ids, sleeps = [], []
+
+    def fake_run(job_file, result_file, execute, prepare, download_only, wait, provider="gemini", client_request_id=None, owner=None):
+        ids.append((provider, client_request_id))
+        job = j.loads(Path(job_file).read_text(encoding="utf-8"))
+        if len(ids) <= 2:
+            return {"status": "uncertain", "transient": True, "reason": "平台暫時不可用（HTTP 503）"}
+        Path(job["outputPath"]).write_bytes(b"x" * 100)
+        return {"status": "ok", "reason": ""}
+    sys.modules["platform_runner"] = type(sys)("platform_runner")
+    sys.modules["platform_runner"].run = fake_run
+    engines.WEB_SLEEP = sleeps.append
+    for cls, prov in ((engines.Gemini, "gemini"), (engines.ChatGPT, "chatgpt")):
+        ids.clear(); sleeps.clear()
+        g = cls(tmp)
+        status, img, why = g.generate("a", [], "p")
+        assert status == "ok" and img.exists(), (status, why)
+        assert len(ids) == 3 and len({i[1] for i in ids}) == 1 and ids[0][0] == prov, ids      # 同一個編號
+        assert sleeps == [5, 10], sleeps
+        assert g.state["until"] == 0 and g.state["streak"] == 0, g.state
+    # 等太久：不算失敗，引擎休息 3 分鐘
+    engines.WEB_WAIT = 12
+    fake_run2 = lambda *a, **k: {"status": "uncertain", "transient": True, "reason": "連不上"}
+    sys.modules["platform_runner"].run = fake_run2
+    g = engines.Gemini(tmp)
+    status, img, why = g.generate("b", [], "p")
+    assert status == "paused" and img is None and g.state["streak"] == 0 and g.state["until"] > 0, (status, g.state)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     for n, f in list(globals().items()):
