@@ -104,10 +104,11 @@ def judge_order(quota, now=None):
 # ---------- Gemini 網頁版 ----------
 
 class Gemini:
-    """冷卻紀錄：AI重繪/_gemini_cooldown.json。"""
+    """網頁版生圖引擎（經平台瀏覽器工作）。冷卻紀錄：AI重繪/_<provider>_cooldown.json，各引擎獨立。"""
+    provider, label = "gemini", "Gemini"
 
     def __init__(self, art):
-        self.art, self.file = art, art / "_gemini_cooldown.json"
+        self.art, self.file = art, art / f"_{self.provider}_cooldown.json"
         try:
             self.state = json.loads(self.file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -130,9 +131,9 @@ class Gemini:
     def unavailable(self, sig="", now=None):
         now = time.time() if now is None else now
         if self.state["until"] > now:
-            return f"Gemini 冷卻中（{int((self.state['until'] - now) // 60) + 1} 分鐘後再試）"
+            return f"{self.label} 冷卻中（{int((self.state['until'] - now) // 60) + 1} 分鐘後再試）"
         if self.state["skip"].get(sig, 0) >= GEMINI_LIMIT:
-            return "這張 Gemini 已拒絕或結果不明，不再重送"
+            return f"這張 {self.label} 已拒絕或結果不明，不再重送"
         if not self.connected():
             return "平台瀏覽器沒有連上 Chrome"
         return ""
@@ -179,7 +180,7 @@ class Gemini:
         if str(GEMINI_SRC) not in sys.path:
             sys.path.insert(0, str(GEMINI_SRC))
         import platform_runner
-        folder = self.art / "_gemini"
+        folder = self.art / f"_{self.provider}"
         folder.mkdir(parents=True, exist_ok=True)
         name = f"redo-{aid}-{time.strftime('%Y%m%d-%H%M%S')}"
         output = folder / f"{name}.jpg"
@@ -190,7 +191,7 @@ class Gemini:
             with tempfile.TemporaryDirectory() as tmp:
                 job_file = Path(tmp) / "job.json"
                 job_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-                return platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200)
+                return platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200, provider=self.provider)
 
         result = run(job, False)
         status, reason = result["status"], str(result.get("reason", ""))[:200]
@@ -202,7 +203,7 @@ class Gemini:
         verdict = ask_page_verdict(self.art, seen) if seen else ""
         url = result.get("conversationUrl") or ""
         recovered = False
-        if (result.get("generatedNotDownloaded") or verdict == "generated") and "/app/" in url:
+        if (result.get("generatedNotDownloaded") or verdict == "generated") and ("/app/" in url or "/c/" in url):
             again = run({**job, "conversationUrl": url}, True)   # 只下載，不重送提示詞
             recovered = again["status"] == "ok" and output.exists()
         record_unknown(self.art, {"at": time.strftime("%m-%d %H:%M"), "item": aid, "status": status, "reason": reason,
@@ -212,6 +213,11 @@ class Gemini:
         if verdict == "refused":
             return "failed", None, f"LLM 判斷是拒絕：{reason}"
         return ("uncertain" if status == "ok" else status), None, f"未知：{reason}"
+
+
+class ChatGPT(Gemini):
+    """ChatGPT 網頁版：和 Gemini 共用瀏覽器佇列，但冷卻紀錄完全獨立（_chatgpt_cooldown.json）。"""
+    provider, label = "chatgpt", "ChatGPT"
 
 
 # ---------- 未知結果 ----------

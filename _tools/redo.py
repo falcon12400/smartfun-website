@@ -27,7 +27,8 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engines import QUOTA_WINDOWS, AgyImage, Gemini, all_quota, judge, quota_block, record_unknown
+from claims import Claims, file_lock
+from engines import QUOTA_WINDOWS, AgyImage, ChatGPT, Gemini, all_quota, judge, quota_block, record_unknown
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
@@ -67,7 +68,8 @@ PART_TEXT = {"background": "背景（牆面、地板與背景擺設）", "people
 FLOW_NAME = {"A": "A 純白去背", "B": "B 保透視換背景", "AB": "A、B 各生一張"}
 EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條紋|直角|三角|商品照")   # 備註在講教具長相時，第 2 步才附商品照
 
-AGY = None          # 第二層 agy 生圖（main 建立；--no-agy 或單元測試時為 None）
+ENGINES = ["gemini", "chatgpt", "agy", "codex"]   # 四個獨立生圖引擎，各有各的冷卻與額度，平行運作
+SLEEP = time.sleep   # 測試時換成假的
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
 
@@ -83,14 +85,24 @@ def quota_limits():
 
 
 class Breaker:
-    """失敗紀錄與暫停檔。"""
+    """失敗紀錄與暫停檔。各 worker 共用 fails（每次寫入前加鎖重讀），連續失敗 streak 與暫停檔依引擎分開。
+    _redo.paused＝全部暫停（使用者／維護者手動，也相容舊版）；_redo.<引擎>.paused＝該引擎自己熔斷。"""
 
-    def __init__(self, folder):
-        self.state_file, self.paused_file = folder / "_redo.state.json", folder / "_redo.paused"
+    def __init__(self, folder, engine=""):
+        self.folder, self.engine = folder, engine
+        self.state_file, self.lock = folder / "_redo.state.json", folder / "_redo.state.lock"
+        self.global_paused = folder / "_redo.paused"
+        self.paused_file = folder / (f"_redo.{engine}.paused" if engine else "_redo.paused")
+        self.load()
+
+    def load(self):
         try:
             self.state = json.loads(self.state_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            self.state = {"fails": {}, "streak": 0}
+            self.state = {}
+        self.state.setdefault("fails", {})
+        if not isinstance(self.state.get("streak"), dict):
+            self.state["streak"] = {}
 
     @staticmethod
     def sig(item):
@@ -99,44 +111,58 @@ class Breaker:
     def save(self):
         self.state_file.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
 
+    def update(self, change):
+        with file_lock(self.lock):
+            self.load()
+            change(self.state)
+            self.save()
+
     def reset(self):
-        self.state = {"fails": {}, "streak": 0}
+        self.state = {"fails": {}, "streak": {}}
         self.state_file.unlink(missing_ok=True)
-        self.paused_file.unlink(missing_ok=True)
+        for f in self.folder.glob("_redo*.paused"):
+            f.unlink(missing_ok=True)
 
     def paused(self, items):
         """還在暫停就回傳原因；出現暫停時沒有的新項目就解除。"""
-        if not self.paused_file.exists():
-            return ""
-        info = json.loads(self.paused_file.read_text(encoding="utf-8"))
-        if any(self.sig(it) not in info["items"] for it in items):
-            self.paused_file.unlink()
-            self.state["streak"] = 0
-            self.save()
-            print("有新的待重生項目，解除暫停。")
-            return ""
-        return f"{info['at']} {info['reason']}"
+        for f in (self.global_paused, self.paused_file):
+            if not f.exists():
+                continue
+            info = json.loads(f.read_text(encoding="utf-8"))
+            if any(self.sig(it) not in info["items"] for it in items):
+                f.unlink(missing_ok=True)
+                self.update(lambda s: s["streak"].pop(self.engine, None))
+                print("有新的待重生項目，解除暫停。")
+                continue
+            return f"{info['at']} {info['reason']}"
+        return ""
 
     def pause(self, reason, items):
         info = {"at": time.strftime("%Y-%m-%d %H:%M"), "reason": reason, "items": [self.sig(it) for it in items]}
         self.paused_file.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"⏸ 已暫停：{reason}（解除：py -3 _tools/redo.py --resume，或有新的待重生項目時自動解除）")
+        print(f"⏸ 已暫停（{self.engine or '全部'}）：{reason}（解除：py -3 _tools/redo.py --resume，或有新的待重生項目時自動解除）")
 
     def blocked(self, item):
+        self.load()
         return self.state["fails"].get(self.sig(item), 0) >= LIMIT
 
     def failed(self, item):
-        """記一次失敗；回傳是否該整個暫停。"""
-        key = self.sig(item)
-        self.state["fails"][key] = self.state["fails"].get(key, 0) + 1
-        self.state["streak"] += 1
-        self.save()
-        return self.state["streak"] >= LIMIT
+        """記一次失敗；回傳這個引擎是否該整個暫停。"""
+        key, eng = self.sig(item), self.engine
+
+        def change(s):
+            s["fails"][key] = s["fails"].get(key, 0) + 1
+            s["streak"][eng] = s["streak"].get(eng, 0) + 1
+        self.update(change)
+        return self.state["streak"].get(eng, 0) >= LIMIT
 
     def succeeded(self, item):
-        self.state["fails"].pop(self.sig(item), None)
-        self.state["streak"] = 0
-        self.save()
+        key, eng = self.sig(item), self.engine
+
+        def change(s):
+            s["fails"].pop(key, None)
+            s["streak"][eng] = 0
+        self.update(change)
 
 
 def firebase(*args):
@@ -305,6 +331,12 @@ def upload(item, image, tag="codex"):
 
 
 def publish(done):
+    """多個 worker 同時畫完時一個一個寫（_publish.lock），避免同時改清單／資料庫／git。"""
+    with file_lock(ART / "_publish.lock", timeout=1800, stale=1500):
+        return _publish(done)
+
+
+def _publish(done):
     """done: [(item, 新檔名)]。更新清單、換照片、確認寫進去了。"""
     subprocess.run([sys.executable, str(ROOT / "_tools/drive_manifest.py"), "--wait", "600"], check=False)
     files = drive_files()
@@ -350,89 +382,262 @@ def publish(done):
     return written
 
 
-def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
-    agy = AGY
-    """選引擎畫一步。回傳 (圖片或 None, 引擎, 狀況)；狀況：ok｜wait（下次再說）｜failed（算一次失敗）。"""
-    sig = Breaker.sig(item)
-    why = gemini.unavailable(sig) if use_gemini else "這次不用 Gemini"
-    if not why:
-        print(f"生圖 {item['key']}{tag}（Gemini）…", flush=True)
-        status, image, reason = gemini.generate(item["aid"], images_in, prompt)
+class Engine:
+    """引擎共同介面。step 回傳 (圖片或 None, 狀況)；狀況：ok｜wait（引擎本身不能用／結果未知，不算這張的錯）｜failed（算這張一次失敗）。"""
+    name = ""
+
+    def unavailable(self, sig=""):
+        return ""
+
+
+class WebEngine(Engine):
+    """Gemini／ChatGPT 網頁版。"""
+
+    def __init__(self, impl):
+        self.impl, self.name = impl, impl.provider
+
+    def unavailable(self, sig=""):
+        return self.impl.unavailable(sig)
+
+    def step(self, item, images_in, prompt):
+        sig = Breaker.sig(item)
+        status, image, reason = self.impl.generate(item["aid"], images_in, prompt)
         if status == "ok":
-            gemini.succeeded(sig)
-            return image, "gemini", "ok"
-        print(f"{item['key']}：Gemini 沒有拿到圖（{status}）{reason}")
-        gemini.failed(sig, status, reason)
-        why = gemini.unavailable(sig)
-        if not why:
-            return None, "gemini", "wait"
-    if agy is not None and not (agy_why := agy.unavailable()):       # 第二層：agy 生圖（有自己的額度保護與短冷卻）
-        print(f"生圖 {item['key']}{tag}（agy 生圖；{why}）…", flush=True)
-        image, reason = agy.generate(item["key"], images_in, prompt)
+            self.impl.succeeded(sig)
+            return image, "ok"
+        print(f"{item['key']}：{self.impl.label} 沒有拿到圖（{status}）{reason}")
+        self.impl.failed(sig, status, reason)
+        if status != "failed" or self.impl.unavailable(""):     # 結果未知、或失敗讓整個引擎進冷卻（額度用完）＝不是這張的錯
+            return None, "wait"
+        return None, "failed"
+
+
+class AgyEngine(Engine):
+    name = "agy"
+
+    def __init__(self, art):
+        self.impl = AgyImage(art)
+
+    def unavailable(self, sig=""):
+        self.impl = AgyImage(self.impl.art)             # 重讀冷卻檔
+        return self.impl.unavailable()
+
+    def step(self, item, images_in, prompt):
+        image, reason = self.impl.generate(item["key"], images_in, prompt)
         if image:
-            return image, "agy", "ok"
+            return image, "ok"
         print(f"{item['key']}：agy 沒有拿到圖：{reason}")
-    elif agy is not None:
-        print(f"{item['key']}：略過 agy 生圖（{agy_why}）")
-    hold = "這一輪已回報額度用完" if CODEX_OUT else (quota_block(quota_limits()) if guard else "")
-    if hold:
-        print(f"⏳ {item['key']}：{why}；Codex 額度保護：{hold}。先略過。")
-        return None, "", "wait"
-    print(f"生圖 {item['key']}{tag}（Codex；{why}）…", flush=True)
-    try:
-        image = generate(images_in, prompt)
-    except subprocess.TimeoutExpired:
-        image = None
-    except Quota as q:
-        print(f"Codex 額度用完（{q}）")
-        CODEX_OUT.append(str(q))
-        return None, "codex", "wait"
-    if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
-        record_unknown(ART, {"at": time.strftime("%m-%d %H:%M"), "item": item["key"], "status": "codex", "reason": "Codex 沒有產出圖片，原因不明", "llm": "", "recovered": False, "url": ""})
-    return image, "codex", "ok" if image else "failed"
+        return None, "wait" if self.impl.state["until"] > time.time() else "failed"
+
+
+class CodexEngine(Engine):
+    name = "codex"
+
+    def __init__(self, guard):
+        self.guard = guard
+
+    def unavailable(self, sig=""):
+        if CODEX_OUT:
+            return "Codex 額度已回報用完"
+        hold = quota_block(quota_limits()) if self.guard else ""
+        return f"Codex 額度保護：{hold}" if hold else ""
+
+    def step(self, item, images_in, prompt):
+        try:
+            image = generate(images_in, prompt)
+        except subprocess.TimeoutExpired:
+            image = None
+        except Quota as q:
+            print(f"Codex 額度用完（{q}）")
+            CODEX_OUT.append(str(q))
+            return None, "wait"
+        if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
+            record_unknown(ART, {"at": time.strftime("%m-%d %H:%M"), "item": item["key"], "status": "codex", "reason": "Codex 沒有產出圖片，原因不明", "llm": "", "recovered": False, "url": ""})
+        return image, "ok" if image else "failed"
+
+
+def make_engine(name, guard=True):
+    if name == "gemini":
+        return WebEngine(Gemini(ART))
+    if name == "chatgpt":
+        return WebEngine(ChatGPT(ART))
+    if name == "agy":
+        return AgyEngine(ART)
+    if name == "codex":
+        return CodexEngine(guard)
+    raise SystemExit(f"沒有這個引擎：{name}（可用：{'、'.join(ENGINES)}）")
 
 
 def product_of(item):
     return next((p for p in spec_of(item).get("reference_full") or [] if Path(p).exists()), None)
 
 
-def draw(item, ref, gemini, guard, use_gemini, single=False, flow="A"):
-    """畫一張成品。回傳 (圖片或 None, 引擎, 狀況)。每一步的結果暫存在 _stage1，被擋下來時下一輪接續。"""
+def draw(item, ref, eng, single=False, flow="A", claims=None):
+    """用指定引擎畫一張成品（多步驟）。回傳 (圖片或 None, 狀況)。
+    每一步的結果存在 _stage1，不分引擎：這個引擎中途被擋下來，別的引擎會從存好的步驟接著做。"""
     opts = item.get("opts") or {}
     parts = [x for x in opts.get("parts") or [] if x in PART_TEXT]
     current = item.get("current")
     if single:
         images_in, prompt = inputs_for(item, ref)
-        return draw_step(item, images_in, prompt, gemini, guard, use_gemini)
+        print(f"生圖 {item['key']}（{eng.name}）…", flush=True)
+        return eng.step(item, images_in, prompt)
     equip = bool(EQUIP_NOTE.search(note_text(item["note"])))
     product = product_of(item)
     if parts and current and Path(current).exists():          # 只改指定部分：以目前這張成品為底
         with_product = "equipment" in parts and bool(product)
         images_in = [str(current)] + ([product] if with_product else [])
-        return draw_step(item, images_in, prompt_parts(item, parts, with_product), gemini, guard, use_gemini, f"（只重繪{'、'.join(PART_TEXT[x] for x in parts)}）")
+        print(f"生圖 {item['key']}（{eng.name}；只重繪{'、'.join(PART_TEXT[x] for x in parts)}）…", flush=True)
+        return eng.step(item, images_in, prompt_parts(item, parts, with_product))
     steps = [(STEP_A1, False), (STEP_A2, True)] if flow == "A" else [(STEP_B1, False), (STEP_B2, True), (STEP_B3, False)]
     folder = ART / "_stage1"
     folder.mkdir(exist_ok=True)
     cache = lambda n: folder / f"{item['key']}_{flow}{n}.jpg"
     fresh = lambda f: f.exists() and time.time() - f.stat().st_mtime < 6 * 3600
-    start = max([n for n in range(1, len(steps) + 1) if fresh(cache(n))], default=0)
-    image, engine, outcome = None, "", "ok"
+    start = max([n for n in range(1, len(steps)) if fresh(cache(n))], default=0)
+    image, outcome = None, "ok"
     for n in range(start, len(steps)):
         text, wants_product = steps[n]
         images_in = [str(ref)] if n == 0 else [str(cache(n))]
         if wants_product and equip and product:                # 備註在講教具長相：附商品照與規格
             images_in.append(product)
-        image, engine, outcome = draw_step(item, images_in, prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()),
-                                           gemini, guard, use_gemini, f"（{FLOW_NAME[flow]} 第 {n + 1}/{len(steps)} 步）")
+        print(f"生圖 {item['key']}（{eng.name}；{FLOW_NAME[flow]} 第 {n + 1}/{len(steps)} 步）…", flush=True)
+        image, outcome = eng.step(item, images_in, prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()))
         if not image:
-            return image, engine, outcome
+            return None, outcome
         if n + 1 < len(steps):
             Image.open(image).convert("RGB").save(cache(n + 1), quality=92)
-    if start == len(steps):                                   # 全部暫存好了（上次只差上傳）
-        image = cache(start)
-    for n in range(1, len(steps) + 1):
+        if claims:
+            claims.refresh(item["key"], eng.name)
+    for n in range(1, len(steps)):
         cache(n).unlink(missing_ok=True)
-    return image, engine, outcome
+    return image, outcome
+
+
+def flows_for(item, a):
+    flow = a.flow or (item.get("opts") or {}).get("flow") or item.get("flow") or "A"
+    if (item.get("opts") or {}).get("parts"):
+        flow = "A"                                  # 只重繪部分時流程不影響
+    return ["A", "B"] if flow == "AB" else [flow], flow
+
+
+def make_images(it, eng, a, claims):
+    """畫出這張的成品。回傳 ([(圖, 標籤)], 狀況)。"""
+    if a.source:
+        image = Path(a.source) / f"{it['key']}.png"
+        return ([(image, "codex")] if image.exists() else []), "ok"
+    ref = MASKED / f"{it['base']}.jpg"
+    flows, flow = flows_for(it, a)
+    made, outcome = [], "ok"
+    for fl in flows:
+        image, outcome = draw(it, ref, eng, a.single, fl, claims)
+        if outcome == "wait":
+            break
+        if image and not a.no_judge:
+            ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
+            if not ok:                              # 只重畫一次，第二張直接給使用者審核
+                print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
+                again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
+                second, _ = draw(again, ref, eng, a.single, fl, claims)
+                image = second or image
+        if image:
+            made.append((image, fl if flow == "AB" else "codex"))
+    return made, outcome
+
+
+def pending(a, breaker, tried):
+    """最新的待重生清單（每次都重讀資料庫與雲端硬碟清單）。"""
+    items = todo(database(), drive_files(), set(a.only))
+    ready = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
+    ready.sort(key=lambda it: not it["fid"])        # 使用者按「重生」的先做，再做還沒有圖的關卡
+    return items, [it for it in ready if it["key"] not in tried]
+
+
+def run_worker(name, a):
+    """一個引擎一個 worker：重複「讀最新待辦 → 認領一張 → 畫 → 寫進網站 → 釋放」，直到沒有待辦。
+    引擎冷卻／額度用完時立刻釋放手上的圖，等冷卻結束再回來；已被別的引擎畫完或認領的圖不會重畫。"""
+    lock = ART / f"_redo.{name}.lock"
+    if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600:
+        print(f"[{name}] 另一個 worker 正在跑，略過（異常中斷過的話刪掉 AI重繪/_redo.{name}.lock）")
+        return
+    breaker, claims, eng = Breaker(ART, name), Claims(ART), make_engine(name, not (a.source or a.ignore_quota))
+    started, tried, finished = time.time(), set(), 0
+    lock.write_text(str(os.getpid()))
+    try:
+        while time.time() - started < a.lifetime:
+            lock.touch()
+            items, cand = pending(a, breaker, tried)
+            reason = breaker.paused(items)
+            if reason:
+                print(f"[{name}] ⏸ 暫停中：{reason}（解除：--resume）")
+                break
+            if not cand:
+                print(f"[{name}] 沒有待重生項目了")
+                break
+            why = eng.unavailable()
+            if why:
+                print(f"[{name}] 先不畫：{why}")
+                SLEEP(a.poll)
+                continue
+            picked = None
+            for it in cand:
+                if eng.unavailable(Breaker.sig(it)):    # 這個引擎對這張不再試（已拒絕／結果不明），留給別的引擎
+                    tried.add(it["key"])
+                    continue
+                if not claims.claim(it["key"], name):    # 別的引擎正在畫
+                    continue
+                if it["key"] not in {x["key"] for x in todo(database(), drive_files(), set(a.only))}:
+                    claims.release(it["key"], name)      # 認領前一刻剛被別家畫完：不重畫
+                    continue
+                picked = it
+                break
+            if not picked:
+                print(f"[{name}] 剩下的都有別的引擎在畫，稍後再看")
+                SLEEP(a.poll)
+                continue
+            it, done = picked, []
+            try:
+                made, outcome = make_images(it, eng, a, claims)
+                if not made:
+                    if outcome == "wait":                # 引擎擋住了：釋放，讓別的引擎接手（_stage1 存好的步驟會接續）
+                        tried.add(it["key"]) if eng.unavailable(Breaker.sig(it)) else None
+                        print(f"[{name}] {it['key']} 先放回去給別的引擎")
+                        continue
+                    print(f"[{name}] {it['key']}：沒有拿到圖")
+                    tried.add(it["key"])
+                    if breaker.failed(it):
+                        breaker.pause(f"{name} 連續 {LIMIT} 次沒有拿到圖（可能一直被拒絕）", items)
+                        break
+                    continue
+                breaker.update(lambda s: s["streak"].__setitem__(name, 0))
+                for k, (img, tag) in enumerate(made):
+                    done.append((it if k == 0 else {**it, "fid": None, "key": f"{it['key']}{tag}"}, upload(it, img, tag)))
+                written = publish(done)
+                for d, _ in done:
+                    if d in written:
+                        breaker.succeeded(d)
+                    elif breaker.failed(d):
+                        breaker.pause(f"{name}：圖畫好了但一直換不上（雲端硬碟或資料庫有問題）", items)
+                finished += 1
+            finally:
+                claims.release(it["key"], name)
+            if a.max and finished >= a.max:
+                break
+        print(f"[{name}] 結束，完成 {finished} 張")
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def launcher(a):
+    """排程的單一入口：同時啟動各可用引擎的 worker（獨立程序、獨立冷卻）並等它們結束。"""
+    names = [e for e in ENGINES if not (e == "agy" and a.no_agy) and not (a.codex_only and e != "codex")]
+    pass_args = ["--max", str(a.max), "--lifetime", str(a.lifetime), "--poll", str(a.poll)]
+    for flag, on in (("--ignore-quota", a.ignore_quota), ("--no-judge", a.no_judge), ("--single", a.single)):
+        pass_args += [flag] if on else []
+    pass_args += (["--only", *a.only] if a.only else []) + (["--from", a.source] if a.source else []) + (["--flow", a.flow] if a.flow else [])
+    procs = [subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--engine", e, *pass_args]) for e in names]
+    for p in procs:
+        p.wait()
 
 
 def main():
@@ -440,102 +645,40 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--from", dest="source")
-    ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄並解除暫停")
+    ap.add_argument("--resume", action="store_true", help="清掉失敗紀錄、冷卻、認領並解除暫停")
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
-    ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
-    ap.add_argument("--no-agy", action="store_true", help="不用 agy 生圖（第二層）")
+    ap.add_argument("--codex-only", action="store_true", help="只用 Codex（不啟動其他引擎）")
+    ap.add_argument("--no-agy", action="store_true", help="不啟動 agy 生圖")
+    ap.add_argument("--engine", choices=ENGINES, help="只跑這一個引擎（單獨測試用；沒指定就同時啟動所有可用引擎）")
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
     ap.add_argument("--single", action="store_true", help="用舊的單段式生圖")
     ap.add_argument("--flow", choices=["A", "B", "AB"], help="指定流程（沒指定就依審核頁的選擇，預設 A）")
-    ap.add_argument("--max", type=int, default=1, help="一輪最多做幾張就先寫進網站（預設 1）")
+    ap.add_argument("--max", type=int, default=0, help="每個 worker 最多畫幾張就收工（預設 0＝一直做到沒有待辦）")
+    ap.add_argument("--lifetime", type=int, default=3 * 3600, help="worker 最長活多久（秒），到了結束，由排程重新啟動")
+    ap.add_argument("--poll", type=int, default=60, help="引擎冷卻或等別人時，隔幾秒再看一次")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
-    breaker, gemini = Breaker(ART), Gemini(ART)
-    global AGY
-    AGY = None if (a.codex_only or a.no_agy) else AgyImage(ART)
     if a.resume:
-        breaker.reset()
-        gemini.reset()
-        print("已解除暫停、清掉失敗紀錄")
-    lock = ART / "_redo.lock"
-    if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600:
-        print("另一個重生工作正在跑，這次略過（異常中斷過的話刪掉 AI重繪/_redo.lock）")
+        Breaker(ART).reset()
+        for cls in (Gemini, ChatGPT):
+            cls(ART).reset()
+        for f in ("_agy_cooldown.json", "_claims.json", "_gemini_cooldown.json", "_chatgpt_cooldown.json"):
+            (ART / f).unlink(missing_ok=True)
+        print("已解除暫停、清掉失敗紀錄、冷卻與認領")
+    if a.list:
+        items = todo(database(), drive_files(), set(a.only))
+        breaker = Breaker(ART)
+        print(f"要重生 {len(items)} 張")
+        for it in items:
+            has = "" if a.source or (MASKED / f"{it['base']}.jpg").exists() else "（缺遮臉版，會跳過）"
+            if breaker.blocked(it):
+                has += "（已失敗多次，跳過；改重生說明或 --resume 才會再試）"
+            print(f"  {it['key']} {it['title']} {note_text(it['note'])[:40]}{has}  {Claims(ART).owner(it['key']) or ''}")
         return
-    items = todo(database(), drive_files(), set(a.only))
-    print(f"要重生 {len(items)} 張")
-    for it in items:
-        has = "" if a.source or (MASKED / f"{it['base']}.jpg").exists() else "（缺遮臉版，會跳過）"
-        if breaker.blocked(it):
-            has += "（已失敗多次，跳過；改重生說明或 --resume 才會再試）"
-        print(f"  {it['key']} {it['title']} {note_text(it['note'])[:40]}{has}")
-    reason = breaker.paused(items)
-    if reason:
-        print(f"⏸ 暫停中：{reason}（解除：--resume）")
-        return
-    todo_now = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
-    guard = not (a.source or a.ignore_quota)
-    todo_now.sort(key=lambda it: not it["fid"])          # 使用者按「重生」的先做，再做還沒有圖的關卡
-    if a.list or not todo_now:
-        return
-    done, stop = [], ""
-    lock.write_text(str(os.getpid()))
-    try:
-        for it in todo_now:
-            lock.touch()
-            if a.source:
-                image = Path(a.source) / f"{it['key']}.png"
-                image = image if image.exists() else None
-            else:
-                ref = MASKED / f"{it['base']}.jpg"
-                flow = a.flow or (it.get("opts") or {}).get("flow") or it.get("flow") or "A"
-                if (it.get("opts") or {}).get("parts"):
-                    flow = "A"                                  # 只重繪部分時流程不影響
-                made = []
-                for fl in (["A", "B"] if flow == "AB" else [flow]):
-                    image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only, a.single, fl)
-                    if outcome == "wait":
-                        break
-                    if image and not a.no_judge:
-                        ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
-                        if not ok:                              # 只重畫一次，第二張直接給使用者審核
-                            print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
-                            again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
-                            second, _, _ = draw(again, ref, gemini, guard, not a.codex_only, a.single, fl)
-                            image = second or image
-                    if image:
-                        made.append((image, fl if flow == "AB" else "codex"))
-                if not made:
-                    if outcome == "wait":
-                        continue
-                    image = None
-                else:
-                    image = made[0][0]
-            if not image:
-                print(f"{it['key']}：沒有拿到圖，跳過")
-                if breaker.failed(it):
-                    stop = f"連續 {LIMIT} 次沒有拿到圖（可能一直被拒絕）"
-                    break
-                continue
-            breaker.state["streak"] = 0
-            if a.source:
-                made = [(image, "codex")]
-            for k, (img, tag) in enumerate(made):
-                done.append((it if k == 0 else {**it, "fid": None, "key": f"{it['key']}{tag}"}, upload(it, img, tag)))
-            if len(done) >= a.max:
-                break                                       # 先寫進網站讓使用者看得到，剩下的下一輪接著做
-        if done:
-            written = publish(done)
-            for it, _ in done:
-                # 圖畫好了但沒換上也算失敗，否則排程會一直重畫、吃額度
-                if it in written:
-                    breaker.succeeded(it)
-                elif breaker.failed(it):
-                    stop = stop or "圖畫好了但一直換不上（雲端硬碟或資料庫有問題）"
-        print(f"完成 {len(done)}／{len(todo_now)} 張")
-        if stop:
-            breaker.pause(stop, items)
-    finally:
-        lock.unlink(missing_ok=True)
+    if a.engine:
+        run_worker(a.engine, a)
+    else:
+        launcher(a)
 
 
 if __name__ == "__main__":
