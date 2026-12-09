@@ -26,12 +26,15 @@ def file_lock(path, timeout=60, stale=600, poll=0.05):
             os.write(fd, str(os.getpid()).encode())
             os.close(fd)
             break
-        except FileExistsError:
+        except (FileExistsError, PermissionError):      # Windows 上剛 unlink 的瞬間偶發 PermissionError，一樣當作鎖檔競爭重試
             try:
                 if time.time() - path.stat().st_mtime > stale:
                     path.unlink()
                     continue
             except OSError:
+                if time.time() > end:
+                    raise LockTimeout(str(path))
+                time.sleep(poll)
                 continue
             if time.time() > end:
                 raise LockTimeout(str(path))
