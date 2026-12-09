@@ -27,7 +27,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engines import QUOTA_WINDOWS, Gemini, all_quota, judge, quota_block
+from engines import QUOTA_WINDOWS, Gemini, all_quota, judge, quota_block, record_unknown
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
@@ -320,6 +320,8 @@ def draw(item, ref, gemini, guard, use_gemini):
     except Quota as q:
         print(f"Codex 額度用完（{q}）")
         return None, "codex", "wait" if quota_limits() else "quota"
+    if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
+        record_unknown(ART, {"at": time.strftime("%m-%d %H:%M"), "item": item["key"], "status": "codex", "reason": "Codex 沒有產出圖片，原因不明", "llm": "", "recovered": False, "url": ""})
     return image, "codex", "ok" if image else "failed"
 
 

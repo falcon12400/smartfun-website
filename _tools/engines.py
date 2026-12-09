@@ -16,6 +16,10 @@ GEMINI_SRC = Path("D:/VSCode/gemini-web-automation/src")   # platform_runner.py�
 QUOTA_WINDOWS = (("primary", "5 小時額度", 85, 30), ("secondary", "每週額度", 85, 240))
 GEMINI_LIMIT = 2            # 連續幾次拿不到圖就冷卻
 GEMINI_COOLDOWN = 60 * 60   # 冷卻秒數，之後再試一次
+UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修腳本
+UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
+MAINTAINER = "claude:聰明動教具網站"
+HUB_CLI = "D:/VSCode/local-hub/src/cli.mjs"
 
 
 # ---------- 額度 ----------
@@ -146,7 +150,11 @@ class Gemini:
         self.save()
 
     def generate(self, aid, images, prompt):
-        """回傳 (狀態 ok|failed|uncertain|paused, 圖片路徑或 None, 原因)。"""
+        """回傳 (狀態 ok|failed|uncertain|paused, 圖片路徑或 None, 原因)。
+
+        只認明確依據：ok＝拿到檔案，failed＝頁面明確拒絕。其他都是「未知」：
+        請 LLM 看頁面上的字幫忙判斷，並記下來；累積多了通知維護者修腳本。
+        """
         if str(GEMINI_SRC) not in sys.path:
             sys.path.insert(0, str(GEMINI_SRC))
         import platform_runner
@@ -156,12 +164,77 @@ class Gemini:
         output = folder / f"{name}.jpg"
         job = {"id": name, "prompt": prompt, "outputPath": str(output), "referenceImages": [str(Path(i)) for i in images],
                "keepOpenOnFailure": False}
-        with tempfile.TemporaryDirectory() as tmp:
-            job_file = Path(tmp) / "job.json"
-            job_file.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
-            result = platform_runner.run(job_file, Path(tmp) / "result.json", True, False, False, 1200)
-        ok = result["status"] == "ok" and output.exists()
-        return ("ok" if ok else result["status"]), (output if ok else None), str(result.get("reason", ""))[:200]
+
+        def run(payload, download_only):
+            with tempfile.TemporaryDirectory() as tmp:
+                job_file = Path(tmp) / "job.json"
+                job_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+                return platform_runner.run(job_file, Path(tmp) / "result.json", True, False, download_only, 1200)
+
+        result = run(job, False)
+        status, reason = result["status"], str(result.get("reason", ""))[:200]
+        if status == "ok" and output.exists():
+            return "ok", output, reason
+        if status == "failed":
+            return "failed", None, reason
+        seen = (result.get("evidence") or {}).get("unknown")
+        verdict = ask_page_verdict(self.art, seen) if seen else ""
+        url = result.get("conversationUrl") or ""
+        recovered = False
+        if (result.get("generatedNotDownloaded") or verdict == "generated") and "/app/" in url:
+            again = run({**job, "conversationUrl": url}, True)   # 只下載，不重送提示詞
+            recovered = again["status"] == "ok" and output.exists()
+        record_unknown(self.art, {"at": time.strftime("%m-%d %H:%M"), "item": aid, "status": status, "reason": reason,
+                                  "llm": verdict, "recovered": recovered, "url": url})
+        if recovered:
+            return "ok", output, "補下載成功"
+        if verdict == "refused":
+            return "failed", None, f"LLM 判斷是拒絕：{reason}"
+        return ("uncertain" if status == "ok" else status), None, f"未知：{reason}"
+
+
+# ---------- 未知結果 ----------
+
+def ask_page_verdict(art, seen):
+    """請 LLM 看頁面上的字：generated／refused／unclear；沒人能看回傳空字串。"""
+    prompt = ("這是自動化腳本在 Gemini 生圖後看到的回覆內容。腳本找不到下載鈕，也沒看到明確的拒絕字眼。\n"
+              f"回覆文字：{seen.get('text', '')}\n回覆裡的按鈕：{'、'.join(seen.get('controls', []))}\n"
+              "圖片到底有沒有生成？只回一行 JSON：{\"result\": \"generated\" 或 \"refused\" 或 \"unclear\"}")
+    folder = art / "_judge"
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in judge_order(all_quota()):
+        try:
+            found = re.findall(r'"result"\s*:\s*"(generated|refused|unclear)"', ask(name, prompt, [], folder))
+        except Exception as error:
+            print(f"判斷頁面（{name}）失敗：{type(error).__name__}")
+            continue
+        if found:
+            return found[-1]
+    return ""
+
+
+def notify_maintainer(message):
+    subprocess.run(["node", HUB_CLI, "send", MAINTAINER, message[:1900], "--from", "重生排程"], capture_output=True, timeout=120, check=True)
+
+
+def record_unknown(art, case, now=None):
+    now = time.time() if now is None else now
+    file = art / "_unknown.json"
+    try:
+        state = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {"count": 0, "notified": 0, "cases": []}
+    state["count"] += 1
+    state["cases"] = (state["cases"] + [case])[-20:]
+    if state["count"] >= UNKNOWN_NOTIFY and now - state["notified"] >= UNKNOWN_GAP:
+        lines = [f"{c['at']} {c['item']} {c['status']} LLM={c['llm'] or '無'}{' 已補下載' if c['recovered'] else ''}：{c['reason'][:90]}" for c in state["cases"][-4:]]
+        try:
+            notify_maintainer(f"❓生圖排程累積 {state['count']} 次「結果未知」（沒有成功也沒有失敗依據），請看紀錄並修腳本的判斷規則。"
+                              f"完整紀錄：{file}\n" + "\n".join(lines))
+            state.update(count=0, notified=now)
+        except Exception as error:
+            print(f"通知維護者失敗：{type(error).__name__}")
+    file.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 # ---------- 驗圖 ----------
@@ -191,20 +264,30 @@ def _ask_agy(prompt, images):
         return json.load(r).get("text", "")
 
 
-def _ask_claude(prompt, images):
-    exe = shutil.which("claude")
-    folder = Path(images[0]).parent
-    ask = "先用 Read 讀這兩張圖：" + "、".join(str(i) for i in images) + "\n" + prompt
-    p = subprocess.run([exe, "-p", "--model", "haiku", "--allowed-tools", "Read", "--no-session-persistence",
-                        "--add-dir", str(folder)], input=ask.encode("utf-8"), cwd=folder, capture_output=True, timeout=180)
+def _ask_claude(prompt, images, folder):
+    text = ("先用 Read 讀這兩張圖：" + "、".join(str(i) for i in images) + "\n" if images else "") + prompt
+    p = subprocess.run([shutil.which("claude"), "-p", "--model", "haiku", "--allowed-tools", "Read", "--no-session-persistence",
+                        "--add-dir", str(folder)], input=text.encode("utf-8"), cwd=folder, capture_output=True, timeout=180)
     return p.stdout.decode("utf-8", "replace")
 
 
 def _ask_codex(prompt, images, codex):
+    attach = ["-i", ",".join(map(str, images))] if images else []
     with tempfile.TemporaryDirectory() as tmp:
-        p = subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(map(str, images)), "-"],
+        p = subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "read-only", *attach, "-"],
                            cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=240)
     return p.stdout.decode("utf-8", "replace")
+
+
+def ask(name, prompt, images, folder, codex=""):
+    if name == "agy":
+        return _ask_agy(prompt, images)
+    if name == "claude":
+        return _ask_claude(prompt, images, folder)
+    if not codex:
+        found = sorted(Path.home().glob("AppData/Local/OpenAI/Codex/bin/*/codex.exe"))
+        codex = str(found[-1]) if found else "codex"
+    return _ask_codex(prompt, images, codex)
 
 
 def judge(art, ref, image, title, codex):
@@ -215,10 +298,9 @@ def judge(art, ref, image, title, codex):
     shutil.copy(ref, copies[0])
     shutil.copy(image, copies[1])
     prompt = JUDGE_PROMPT.format(title=title)
-    ask = {"agy": _ask_agy, "claude": _ask_claude, "codex": lambda p, i: _ask_codex(p, i, codex)}
     for name in judge_order(all_quota()):
         try:
-            verdict = _verdict(ask[name](prompt, copies))
+            verdict = _verdict(ask(name, prompt, copies, folder, codex))
         except Exception as error:             # 這家不行就換下一家
             print(f"驗圖（{name}）失敗：{type(error).__name__}")
             continue
