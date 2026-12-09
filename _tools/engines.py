@@ -9,6 +9,9 @@ import json, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "coord"))
+import resilient
+
 HUB = "http://127.0.0.1:8702"
 HUB_KEY = Path("D:/VSCode/local-hub/data/relay.key")
 GEMINI_SRC = Path("D:/VSCode/gemini-web-automation/src")   # platform_runner.py：送平台瀏覽器工作
@@ -379,19 +382,14 @@ class AgyImage:
                "完成後只回覆該檔案路徑；拿到子代理產生的圖後請複製到上面的路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
         body = {"task": "general", "model": "smart", "prompt": ask, "images": allowed_images(images, self.art),
                 "caller": "smartfun-redo", "timeoutSeconds": 280}
-        req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
-                                     headers={"Content-Type": "application/json", "X-Requested-With": "local-hub",
-                                              "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()})
         text = ""
-        try:
-            with urllib.request.urlopen(req, timeout=320) as r:
-                text = json.load(r).get("text", "")
-        except urllib.error.HTTPError as ex:
-            text = f"HTTP {ex.code} " + ex.read().decode("utf-8", "replace")[:300]
-            if ex.code == 503 and ex.headers.get("Retry-After") and not re.search(r"capacity", text, re.I):
-                return self.platform_down(ex.headers.get("Retry-After"))      # 平台代收者回的「重啟中」，不是 agy 容量不足
-        except urllib.error.URLError as ex:
-            return self.platform_down(None, str(ex.reason))                     # 連不上平台（重啟中）
+        headers = {"X-Requested-With": "local-hub", "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()}
+        try:   # 唯讀推論，重送沒有副作用：連不到平台就退避等待（最多 5 分鐘），不算 agy 失敗
+            text = resilient.post_json(HUB + "/api/v1/tasks/ephemeral", body, headers, request_id=f"smartfun-agy-{key}", timeout=320, max_wait=300).get("text", "")
+        except resilient.Unavailable as ex:
+            return self.platform_down(None, str(ex))
+        except resilient.Failed as ex:
+            text = f"HTTP {ex.code} {ex.body[:300]}"
         except (OSError, ValueError) as ex:
             text = f"呼叫失敗：{ex}"
         if not out.exists():                         # image-generator 子代理一律存在 brain 資料夾：從回覆裡找實際存在的圖檔，複製過來
