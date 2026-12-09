@@ -339,7 +339,7 @@ class AgyImage:
         out = self.art / "_agy" / f"{key}-{time.strftime('%H%M%S')}.png"
         out.parent.mkdir(exist_ok=True)
         ask = ("請呼叫你的 image-generator 工具生成「一張」圖：先讀附圖當參考，依下列需求生圖，存成這個絕對路徑：" + str(out) + "\n"
-               "完成後只回覆該檔案路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
+               "完成後只回覆該檔案路徑；拿到子代理產生的圖後請複製到上面的路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
         body = {"task": "general", "model": "smart", "prompt": ask, "images": [str(i) for i in images],
                 "caller": "smartfun-redo", "timeoutSeconds": 280}
         req = urllib.request.Request(HUB + "/api/v1/tasks/ephemeral", data=json.dumps(body).encode("utf-8"), method="POST",
@@ -353,6 +353,12 @@ class AgyImage:
             text = f"HTTP {ex.code} " + ex.read().decode("utf-8", "replace")[:300]
         except (OSError, ValueError) as ex:
             text = f"呼叫失敗：{ex}"
+        if not out.exists():                         # image-generator 子代理一律存在 brain 資料夾：從回覆裡找實際存在的圖檔，複製過來
+            for m in re.findall(r"[A-Za-z]:[^\s\"'`<>|*?]+?\.(?:png|jpe?g|webp)", text, re.I):
+                src = Path(m)
+                if src.is_file() and src.stat().st_size > 10000 and src.stat().st_mtime > time.time() - 900:
+                    shutil.copyfile(src, out)
+                    break
         if out.exists() and out.stat().st_size > 10000:
             self.state.update(until=0, streak=0)
             self.save()
