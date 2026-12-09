@@ -568,6 +568,15 @@
           const cur = path[path.length - 1].id;
           const [folders, imgs] = await Promise.all([Drive.list(cur, "folder"), Drive.list(cur, "image")]);
           draw = () => {
+          // 換封面：這個器材的原圖（商品照）與歷次繪製封面排最上面，方便比對（檔名 封面_<器材>_商品照／_vNN）
+          let covers = "";
+          if (opts.coverFor) {
+            const list = [...new Map([...Drive.nodes.values()].flatMap(n => n.files || []).filter(f => f.name.startsWith(`封面_${opts.coverFor}_`)).map(f => [f.id, f])).values()];
+            const ver = f => f.name.includes("商品照") ? 1e9 : +((f.name.match(/_v(\d+)/) || [])[1] || 0);
+            const tag = f => f.name.includes("商品照") ? "原圖（商品照）" : `繪製 第 ${ver(f)} 版`;
+            list.sort((a, b) => ver(b) - ver(a));   // 原圖第一格，接著新版到舊版
+            if (list.length) covers = `<h4 class="ed-gh cur">這個器材的封面（原圖和繪製）</h4><div class="ed-thumbs ed-covers">${list.map(f => `<button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id, 600))}" alt="${esc(tag(f))}" loading="lazy"><i>✓</i></span><em>${esc(tag(f))}</em></button>`).join("")}</div>`;
+          }
           // 新檔名規則：<原照檔名>_v01_<說明>；同一張原照重繪出來的歸成一組，每組第一格是原始照片（僅供對照）
           const nm = f => {
             const base = f.name.replace(/\.[^.]+$/, ""), v = base.match(/^(.*?)_(v\d+)(?:_(.*))?$/);
@@ -583,7 +592,7 @@
           const isHid = f => marks[f.id] === "hide" && !usedIds.has(f.id);       // 這關已經在用的照片不會被藏起來
           const hiddenN = imgs.filter(isHid).length;
           const groups = new Map();
-          imgs.filter(f => showHidden || !isHid(f)).forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+          imgs.filter(f => (showHidden || !isHid(f)) && !(opts.coverFor && f.name.startsWith(`封面_${opts.coverFor}_`))).forEach(f => { const k = nm(f).play; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
           const pos = f => marks[f.id] === "hide" ? 2 : marks[f.id] === "star" ? 0 : 1;
           groups.forEach(list => list.sort((a, b) => pos(a) - pos(b)));   // 星星照片排組內最前面、隱藏的排最後
           const hasUsed = k => groups.get(k).some(f => usedIds.has(f.id)), hasStar = k => groups.get(k).some(f => marks[f.id] === "star");
@@ -592,7 +601,7 @@
           const th = f => { const mk = marks[f.id], used = usedIds.has(f.id);
             return `<div class="ed-tc${mk === "hide" ? " hid" : ""}"><button type="button" class="ed-th${picked.has(f.id) ? " on" : ""}" data-img="${esc(f.id)}" title="${esc(f.name)}"><span class="ed-ti"><img src="${esc(Drive.thumb(f.id))}" alt="${esc(f.name)}" loading="lazy"><i>✓</i>${used ? '<u class="used">這關已有</u>' : mk === "hide" ? '<u class="hidn">已隱藏</u>' : ""}${mk === "star" ? '<s>★</s>' : ""}</span><em>${esc(nm(f).rest)}${mk !== "hide" && (Store.data.photoStatus || {})[f.id] ? `<br>${ST[(Store.data.photoStatus || {})[f.id]]}` : ""}</em></button>
               <div class="ed-mk"><button type="button" data-mark="star" data-fid="${esc(f.id)}" class="${mk === "star" ? "on" : ""}">${mk === "star" ? "★" : "☆"}</button><button type="button" data-mark="hide" data-fid="${esc(f.id)}" class="${mk === "hide" ? "on" : ""}">${mk === "hide" ? "取消隱藏" : "🚫 隱藏"}</button></div></div>`; };
-          grid.innerHTML = (hiddenN || showHidden ? `<label class="ed-showh"><input type="checkbox" data-showh ${showHidden ? "checked" : ""}> 顯示已隱藏的照片（${hiddenN}）</label>` : "") + (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
+          grid.innerHTML = covers + (hiddenN || showHidden ? `<label class="ed-showh"><input type="checkbox" data-showh ${showHidden ? "checked" : ""}> 顯示已隱藏的照片（${hiddenN}）</label>` : "") + (folders.length ? `<div class="ed-fold">${folders.map(f => `<button type="button" data-fold="${esc(f.id)}" data-name="${esc(f.name)}">📁 ${esc(f.name)}</button>`).join("")}</div>` : "")
             + order.map(k => `<h4 class="ed-gh${isCur(k) ? " cur" : ""}">${esc(label(k))}${hasUsed(k) ? "<small>這關已有</small>" : isCur(k) ? "<small>這一關</small>" : ""}${hasStar(k) ? "<small class=st>★</small>" : ""}</h4><div class="ed-thumbs">${groups.get(k).some(f => nm(f).orig) ? thOrig(k) : ""}${groups.get(k).map(th).join("")}</div>`).join("")
             + (!imgs.length && !folders.length ? '<p class="ed-load">這個資料夾沒有照片。</p>' : "");
           };
@@ -608,7 +617,7 @@
         const fo = e.target.closest("[data-fold]"); if (fo) { path.push({ id: fo.dataset.fold, name: fo.dataset.name }); return show(); }
         const mk = e.target.closest("[data-mark]");   // 推薦（星星）／隱藏：全部管理員共用，存在資料庫
         if (mk) { const fid = mk.dataset.fid, kind = mk.dataset.mark, pm = (Store.data.photoMarks ||= {}); if (pm[fid] === kind) delete pm[fid]; else pm[fid] = kind; Store.save(); return draw(); }
-        const im = e.target.closest("[data-img]"); if (im) { const id = im.dataset.img; picked.has(id) ? picked.delete(id) : picked.add(id); im.classList.toggle("on", picked.has(id)); return setOk(); }
+        const im = e.target.closest("[data-img]"); if (im) { const fid = im.dataset.img, had = picked.has(fid); if (opts.coverFor) { picked.clear(); $$("[data-img]", sheet).forEach(x => x.classList.remove("on")); } had ? picked.delete(fid) : picked.add(fid); im.classList.toggle("on", picked.has(fid)); return setOk(); }   // 封面只能選一張
         const a = e.target.closest("[data-s]")?.dataset.s; if (e.target === sheet || a === "cancel") return closeSheet();
         if (a === "ok") {
           if (tab === "drive") { if (!picked.size) return Ui.toast("請先點選要加入的照片"); const srcs = [...picked].map(id => Drive.thumb(id, 1600)); closeSheet(); return onAdd(srcs); }
@@ -662,7 +671,7 @@
         if (a === "del") { mut(() => arr().splice(d.s, 1)); d.el.remove(); sel = null; return select({ kind: "play", idx: d.idx, el: card, label: `第 ${d.idx + 1} 關` }); }
       }
       if (d.kind === "cover") {
-        if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); refreshCover(); renderTb(); });
+        if (a === "setcover") return openSheet("更換教具封面", srcs => { mut(() => { productPatch(id).cover = srcs[0]; }); refreshCover(); renderTb(); }, { coverFor: id });
         if (a === "pubeq") { mut(() => { productPatch(id).draft = productOf(id).draft === true ? false : true; }); pubBar(); return renderTb(); }
         if (a === "clearcover") { mut(() => { delete productPatch(id).cover; }); refreshCover(); return renderTb(); }
       }
