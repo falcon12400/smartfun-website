@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-09T19:30:03+0800",
+ "generatedAt": "2026-12-09T20:00:05+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -159,6 +159,10 @@
       "name": "LINE_ALBUM_U型槓片_261202_2_v01_codex.jpg"
      },
      {
+      "id": "1-xi-s8mr-nTcrNHTxYUd9FGGKVG5i5LZ",
+      "name": "LINE_ALBUM_U型槓片_261202_2_v02_codex.jpg"
+     },
+     {
       "id": "1xpgvFrtGpOhD1NuB_-496oWnOLPFoY2P",
       "name": "LINE_ALBUM_U型槓片_261202_3_v01_codex.jpg"
      },
@@ -271,12 +275,24 @@
       "name": "LINE_ALBUM_U型槓片_261202_17_v01_codex.jpg"
      },
      {
+      "id": "1uyUhB8ouWDbQyIxRuL6RFTb9ab45DcnC",
+      "name": "LINE_ALBUM_U型槓片_261202_17_v02_codex.jpg"
+     },
+     {
       "id": "1qEDn4tGbuq9h93zQ6rJ0RSNfA9ePl6V5",
       "name": "LINE_ALBUM_U型槓片_261202_18_v01_codex.jpg"
      },
      {
+      "id": "1b6V87sIbG-Am7g3Q5Zq6AycwsEPOa1Xo",
+      "name": "LINE_ALBUM_U型槓片_261202_18_v02_codex.jpg"
+     },
+     {
       "id": "1SKSYp1MYbVsit8ewkqmJO4WN6COoKfxG",
       "name": "LINE_ALBUM_U型槓片_261202_19_v01_codex.jpg"
+     },
+     {
+      "id": "1BZSXVLd1VSw82Jgy7SBebTIPWkvUbkF8",
+      "name": "LINE_ALBUM_U型槓片_261202_19_v02_codex.jpg"
      },
      {
       "id": "1SAwVIPnnwijp_87VPEXyyuX0nLnNbPQK",
