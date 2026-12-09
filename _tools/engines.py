@@ -230,7 +230,7 @@ def record_unknown(art, case, now=None):
     if state["count"] >= UNKNOWN_NOTIFY and now - state["notified"] >= UNKNOWN_GAP:
         lines = [f"{c['at']} {c['item']} {c['status']} LLM={c['llm'] or '無'}{' 已補下載' if c['recovered'] else ''}：{c['reason'][:90]}" for c in state["cases"][-4:]]
         try:
-            notify_maintainer(f"❓生圖排程累積 {state['count']} 次「結果未知」（沒有成功也沒有失敗依據），請看紀錄並修腳本的判斷規則。"
+            notify_maintainer(f"📢生圖排程累積 {state['count']} 次「結果未知」（沒有成功也沒有失敗依據），請看紀錄並修腳本的判斷規則。"
                               f"完整紀錄：{file}\n" + "\n".join(lines))
             state.update(count=0, notified=now)
         except Exception as error:
