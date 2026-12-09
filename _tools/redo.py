@@ -436,7 +436,7 @@ def main():
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
     ap.add_argument("--single", action="store_true", help="用舊的單段式生圖")
     ap.add_argument("--flow", choices=["A", "B", "AB"], help="指定流程（沒指定就依審核頁的選擇，預設 A）")
-    ap.add_argument("--max", type=int, default=3, help="一輪最多做幾張就先寫進網站（預設 3）")
+    ap.add_argument("--max", type=int, default=1, help="一輪最多做幾張就先寫進網站（預設 1）")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
     breaker, gemini = Breaker(ART), Gemini(ART)
