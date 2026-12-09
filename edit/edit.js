@@ -62,6 +62,8 @@
     if ((Store.data.photoMarks || {})[k] === "hide") return "hidden";
     return (Store.data.photoStatus || {})[k] || (play && !play.draft && productOf(pid).draft !== true ? "done" : "review");
   };
+  // 草稿關卡裡「真的審核過關」的：至少一張照片標了完成（待審核、重生、隱藏都不算）
+  const passedDrafts = id => playsOf(id).filter(pl => pl.draft && (pl.photos || []).some(s => statusOf(s, id, pl) === "done")).length;
   const setStatus = (src, v) => { const k = statusKey(src); (Store.data.photoStatus ||= {})[k] = v; if ((Store.data.photoMarks ||= {})[k] === "hide") delete Store.data.photoMarks[k]; };
 
   // ───────── 重生說明（含常用說明，最多 5 句，大家共用）─────────
@@ -738,5 +740,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo };
+  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo, passedDrafts };
 })();
