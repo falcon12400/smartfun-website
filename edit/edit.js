@@ -417,6 +417,21 @@
       const st = src ? statusOf(src, id, pl) : "redo"; b.className = "ed-st-b " + st; b.textContent = ST[st];
     });
 
+    // ----- 排隊生圖的空關卡（草稿、有原照、還沒有圖）先收起來，圖好了自然出現 -----
+    const queued = pl => !!(pl?.draft && pl.refBase && !pl.photos?.length && !pl.photo);
+    let showQueued = queued(playsOf(id)[Number(new URLSearchParams(location.search).get("play")) - 1]);
+    const queueBar = () => {
+      let bar = $("#ed-queue");
+      if (!bar) {
+        bar = document.createElement("div"); bar.id = "ed-queue"; $("#plays").after(bar);
+        bar.addEventListener("click", e => { if (e.target.closest("button")) { showQueued = !showQueued; queueBar(); } });
+      }
+      const n = playsOf(id).filter(queued).length;
+      bar.hidden = !n;
+      bar.innerHTML = `<span>⏳ ${showQueued ? "" : "另有 "}${n} 關排隊生圖中，圖好了會自動出現</span><button type="button">${showQueued ? "收起" : "顯示"}</button>`;
+      cards().forEach((c, i) => c.classList.toggle("ed-queued", !showQueued && queued(playsOf(id)[i])));
+    };
+
     // ----- 頁面最上方的「公開狀態」列：不用先點封面就能公開器材 -----
     const pubBar = () => {
       let bar = $("#ed-pub");
@@ -429,7 +444,7 @@
           Ui.toast(productOf(id).draft === true ? "已設為草稿（正式網站不顯示）" : "已公開，正式網站看得到了", true);
         });
       }
-      const draft = productOf(id).draft === true, n = playsOf(id).filter(pl => pl.draft).length;
+      const draft = productOf(id).draft === true, n = playsOf(id).filter(pl => pl.draft && !queued(pl)).length;
       bar.className = draft ? "draft" : "";
       bar.innerHTML = `<span><b>${draft ? "🙈 這個器材是草稿，正式網站看不到" : "✅ 這個器材已公開"}</b>${n ? `<i>另有 ${n} 關是草稿，要點進該關按「公開這一關」</i>` : ""}</span><button type="button">${draft ? "✅ 公開這個器材" : "設為草稿"}</button>`;
     };
@@ -445,6 +460,7 @@
         if (findTarget(el)) el.classList.add("ed-ed");
       }));
       stBadges();
+      queueBar();
     }
 
     // ----- 選取：元件旁邊浮出小按鈕；較少用的功能收在「⋯」裡 -----

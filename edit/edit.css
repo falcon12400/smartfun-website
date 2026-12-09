@@ -222,3 +222,7 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .nd-q [data-del]{flex:none;color:#999}
 .nd-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 .nd-b [data-a="ok"]{background:#d9552e;border:0;color:#fff;font-weight:800}
+#plays > .ed-queued{display:none !important}
+#ed-queue{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:16px;padding:12px 14px;border:1px dashed #d9b48f;border-radius:14px;background:#fff6ec;font-size:14px}
+#ed-queue[hidden]{display:none}
+#ed-queue button{flex:none;font:inherit;padding:6px 14px;border-radius:10px;border:1px solid #ccc;background:#fff;color:inherit}
