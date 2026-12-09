@@ -45,21 +45,26 @@ COMMON = """請用內建生圖工具生成「一張」圖，不要寫程式、�
 動作、人數、人與教具的相對位置忠實附圖；教具形狀、層數忠實附圖，不多畫其他器材；人物與教具完整入鏡。"""
 
 
-# 兩段式：第 1 步只把人物局部轉成乾淨 2D 卡通（鎖定姿態、教具不動），第 2 步再把卡通人物轉成全新寫實人物。
-# 先切斷原照的像素血緣，人物才會真的換新、動作又不會跑掉（agy 實測，使用者 2026-12-09 同意多生一次換品質）。
-CLASS_STYLE = ("統一教室風格：明亮乾淨的北歐簡約風室內兒童體能教室，淺橡木色霧面木質地板（無任何彩色或黑色膠帶與雜物）、"
-               "柔和暖米白色素面牆面與白色踢腳板（可點綴淡莫蘭迪色小布三角旗，無白板、黑板、海報、雜物籃或文字）、"
-               "均勻明亮的自然日光窗光、35mm 單眼寫實紀錄攝影風、人物穿素面單色運動服與乾淨運動鞋")
-STEP1 = """請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。這是「局部修圖」，附圖是遮臉的實拍照：
-1. 只把照片裡的「人物」（小朋友與大人）局部重畫成乾淨的 2D 卡通角色：每張臉清晰可愛、素面單色衣褲，不可有馬賽克、模糊、口罩、制服圖案、校徽、文字或名字。
-2. 人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 鎖定附圖，不可改動作。
-3. 教具 100% 保持實拍原樣不動（形狀、層數、顏色、數量、擺放位置都不變），不要新增或刪除教具。
-4. 背景換成統一體能教室，清掉雜物、地板膠帶與切半的路人。人物與教具完整入鏡，橫式 4:3。"""
-STEP2 = """請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。附圖是構圖草稿，裡面的人物是 2D 卡通角色：
-1. 把每位卡通人物重畫成全新、自然的寫實台灣小朋友（約 5 歲）或大人（老師），臉部清晰自然、表情自然；衣服素面單色。
-2. 人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 沿用附圖，不可改動作。
-3. 教具 100% 原封不動（形狀、層數、顏色、數量、位置都不變），不要新增或刪除教具。
-4. 清掉地板上殘留的膠帶線與雜物，統一光影。橫式 4:3、寫實攝影風，人物與教具完整入鏡。"""
+# 流程（使用者在審核頁選，預設存在資料庫 redoSettings/flow）：
+#   A＝純白去背兩步：先把原教室抹成純白、人物轉卡通，再放進豐富的體能教室並把人物轉寫實（不會殘留原教室）
+#   B＝保透視三步：先轉卡通、再轉寫實（都留原教室，地板透視最準），最後專門換背景
+#   AB＝兩種各生一張放在同一關讓使用者挑
+# 部分重繪（background／people／equipment）：只改目前這張成品的指定部分，其餘不動。
+ROOM = ("背景是明亮、有溫度的幼稚園體能教室：淺橡木色霧面木質地板（無任何彩色或黑色膠帶）、柔和暖米白牆面與白色踢腳板、"
+        "左後方大面自然採光窗與均勻日光、背景可見少量擺放整齊的體能器材（體操折疊軟墊、木製攀爬肋木架、呼拉圈、低矮木質球具收納櫃）、"
+        "上方淡彩小布三角旗、微淺景深；不要文字、白板、黑板、海報；35mm 單眼寫實紀錄攝影風；人物穿素面單色運動服與乾淨運動鞋")
+HEAD = "請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。"
+KEEP_POSE = "人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 鎖定附圖，不可改動作。"
+KEEP_GEAR = "教具 100% 保持原樣不動（形狀、層數、顏色、數量、擺放位置都不變），不要新增或刪除教具。"
+CARTOON = "人物（小朋友與大人）局部重畫成乾淨的 2D 卡通角色：每張臉清晰可愛、素面單色衣褲，不可有馬賽克、模糊、口罩、制服圖案、校徽、文字或名字。"
+REAL = "每位卡通人物重畫成全新、自然的寫實台灣小朋友（約 5 歲）或大人（老師），臉部清晰自然、表情自然；衣服素面單色。"
+STEP_A1 = f"{HEAD}這是「局部修圖」，附圖是遮臉的實拍照：\n1. 只把照片裡的{CARTOON}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 把原本的牆面、地板、地板膠帶、雜物、被切到的路人全部抹成「純白色背景」，只留人物與教具（教具落地的淡淡陰影可保留）。橫式 4:3。"
+STEP_A2 = f"{HEAD}附圖是純白背景的構圖草稿，人物是 2D 卡通角色：\n1. 把{REAL}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 把純白背景換成下面描述的教室，鋪出新的地板，並畫出教具與人物落地的接觸陰影，透視要合理。橫式 4:3。\n{ROOM}"
+STEP_B1 = f"{HEAD}這是「局部修圖」，附圖是遮臉的實拍照：\n1. 只把照片裡的{CARTOON}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 相機角度與地板透視保持原樣。橫式 4:3。"
+STEP_B2 = f"{HEAD}附圖是構圖草稿，人物是 2D 卡通角色：\n1. 把{REAL}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 保留原本的地板與透視，人物與教具要自然接地。橫式 4:3、寫實攝影風。"
+STEP_B3 = f"{HEAD}附圖前景（人物與教具）、相機角度與地板透視 100% 鎖定不動；只把背景的牆面與地板換掉、清掉雜物與地板膠帶：\n{ROOM}\n人物與教具的位置、大小、姿態、長相完全不變。橫式 4:3。"
+PART_TEXT = {"background": "背景（牆面、地板與背景擺設）", "people": "人物", "equipment": "教具"}
+FLOW_NAME = {"A": "A 純白去背", "B": "B 保透視換背景", "AB": "A、B 各生一張"}
 EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條紋|直角|三角|商品照")   # 備註在講教具長相時，第 2 步才附商品照
 
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
@@ -180,7 +185,7 @@ def todo(db, files, only):
             continue
         if not act.get("photos") and act.get("refBase"):      # 還沒有照片的新關卡
             items.append({"aid": aid, "fid": None, "folder": DRIVE / act["driveFolder"], "base": act["refBase"],
-                          "version": 0, "key": f"{aid}_v00", "note": "", "title": act.get("name", ""),
+                          "version": 0, "key": f"{aid}_v00", "note": "", "title": act.get("name", ""), "opts": {}, "flow": (db.get("redoSettings") or {}).get("flow") or "A",
                           "intro": act.get("intro", "")})
         for url in act.get("photos") or []:
             m = re.search(r"id=([\w-]{20,})", url)
@@ -193,7 +198,9 @@ def todo(db, files, only):
                 continue
             folder, name = files[fid]
             suffix = "" if m else "_" + Path(url).stem          # 同一關多張內建舊圖要分開
-            items.append({"aid": aid, "fid": status_id, "url": url, "folder": folder, "base": base_of(name),
+            items.append({"aid": aid, "fid": status_id, "url": url, "folder": folder, "base": base_of(name), "current": folder / name,
+                          "opts": db.get("photoRedo", {}).get(status_id) or {},
+                          "flow": (db.get("redoSettings") or {}).get("flow") or "A",
                           "version": version_of(name), "key": f"{aid}_v{version_of(name):02d}{suffix}",
                           "note": db.get("photoNotes", {}).get(status_id, ""), "title": act.get("name", "")})
     return items
@@ -230,15 +237,23 @@ def prompt_for(item):
     return "\n".join(lines + spec_lines(item) + note_line(item))
 
 
-def prompt_step1(item):
-    return "\n".join([STEP1, CLASS_STYLE, f"玩法名稱：{item['title']}"] + note_line(item))
+def prompt_flow(item, text, extra=()):
+    return "\n".join([text, f"玩法名稱：{item['title']}", *extra, *note_line(item)])
 
 
-def prompt_step2(item, with_product):
-    lines = [STEP2, CLASS_STYLE, f"玩法名稱：{item['title']}"]
-    if with_product:
-        lines += ["第二張附圖是這件教具的商品照：教具的形狀、每一塊的條紋層數與粗細、配色、配件以商品照為準，一層一層畫清楚、不可減少或合併；人物動作與位置仍照第一張。"] + spec_lines(item)
-    return "\n".join(lines + note_line(item))
+def prompt_parts(item, parts, with_product):
+    """只重繪指定部分；其餘 100% 不動。"""
+    names = "、".join(PART_TEXT[x] for x in parts)
+    keep = "、".join(PART_TEXT[x] for x in PART_TEXT if x not in parts) or "（無）"
+    lines = [f"{HEAD}附圖是已畫好的成品。這次只重繪：{names}；{keep}要 100% 保持原樣不動，構圖與相機角度不變。"]
+    if "background" in parts:
+        lines.append(ROOM)
+    if "people" in parts:
+        lines.append(f"人物：{REAL}{KEEP_POSE}")
+    if "equipment" in parts:
+        lines.append("教具：以第二張附圖的商品照為準重畫，形狀、每一塊的條紋層數與粗細、配色一律照商品照，一層一層畫清楚，位置與大小不變。")
+        lines += spec_lines(item) if with_product else []
+    return prompt_flow(item, "\n".join(lines))
 
 
 def codex_exe():
@@ -279,11 +294,11 @@ def generate(images_in, prompt):
     return max(images, key=os.path.getmtime) if images else None
 
 
-def upload(item, image):
+def upload(item, image, tag="codex"):
     item["folder"].mkdir(parents=True, exist_ok=True)
     pattern = re.compile(re.escape(item["base"]) + r"_v(\d+)")
     used = [int(m.group(1)) for f in item["folder"].iterdir() if (m := pattern.match(f.name))]
-    target = item["folder"] / f"{item['base']}_v{max(used, default=0) + 1:02d}_codex.jpg"
+    target = item["folder"] / f"{item['base']}_v{max(used, default=0) + 1:02d}_{tag}.jpg"
     Image.open(image).convert("RGB").save(target, quality=92)
     return target.name
 
@@ -306,6 +321,7 @@ def publish(done):
             update[path] = [THUMB.format(new) if u == item["url"] else u for u in photos]
             update[f"photoStatus/{item['fid']}"] = None
             update[f"photoNotes/{item['fid']}"] = None
+            update[f"photoRedo/{item['fid']}"] = None
         else:
             update[path] = photos + [THUMB.format(new)]
         swapped.append((item, new))
@@ -366,26 +382,46 @@ def draw_step(item, images_in, prompt, gemini, guard, use_gemini, tag=""):
     return image, "codex", "ok" if image else "failed"
 
 
-def draw(item, ref, gemini, guard, use_gemini, single=False):
-    """畫一張成品。預設兩段式；第 1 步的結果暫存，第 2 步被擋下來時下一輪接著做。"""
+def product_of(item):
+    return next((p for p in spec_of(item).get("reference_full") or [] if Path(p).exists()), None)
+
+
+def draw(item, ref, gemini, guard, use_gemini, single=False, flow="A"):
+    """畫一張成品。回傳 (圖片或 None, 引擎, 狀況)。每一步的結果暫存在 _stage1，被擋下來時下一輪接續。"""
+    opts = item.get("opts") or {}
+    parts = [x for x in opts.get("parts") or [] if x in PART_TEXT]
+    current = item.get("current")
     if single:
         images_in, prompt = inputs_for(item, ref)
         return draw_step(item, images_in, prompt, gemini, guard, use_gemini)
-    cache = ART / "_stage1" / f"{item['key']}.jpg"
-    cache.parent.mkdir(exist_ok=True)
-    if not (cache.exists() and time.time() - cache.stat().st_mtime < 6 * 3600):
-        image, engine, outcome = draw_step(item, [str(ref)], prompt_step1(item), gemini, guard, use_gemini, "（第 1 步：人物轉卡通）")
+    equip = bool(EQUIP_NOTE.search(note_text(item["note"])))
+    product = product_of(item)
+    if parts and current and Path(current).exists():          # 只改指定部分：以目前這張成品為底
+        with_product = "equipment" in parts and bool(product)
+        images_in = [str(current)] + ([product] if with_product else [])
+        return draw_step(item, images_in, prompt_parts(item, parts, with_product), gemini, guard, use_gemini, f"（只重繪{'、'.join(PART_TEXT[x] for x in parts)}）")
+    steps = [(STEP_A1, False), (STEP_A2, True)] if flow == "A" else [(STEP_B1, False), (STEP_B2, True), (STEP_B3, False)]
+    folder = ART / "_stage1"
+    folder.mkdir(exist_ok=True)
+    cache = lambda n: folder / f"{item['key']}_{flow}{n}.jpg"
+    fresh = lambda f: f.exists() and time.time() - f.stat().st_mtime < 6 * 3600
+    start = max([n for n in range(1, len(steps) + 1) if fresh(cache(n))], default=0)
+    image, engine, outcome = None, "", "ok"
+    for n in range(start, len(steps)):
+        text, wants_product = steps[n]
+        images_in = [str(ref)] if n == 0 else [str(cache(n))]
+        if wants_product and equip and product:                # 備註在講教具長相：附商品照與規格
+            images_in.append(product)
+        image, engine, outcome = draw_step(item, images_in, prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()),
+                                           gemini, guard, use_gemini, f"（{FLOW_NAME[flow]} 第 {n + 1}/{len(steps)} 步）")
         if not image:
             return image, engine, outcome
-        Image.open(image).convert("RGB").save(cache, quality=92)
-    with_product = bool(EQUIP_NOTE.search(note_text(item["note"])))
-    images_in = [str(cache)]
-    product = next((p for p in spec_of(item).get("reference_full") or [] if Path(p).exists()), None) if with_product else None
-    if product:
-        images_in.append(product)
-    image, engine, outcome = draw_step(item, images_in, prompt_step2(item, bool(product)), gemini, guard, use_gemini, "（第 2 步：轉成寫實）")
-    if image:
-        cache.unlink(missing_ok=True)
+        if n + 1 < len(steps):
+            Image.open(image).convert("RGB").save(cache(n + 1), quality=92)
+    if start == len(steps):                                   # 全部暫存好了（上次只差上傳）
+        image = cache(start)
+    for n in range(1, len(steps) + 1):
+        cache(n).unlink(missing_ok=True)
     return image, engine, outcome
 
 
@@ -398,7 +434,8 @@ def main():
     ap.add_argument("--ignore-quota", action="store_true", help="略過額度保護")
     ap.add_argument("--codex-only", action="store_true", help="不用 Gemini 網頁版")
     ap.add_argument("--no-judge", action="store_true", help="不做驗圖")
-    ap.add_argument("--single", action="store_true", help="用舊的單段式生圖（預設兩段式）")
+    ap.add_argument("--single", action="store_true", help="用舊的單段式生圖")
+    ap.add_argument("--flow", choices=["A", "B", "AB"], help="指定流程（沒指定就依審核頁的選擇，預設 A）")
     ap.add_argument("--max", type=int, default=3, help="一輪最多做幾張就先寫進網站（預設 3）")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
@@ -437,16 +474,29 @@ def main():
                 image = image if image.exists() else None
             else:
                 ref = MASKED / f"{it['base']}.jpg"
-                image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only, a.single)
-                if outcome == "wait":
-                    continue
-                if image and not a.no_judge:
-                    ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
-                    if not ok:                      # 只重畫一次，第二張直接給使用者審核
-                        print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
-                        again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
-                        second, _, _ = draw(again, ref, gemini, guard, not a.codex_only, a.single)
-                        image = second or image
+                flow = a.flow or (it.get("opts") or {}).get("flow") or it.get("flow") or "A"
+                if (it.get("opts") or {}).get("parts"):
+                    flow = "A"                                  # 只重繪部分時流程不影響
+                made = []
+                for fl in (["A", "B"] if flow == "AB" else [flow]):
+                    image, engine, outcome = draw(it, ref, gemini, guard, not a.codex_only, a.single, fl)
+                    if outcome == "wait":
+                        break
+                    if image and not a.no_judge:
+                        ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
+                        if not ok:                              # 只重畫一次，第二張直接給使用者審核
+                            print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
+                            again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
+                            second, _, _ = draw(again, ref, gemini, guard, not a.codex_only, a.single, fl)
+                            image = second or image
+                    if image:
+                        made.append((image, fl if flow == "AB" else "codex"))
+                if not made:
+                    if outcome == "wait":
+                        continue
+                    image = None
+                else:
+                    image = made[0][0]
             if not image:
                 print(f"{it['key']}：沒有拿到圖，跳過")
                 if breaker.failed(it):
@@ -454,7 +504,10 @@ def main():
                     break
                 continue
             breaker.state["streak"] = 0
-            done.append((it, upload(it, image)))
+            if a.source:
+                made = [(image, "codex")]
+            for k, (img, tag) in enumerate(made):
+                done.append((it if k == 0 else {**it, "fid": None, "key": f"{it['key']}{tag}"}, upload(it, img, tag)))
             if len(done) >= a.max:
                 break                                       # 先寫進網站讓使用者看得到，剩下的下一輪接著做
         if done:

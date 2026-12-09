@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, noteQuick: [], updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, noteQuick: [], photoRedo: {}, redoSettings: {}, updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -76,9 +76,12 @@
     const used = parts.every(p => old.includes(p)) ? parts : [text];
     Store.data.noteQuick = [...new Set([...used, ...old])].slice(0, QUICK_MAX);
   };
-  function noteDialog(old, label, onSave) {
+  const FLOWS = [["", "照預設"], ["A", "A　純白去背（不留原教室）"], ["B", "B　保留透視，最後換背景"], ["AB", "A、B 各生一張"]];
+  const PARTS = [["background", "背景"], ["people", "人物"], ["equipment", "教具"]];
+  const redoLabel = o => o && (o.parts?.length || o.flow) ? "⚙ " + [o.flow ? "流程" + o.flow : "", o.parts?.length ? "只重繪" + o.parts.map(k => PARTS.find(p => p[0] === k)?.[1]).join("、") : ""].filter(Boolean).join("・") : "";
+  function noteDialog(old, label, onSave, oldOpts = {}) {
     const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
-    wrap.innerHTML = `<div class="nd-box"><b>📝 重生說明${label ? `（${esc(label)}）` : ""}</b><p>寫下這張圖哪裡不對、希望怎麼改。</p><textarea rows="4"></textarea><div class="nd-q"></div><div class="nd-b"><button type="button" data-a="clear">清除說明</button><button type="button" data-a="cancel">取消</button><button type="button" data-a="ok">儲存說明</button></div></div>`;
+    wrap.innerHTML = `<div class="nd-box"><b>📝 重生說明${label ? `（${esc(label)}）` : ""}</b><p>寫下這張圖哪裡不對、希望怎麼改。</p><textarea rows="4"></textarea><div class="nd-q"></div><div class="nd-o"><small>生圖流程</small><div>${FLOWS.map(([v, n]) => `<label><input type="radio" name="nd-flow" value="${v}" ${(oldOpts.flow || "") === v ? "checked" : ""}> ${n}</label>`).join("")}</div><small>只重繪哪裡（都不勾＝整張重做）</small><div>${PARTS.map(([v, n]) => `<label><input type="checkbox" value="${v}" ${(oldOpts.parts || []).includes(v) ? "checked" : ""}> ${n}</label>`).join("")}</div></div><div class="nd-b"><button type="button" data-a="clear">清除說明</button><button type="button" data-a="cancel">取消</button><button type="button" data-a="ok">儲存說明</button></div></div>`;
     document.body.appendChild(wrap);
     const ta = $("textarea", wrap), box = $(".nd-q", wrap); ta.value = old;
     const draw = () => {
@@ -92,8 +95,8 @@
       if (b.dataset.use) { const n = list[+b.dataset.use]; if (!ta.value.includes(n)) ta.value = ta.value.trim() ? `${ta.value.trim()}；${n}` : n; return; }
       if (b.dataset.del) { list.splice(+b.dataset.del, 1); Store.data.noteQuick = list; Store.save(); return draw(); }
       wrap.remove();
-      if (b.dataset.a === "ok") { const v = ta.value.trim().slice(0, 1000); if (v) rememberNote(v); onSave(v); }
-      if (b.dataset.a === "clear") onSave("");
+      if (b.dataset.a === "ok") { const v = ta.value.trim().slice(0, 1000); if (v) rememberNote(v); const flow = wrap.querySelector("input[name=nd-flow]:checked")?.value || "", parts = [...wrap.querySelectorAll(".nd-o input[type=checkbox]:checked")].map(x => x.value); onSave(v, { ...(flow ? { flow } : {}), ...(parts.length ? { parts } : {}) }); }
+      if (b.dataset.a === "clear") onSave("", {});
     });
   }
 
@@ -157,7 +160,7 @@
       const pic = (u, label) => `<span class="rv-im"><img src="${esc(u)}" alt="${label}" loading="lazy"><u>${label}</u></span>`;
       const img = x.src ? `<button type="button" class="rv-pics${o ? " two" : ""}" data-cmp aria-label="放大比較">${o ? pic(Drive.thumb(o), "原圖") : ""}${pic(fid ? Drive.thumb(fid) : PHOTO(x.src, "../"), o ? "生圖" : "生圖（無原圖可比）")}</button>` : `<div class="rv-im rv-no">${esc(x.empty)}</div>`;
       const btn = (v, label) => `<button type="button" data-set="${v}" class="${st === v ? "on" : ""}">${label}</button>`;
-      return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}</div>
+      return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}${fid && redoLabel((Store.data.photoRedo || {})[fid]) ? `<p>${esc(redoLabel((Store.data.photoRedo || {})[fid]))}</p>` : ""}</div>
         ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
     };
     const rawCards = list => list.map((x, i) => `${i && list[i - 1].folder === x.folder ? "" : `<h3 class="rv-eq">${esc(x.folder)}（${list.filter(y => y.folder === x.folder).length}）</h3>`}<div class="rv-card rv-raw" data-orig="${esc(x.fid)}" data-title="${esc(x.folder)}"><button type="button" class="rv-pics" data-cmp aria-label="放大"><span class="rv-im"><img src="${esc(Drive.thumb(x.fid))}" alt="原圖" loading="lazy"><u>尚未生圖</u></span></button></div>`).join("");
@@ -166,6 +169,7 @@
     const render = () => {
       const g = collect(), keys = ["redo", "review", "none", "empty", "done", "hidden", "group"];
       root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
+        <label class="rv-flow">預設生圖流程　<select data-flow>${[["A", "A　純白去背（不留原教室）"], ["B", "B　保留透視，最後換背景"], ["AB", "A、B 各生一張"]].map(([v, n]) => `<option value="${v}" ${((Store.data.redoSettings || {}).flow || "A") === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
         + keys.filter(k => !only || only === k).map(k => {
           const open = only === k || openSecs.has(k);
@@ -178,6 +182,7 @@
     };
     const redraw = () => { const y = scrollY; render(); scrollTo(0, y); };   // 保留展開的區塊與捲動位置
     const change = (fn, msg) => { pushUndo(); fn(); Store.save(); redraw(); Ui.toast(msg, true); };
+    root.addEventListener("change", e => { if (e.target.matches("[data-flow]")) { (Store.data.redoSettings ||= {}).flow = e.target.value; Store.save(); Ui.toast("已設定預設流程：" + e.target.selectedOptions[0].textContent.trim()); } });
     root.addEventListener("click", e => {
       const t = e.target.closest("[data-only]"); if (t) { only = t.dataset.only; return render(); }
       const c = e.target.closest(".rv-card"); if (!c) return;
@@ -188,7 +193,7 @@
       if (e.target.closest("[data-hide]")) { const k = statusKey(src); return change(() => { const pm = (Store.data.photoMarks ||= {}); if (pm[k] === "hide") delete pm[k]; else pm[k] = "hide"; }, "已更新隱藏狀態"); }
       const n = e.target.closest("[data-note]"); if (n) {
         const fid = n.dataset.note, old = (Store.data.photoNotes || {})[fid] || "";
-        return noteDialog(old, $(".rv-t b", c).textContent, v => change(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(src, "redo"); } else delete pn[fid]; }, v ? "已儲存說明，並標為要重生" : "已清除說明"));
+        return noteDialog(old, $(".rv-t b", c).textContent, (v, o) => change(() => { const pn = (Store.data.photoNotes ||= {}), pr = (Store.data.photoRedo ||= {}); if (v) pn[fid] = v; else delete pn[fid]; if (Object.keys(o).length) pr[fid] = o; else delete pr[fid]; if (v || Object.keys(o).length) setStatus(src, "redo"); }, v || Object.keys(o).length ? "已儲存，並標為要重生" : "已清除說明"), (Store.data.photoRedo || {})[fid] || {});
       }
     });
     Ui.bar(redraw, "照片審核", "review");
@@ -470,10 +475,10 @@
     const photoNoteOf = d => { try { const f = photoFid(d); return f ? ((Store.data.photoNotes || {})[f] || "") : ""; } catch { return ""; } };
     function openNoteDialog(d) {
       const fid = photoFid(d); if (!fid) { Ui.toast("只有雲端硬碟的照片可以寫重生說明"); return; }
-      noteDialog((Store.data.photoNotes || {})[fid] || "", d.label || "", v => {
-        mut(() => { const pn = (Store.data.photoNotes ||= {}); if (v) { pn[fid] = v; setStatus(fid, "redo"); } else delete pn[fid]; });
-        stBadges(); renderTb(); Ui.toast(v ? "已儲存重生說明" : "已清除說明");
-      });
+      noteDialog((Store.data.photoNotes || {})[fid] || "", d.label || "", (v, o) => {
+        mut(() => { const pn = (Store.data.photoNotes ||= {}), pr = (Store.data.photoRedo ||= {}); if (v) pn[fid] = v; else delete pn[fid]; if (Object.keys(o).length) pr[fid] = o; else delete pr[fid]; if (v || Object.keys(o).length) setStatus(fid, "redo"); });
+        stBadges(); renderTb(); Ui.toast(v || Object.keys(o).length ? "已儲存重生設定" : "已清除說明");
+      }, (Store.data.photoRedo || {})[fid] || {});
     }
 
     function select(d) {

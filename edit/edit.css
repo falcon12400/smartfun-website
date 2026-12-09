@@ -228,3 +228,8 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 #ed-queue button{flex:none;font:inherit;padding:6px 14px;border-radius:10px;border:1px solid #ccc;background:#fff;color:inherit}
 #ed-sheet .ed-covers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #ed-sheet .ed-covers .ed-th{width:auto;min-width:0}
+.nd-o small{display:block;margin:10px 0 4px;color:#666}
+.nd-o div{display:flex;flex-wrap:wrap;gap:6px 14px}
+.nd-o label{display:flex;align-items:center;gap:4px;font-size:14px}
+.rv-flow{display:block;margin:10px 0;font-size:14px}
+.rv-flow select{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid #ccc;max-width:100%}
