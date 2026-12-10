@@ -86,6 +86,7 @@ SLEEP = time.sleep   # 測試時換成假的
 AGY_ENABLED = False
 AGY_OFF = "停用中：平台不允許用臨時推論生圖，等平台提供生圖功能"
 STATUS_PUSH = status.publish   # 寫手機狀態頁；測試時換成假的
+CODEX_SAID = []     # Codex 最後一次的回覆（沒畫圖時當失敗原因）
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
 
@@ -346,6 +347,7 @@ def generate(images_in, prompt):
         p = subprocess.run([codex_exe(), "exec", "--skip-git-repo-check", "-s", "read-only", "-i", ",".join(images_in), "-"],
                            cwd=tmp, input=prompt.encode("utf-8"), capture_output=True, timeout=900)
     out = (p.stdout + p.stderr).decode("utf-8", "replace")
+    CODEX_SAID[:] = [" ".join(p.stdout.decode("utf-8", "replace").split())[-200:]]   # exec 的 stdout＝最後回覆
     limit = re.search(r"usage limit.*?try again at ([^\n.]+(?:\.m\.)?)", out)
     if limit:
         raise Quota(limit.group(1))
@@ -508,7 +510,11 @@ class CodexEngine(Engine):
             print(self.reason)
             CODEX_OUT.append(str(q))
             return None, "wait"
-        if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
+        said = CODEX_SAID[0] if CODEX_SAID else ""
+        if not image and said:               # Codex 有回話說明為什麼沒畫＝明確失敗
+            self.reason = said
+            print(f"{item['key']}：Codex 沒有畫：{said}")
+        elif not image:    # 沒有圖、沒有回話、也沒看到額度用完的訊息＝原因未知
             record_unknown(ART, {"at": time.strftime("%m-%d %H:%M"), "item": item["key"], "status": "codex", "reason": "Codex 沒有產出圖片，原因不明", "llm": "", "recovered": False, "url": ""})
         return image, "ok" if image else "failed"
 
