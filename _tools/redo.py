@@ -728,7 +728,7 @@ def main():
     ap.add_argument("--single", action="store_true", help="用舊的單段式生圖")
     ap.add_argument("--flow", choices=["A", "B", "AB"], help="指定流程（沒指定就依審核頁的選擇，預設 A）")
     ap.add_argument("--max", type=int, default=0, help="每個 worker 最多畫幾張就收工（預設 0＝一直做到沒有待辦）")
-    ap.add_argument("--lifetime", type=int, default=3 * 3600, help="worker 最長活多久（秒），到了結束，由排程重新啟動")
+    ap.add_argument("--lifetime", type=int, default=90 * 60, help="worker 最長活多久（秒），到了結束，由排程重新啟動")
     ap.add_argument("--poll", type=int, default=60, help="引擎冷卻或等別人時，隔幾秒再看一次")
     a = ap.parse_args()
     MASKED.mkdir(exist_ok=True)
