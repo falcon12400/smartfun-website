@@ -403,7 +403,7 @@ class AgyImage:
         out = self.art / "_agy" / f"{key}-{time.strftime('%H%M%S')}.png"
         out.parent.mkdir(exist_ok=True)
         ask = ("請呼叫你的 image-generator 工具生成「一張」圖：先讀附圖當參考，依下列需求生圖，存成這個絕對路徑：" + str(out) + "\n"
-               "完成後只回覆該檔案路徑；拿到子代理產生的圖後請複製到上面的路徑；失敗就回覆失敗原因。\n需求：\n" + prompt)
+               "完成後只回覆該檔案路徑；拿到子代理產生的圖後請複製到上面的路徑；失敗就回覆失敗原因。這是一次性呼叫、回覆完就結束，沒有下一輪：生圖子代理還在跑時不要回覆「等待中」，一定要等它完成並複製好檔案後才回覆。\n需求：\n" + prompt)
         body = {"task": "general", "model": "smart", "prompt": ask, "images": allowed_images(images, self.art),
                 "caller": "smartfun-redo", "timeoutSeconds": 280}
         text = ""
