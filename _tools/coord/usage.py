@@ -34,6 +34,32 @@ def record(art, engine, event, item="", seconds=None, detail="", now=time.time):
         pass                      # 記錄失敗不影響生圖
 
 
+def draw_log(art, engine, item, step, prompt="", images=(), output="", file="", now=time.time):
+    """每次生圖記一筆（使用者 #2173：哪張圖是誰畫的、提示詞是什麼）。只存本機 AI重繪/_coord/draws.jsonl，不上網。
+    file＝上傳雲端硬碟的成品檔名（發布那一筆才有）。"""
+    try:
+        f = Path(art) / "_coord" / "draws.jsonl"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        row = {"at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now())), "engine": engine, "item": item, "step": step}
+        row.update({k: v for k, v in (("file", file), ("output", str(output or "")), ("refs", [str(i) for i in images]), ("prompt", prompt)) if v})
+        with open(f, "a", encoding="utf-8") as out:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def draws(art, word):
+    """查某張圖：word 可以是檔名或圖的代號（例 p01-23）。"""
+    out = []
+    try:
+        for line in (Path(art) / "_coord" / "draws.jsonl").read_text(encoding="utf-8").splitlines():
+            if word in line:
+                out.append(json.loads(line))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
 def last_event(art, engine):
     """這個引擎最後一次是 blocked 還是 resumed（沒有就回傳 resumed）。"""
     for row in reversed(load(art)):
@@ -109,4 +135,8 @@ def report(art=ART):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    print(report())
+    if len(sys.argv) > 1:              # py -3 _tools/coord/usage.py p01-23 → 誰畫的、提示詞
+        for row in draws(ART, sys.argv[1]):
+            print(json.dumps(row, ensure_ascii=False, indent=1))
+    else:
+        print(report())

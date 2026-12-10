@@ -416,6 +416,8 @@ class Engine:
         """step 加上用量紀錄：成功／失敗／不明、花幾秒、原因（使用者 #2169 要看各管道瓶頸）。"""
         self.reason, started = "", time.time()
         image, outcome = self.step(item, images_in, prompt)
+        usage.draw_log(ART, self.name, item["key"], item.get("_step", "").split("|")[1] if "|" in item.get("_step", "") else "",
+                       prompt, images_in, image)
         usage.record(ART, self.name, "ok" if image else ("fail" if outcome == "failed" else "unknown"),
                      item["key"], time.time() - started, "" if image else self.reason)
         return image, outcome
@@ -668,6 +670,7 @@ def run_worker(name, a):
                 breaker.update(lambda s: s["streak"].__setitem__(name, 0))
                 for k, (img, tag) in enumerate(made):
                     done.append((it if k == 0 else {**it, "fid": None, "key": f"{it['key']}{tag}"}, upload(it, img, tag)))
+                    usage.draw_log(ART, name, it["key"], "發布", output=img, file=done[-1][1])
                 written = publish(done)
                 for d, _ in done:
                     if d in written:
