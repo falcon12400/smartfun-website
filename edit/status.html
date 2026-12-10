@@ -51,6 +51,8 @@ small{color:#9a877a}
           return `<div class="card"><h2>${NAMES[k] || esc(k)}<span class="tag ${cls}">${label}</span></h2>
             ${e.state === "drawing" && !d.paused ? `<p>${esc(e.title || e.item)}<br><small>${esc(e.item)}</small></p>` : e.detail ? `<p>${esc(e.detail)}</p>` : ""}
             ${cool ? `<p>⏰ ${clock(e.coolUntil)} 再試</p>` : ""}
+            ${e.today != null ? `<p>📈 今天生了 ${e.today} 次</p>` : ""}
+            ${(e.limits || []).slice().reverse().map(l => `<p><small>${clock(l.at)} 生了 ${l.after} 次後停下，${l.back ? `${Math.round((l.back - l.at) / 60)} 分鐘後恢復` : "還沒恢復"}</small></p>`).join("")}
             <small>${e.done ? `這一輪畫好 ${e.done} 張・` : ""}${e.at ? ago(e.at) : ""}</small></div>`;
         }).join("");
     } catch (err) {

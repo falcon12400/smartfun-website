@@ -57,7 +57,7 @@ def test_lock_exclusive_and_stale():
         pass
 
 
-class FakeEngine:
+class FakeEngine(redo.Engine):
     """step 依劇本回傳。script：每次呼叫的結果 ok｜wait｜failed。"""
 
     def __init__(self, name, script, down=()):

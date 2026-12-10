@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from claims import Claims, file_lock
 sys.path.insert(0, str(Path(__file__).resolve().parent / "coord"))
 import status
+import usage
 from state import Journal, alive
 from engines import QUOTA_WINDOWS, AgyImage, ChatGPT, Gemini, all_quota, judge, quota_block, record_unknown
 
@@ -406,10 +407,18 @@ def _publish(done):
 
 class Engine:
     """引擎共同介面。step 回傳 (圖片或 None, 狀況)；狀況：ok｜wait（引擎本身不能用／結果未知，不算這張的錯）｜failed（算這張一次失敗）。"""
-    name = ""
+    name, reason = "", ""
 
     def unavailable(self, sig=""):
         return ""
+
+    def run(self, item, images_in, prompt):
+        """step 加上用量紀錄：成功／失敗／不明、花幾秒、原因（使用者 #2169 要看各管道瓶頸）。"""
+        self.reason, started = "", time.time()
+        image, outcome = self.step(item, images_in, prompt)
+        usage.record(ART, self.name, "ok" if image else ("fail" if outcome == "failed" else "unknown"),
+                     item["key"], time.time() - started, "" if image else self.reason)
+        return image, outcome
 
 
 class WebEngine(Engine):
@@ -433,6 +442,7 @@ class WebEngine(Engine):
         if status == "ok":
             self.impl.succeeded(sig)
             return image, "ok"
+        self.reason = f"{status} {reason}"
         print(f"{item['key']}：{self.impl.label} 沒有拿到圖（{status}）{reason}")
         self.impl.failed(sig, status, reason)
         if status != "failed" or self.impl.unavailable(""):     # 結果未知、或失敗讓整個引擎進冷卻（額度用完）＝不是這張的錯
@@ -454,6 +464,7 @@ class AgyEngine(Engine):
         image, reason = self.impl.generate(item["key"], images_in, prompt)
         if image:
             return image, "ok"
+        self.reason = reason
         print(f"{item['key']}：agy 沒有拿到圖：{reason}")
         return None, "wait" if self.impl.state["until"] > time.time() else "failed"
 
@@ -476,7 +487,8 @@ class CodexEngine(Engine):
         except subprocess.TimeoutExpired:
             image = None
         except Quota as q:
-            print(f"Codex 額度用完（{q}）")
+            self.reason = f"Codex 額度用完（{q}）"
+            print(self.reason)
             CODEX_OUT.append(str(q))
             return None, "wait"
         if not image:      # 沒有圖、也沒看到額度用完的訊息＝原因未知
@@ -509,14 +521,14 @@ def draw(item, ref, eng, single=False, flow="A", claims=None):
     if single:
         images_in, prompt = inputs_for(item, ref)
         print(f"生圖 {item['key']}（{eng.name}）…", flush=True)
-        return eng.step({**item, "_step": f"{item['key']}|single"}, images_in, prompt)
+        return eng.run({**item, "_step": f"{item['key']}|single"}, images_in, prompt)
     equip = bool(EQUIP_NOTE.search(note_text(item["note"])))
     product = product_of(item)
     if parts and current and Path(current).exists():          # 只改指定部分：以目前這張成品為底
         with_product = "equipment" in parts and bool(product)
         images_in = [str(current)] + ([product] if with_product else [])
         print(f"生圖 {item['key']}（{eng.name}；只重繪{'、'.join(PART_TEXT[x] for x in parts)}）…", flush=True)
-        return eng.step({**item, "_step": f"{item['key']}|parts|{note_text(item['note'])}"}, images_in, prompt_parts(item, parts, with_product))
+        return eng.run({**item, "_step": f"{item['key']}|parts|{note_text(item['note'])}"}, images_in, prompt_parts(item, parts, with_product))
     steps = [(STEP_A1, False), (STEP_A2, True)] if flow == "A" else [(STEP_B1, False), (STEP_B2, True), (STEP_B3, False)]
     folder = ART / "_stage1"
     folder.mkdir(exist_ok=True)
@@ -530,7 +542,7 @@ def draw(item, ref, eng, single=False, flow="A", claims=None):
         if wants_product and equip and product:                # 備註在講教具長相：附商品照與規格
             images_in.append(product)
         print(f"生圖 {item['key']}（{eng.name}；{FLOW_NAME[flow]} 第 {n + 1}/{len(steps)} 步）…", flush=True)
-        image, outcome = eng.step({**item, "_step": f"{item['key']}|{flow}{n}|{note_text(item['note'])}"}, images_in,
+        image, outcome = eng.run({**item, "_step": f"{item['key']}|{flow}{n}|{note_text(item['note'])}"}, images_in,
                                   prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()))
         if not image:
             return None, outcome
@@ -612,6 +624,7 @@ def run_worker(name, a):
                 report("idle", detail="沒有待重生的圖", queue=len(items), force=True)
                 break
             why = eng.unavailable()
+            usage.mark_state(ART, name, why)
             if why:
                 print(f"[{name}] 先不畫：{why}")
                 report("waiting", detail=why, queue=len(items))

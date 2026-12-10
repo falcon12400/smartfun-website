@@ -6,6 +6,8 @@
 import json, os, subprocess, tempfile, time
 from pathlib import Path
 
+import usage
+
 FIREBASE = ["node", "E:/DevTools/firebase-cli/node_modules/firebase-tools/lib/bin/firebase.js"]
 PROJECT = ["--project", "smartfunyearendparty"]
 MIN_GAP = 45          # 兩次寫資料庫至少隔幾秒（狀態改變很大時 force）
@@ -48,6 +50,13 @@ def collect(art, engines, now=time.time):
             queues.append((w.get("at", 0), w["queue"]))
     if queues:
         out["queue"] = max(queues)[1]
+    for e, s in usage.summarize(usage.load(art), now).items():
+        if e not in out["engines"] or not (s["total"] or s["episodes"]):
+            continue
+        # 公開資料只放數字與時間，不放原因全文
+        out["engines"][e]["today"] = s["today"]
+        out["engines"][e]["limits"] = [{k: v for k, v in (("at", x["at"]), ("after", x["after"]), ("back", x["recovered"])) if v is not None}
+                                       for x in s["episodes"][-5:]]
     return out
 
 
