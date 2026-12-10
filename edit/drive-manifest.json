@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-10T11:51:41+0800",
+ "generatedAt": "2026-12-10T11:58:27+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -1727,6 +1727,10 @@
     "name": "聰明小8",
     "folders": [],
     "files": [
+     {
+      "id": "1qdWb1Lt53xLtSib8VpfrtgzYWc9H_NHA",
+      "name": "LINE_ALBUM_聰明小8_261202_1_v01_codex.jpg"
+     },
      {
       "id": "1cXftSzGPXD7lmROPimqJX66gg_CeXWxk",
       "name": "LINE_ALBUM_聰明小8_261202_4_v01_忠實.jpg"
