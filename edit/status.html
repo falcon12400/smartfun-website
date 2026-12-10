@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>生圖狀態｜聰明動</title>
+<style>
+body{margin:0;font-family:-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#fff8ee;color:#3d2f27}
+header{background:#2b2b2b;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center}
+header a{color:#fff;text-decoration:none;background:#444;border-radius:10px;padding:8px 12px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.sum{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;border:2px solid #f3e6d3}
+.sum b{font-size:22px;display:block}
+.sum.stop{border-color:#d9552e}
+.card{background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px;border:2px solid #f3e6d3}
+.card h2{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tag{font-size:13px;border-radius:99px;padding:3px 10px;background:#eee;white-space:nowrap}
+.tag.drawing{background:#d8f0d2;color:#24601a}.tag.waiting{background:#ffe3a3;color:#6b4a00}.tag.bad{background:#f8d3c8;color:#8a2a10}
+.card p{margin:3px 0;font-size:14px;color:#6d5a4e}
+small{color:#9a877a}
+</style>
+</head>
+<body>
+<header><a href="index.html">‹ 教具</a><a href="review.html">🖼 審核</a><span>生圖狀態</span></header>
+<main id="main"><div class="sum">讀取中…</div></main>
+<script src="../assets/firebase-config.js"></script>
+<script>
+(() => {
+  const NAMES = { gemini: "Gemini 網頁版", chatgpt: "ChatGPT 網頁版", agy: "Antigravity", codex: "Codex" };
+  const STATE = { drawing: ["正在畫", "drawing"], waiting: ["休息中", "waiting"], idle: ["待命", ""], paused: ["暫停", "bad"], crashed: ["當掉了", "bad"] };
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const clock = t => new Date(t * 1000).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const ago = t => { const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)); return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : `${Math.floor(m / 60)} 小時前`; };
+  const main = document.getElementById("main");
+  async function load() {
+    try {
+      const url = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "") + "/smartfunTest/genStatus.json";
+      const d = await (await fetch(url, { cache: "no-store" })).json();
+      if (!d) { main.innerHTML = '<div class="sum">還沒有生圖紀錄。</div>'; return; }
+      const list = Object.keys(NAMES).map(k => [k, (d.engines || {})[k] || {}]);
+      const now = Date.now() / 1000;
+      const drawing = list.filter(([, e]) => e.state === "drawing" && now - e.at < 3600).length;
+      const stale = now - d.updatedAt > 3600;
+      const head = d.paused ? "⏸ 生圖暫停中" : stale ? "💤 目前沒有在跑" : drawing ? `🎨 ${drawing} 個引擎正在畫` : "目前沒有在畫";
+      main.innerHTML = `<div class="sum${d.paused ? " stop" : ""}"><b>${head}</b>${d.queue != null ? `<p>還有 ${d.queue} 張等著畫</p>` : ""}<small>${ago(d.updatedAt)}更新</small></div>` +
+        list.map(([k, e]) => {
+          const cool = e.coolUntil > now;
+          let [label, cls] = cool ? ["休息中", "waiting"] : STATE[e.state] || ["沒啟動", ""];
+          if ((d.paused || (e.state === "drawing" && now - e.at > 3600))) [label, cls] = d.paused ? ["暫停", "bad"] : ["沒啟動", ""];
+          return `<div class="card"><h2>${NAMES[k] || esc(k)}<span class="tag ${cls}">${label}</span></h2>
+            ${e.state === "drawing" && !d.paused ? `<p>${esc(e.title || e.item)}<br><small>${esc(e.item)}</small></p>` : e.detail ? `<p>${esc(e.detail)}</p>` : ""}
+            ${cool ? `<p>⏰ ${clock(e.coolUntil)} 再試</p>` : ""}
+            <small>${e.done ? `這一輪畫好 ${e.done} 張・` : ""}${e.at ? ago(e.at) : ""}</small></div>`;
+        }).join("");
+    } catch (err) {
+      main.innerHTML = '<div class="sum">讀不到狀態，請稍後重新整理。</div>';
+    }
+  }
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

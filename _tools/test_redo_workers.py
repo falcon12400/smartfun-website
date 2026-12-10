@@ -100,6 +100,7 @@ def setup(keys):
             state["published"].append((item["key"], name))
         return [d for d, _ in done]
     redo.upload, redo.publish = upload, publish
+    redo.STATUS_PUSH = lambda *a, **k: False
     redo.SLEEP = lambda s: (state.__setitem__("slept", state["slept"] + 1), time.sleep(0.2))
     return art, state
 

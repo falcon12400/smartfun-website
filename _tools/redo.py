@@ -28,6 +28,9 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from claims import Claims, file_lock
+sys.path.insert(0, str(Path(__file__).resolve().parent / "coord"))
+import status
+from state import Journal, alive
 from engines import QUOTA_WINDOWS, AgyImage, ChatGPT, Gemini, all_quota, judge, quota_block, record_unknown
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,6 +73,7 @@ EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條�
 
 ENGINES = ["gemini", "chatgpt", "agy", "codex"]   # 四個獨立生圖引擎，各有各的冷卻與額度，平行運作
 SLEEP = time.sleep   # 測試時換成假的
+STATUS_PUSH = status.publish   # 寫手機狀態頁；測試時換成假的
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
 
@@ -82,6 +86,13 @@ LIMIT = 2
 def quota_limits():
     """Codex 的額度；讀不到就回傳 None。"""
     return all_quota().get("codex")
+
+
+def manual_reason(f):
+    try:
+        return f.read_text(encoding="utf-8-sig", errors="replace").strip()[:100]
+    except OSError:
+        return ""
 
 
 class Breaker:
@@ -128,7 +139,9 @@ class Breaker:
         for f in (self.global_paused, self.paused_file):
             if not f.exists():
                 continue
-            info = json.loads(f.read_text(encoding="utf-8"))
+            info = self.auto_pause(f)
+            if info is None:                      # 使用者／管理員手動寫的暫停（純文字）：永遠不自動解除
+                return "手動暫停：" + (manual_reason(f) or f.name)
             if any(self.sig(it) not in info["items"] for it in items):
                 f.unlink(missing_ok=True)
                 self.update(lambda s: s["streak"].pop(self.engine, None))
@@ -136,6 +149,15 @@ class Breaker:
                 continue
             return f"{info['at']} {info['reason']}"
         return ""
+
+    @staticmethod
+    def auto_pause(f):
+        """程式自己熔斷寫的暫停檔回傳內容；其他（手動）回傳 None。"""
+        try:
+            info = json.loads(f.read_text(encoding="utf-8-sig"))
+            return info if isinstance(info, dict) and isinstance(info.get("items"), list) else None
+        except (OSError, ValueError):
+            return None
 
     def pause(self, reason, items):
         info = {"at": time.strftime("%Y-%m-%d %H:%M"), "reason": reason, "items": [self.sig(it) for it in items]}
@@ -401,7 +423,13 @@ class WebEngine(Engine):
 
     def step(self, item, images_in, prompt):
         sig = Breaker.sig(item)
-        status, image, reason = self.impl.generate(item["aid"], images_in, prompt)
+        journal, step_key = Journal(ART / "_coord"), item.get("_step") or item["key"]
+        name, resumed = journal.open_attempt(step_key, self.name, self.impl.new_name(item["aid"]))
+        if resumed:
+            print(f"{item['key']}：接著上次沒做完的請求（{name}）")
+        status, image, reason = self.impl.generate(item["aid"], images_in, prompt, name=name)
+        if not (status == "paused" and reason.startswith("平台暫時不可用")):     # 平台連不到：保持未結案，下次沿用同一個請求
+            journal.close_attempt(step_key, self.name, status, reason)
         if status == "ok":
             self.impl.succeeded(sig)
             return image, "ok"
@@ -481,14 +509,14 @@ def draw(item, ref, eng, single=False, flow="A", claims=None):
     if single:
         images_in, prompt = inputs_for(item, ref)
         print(f"生圖 {item['key']}（{eng.name}）…", flush=True)
-        return eng.step(item, images_in, prompt)
+        return eng.step({**item, "_step": f"{item['key']}|single"}, images_in, prompt)
     equip = bool(EQUIP_NOTE.search(note_text(item["note"])))
     product = product_of(item)
     if parts and current and Path(current).exists():          # 只改指定部分：以目前這張成品為底
         with_product = "equipment" in parts and bool(product)
         images_in = [str(current)] + ([product] if with_product else [])
         print(f"生圖 {item['key']}（{eng.name}；只重繪{'、'.join(PART_TEXT[x] for x in parts)}）…", flush=True)
-        return eng.step(item, images_in, prompt_parts(item, parts, with_product))
+        return eng.step({**item, "_step": f"{item['key']}|parts|{note_text(item['note'])}"}, images_in, prompt_parts(item, parts, with_product))
     steps = [(STEP_A1, False), (STEP_A2, True)] if flow == "A" else [(STEP_B1, False), (STEP_B2, True), (STEP_B3, False)]
     folder = ART / "_stage1"
     folder.mkdir(exist_ok=True)
@@ -502,7 +530,8 @@ def draw(item, ref, eng, single=False, flow="A", claims=None):
         if wants_product and equip and product:                # 備註在講教具長相：附商品照與規格
             images_in.append(product)
         print(f"生圖 {item['key']}（{eng.name}；{FLOW_NAME[flow]} 第 {n + 1}/{len(steps)} 步）…", flush=True)
-        image, outcome = eng.step(item, images_in, prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()))
+        image, outcome = eng.step({**item, "_step": f"{item['key']}|{flow}{n}|{note_text(item['note'])}"}, images_in,
+                                  prompt_flow(item, text, spec_lines(item) if len(images_in) > 1 else ()))
         if not image:
             return None, outcome
         if n + 1 < len(steps):
@@ -557,11 +586,17 @@ def run_worker(name, a):
     """一個引擎一個 worker：重複「讀最新待辦 → 認領一張 → 畫 → 寫進網站 → 釋放」，直到沒有待辦。
     引擎冷卻／額度用完時立刻釋放手上的圖，等冷卻結束再回來；已被別的引擎畫完或認領的圖不會重畫。"""
     lock = ART / f"_redo.{name}.lock"
-    if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600:
+    if not a.list and lock.exists() and time.time() - lock.stat().st_mtime < 3600 and alive(lock.read_text().strip() or None):
         print(f"[{name}] 另一個 worker 正在跑，略過（異常中斷過的話刪掉 AI重繪/_redo.{name}.lock）")
         return
     breaker, claims, eng = Breaker(ART, name), Claims(ART), make_engine(name, not (a.source or a.ignore_quota))
     started, tried, finished = time.time(), set(), 0
+    journal = Journal(ART / "_coord")
+
+    def report(state, it=None, detail="", queue=None, force=False):
+        status.write_worker(ART, name, state, it["key"] if it else "", it["title"] if it else "", detail, finished, queue)
+        STATUS_PUSH(ART, ENGINES, force=force)
+
     lock.write_text(str(os.getpid()))
     try:
         while time.time() - started < a.lifetime:
@@ -570,13 +605,16 @@ def run_worker(name, a):
             reason = breaker.paused(items)
             if reason:
                 print(f"[{name}] ⏸ 暫停中：{reason}（解除：--resume）")
+                report("paused", detail=reason.split("：")[0], queue=len(items), force=True)
                 break
             if not cand:
                 print(f"[{name}] 沒有待重生項目了")
+                report("idle", detail="沒有待重生的圖", queue=len(items), force=True)
                 break
             why = eng.unavailable()
             if why:
                 print(f"[{name}] 先不畫：{why}")
+                report("waiting", detail=why, queue=len(items))
                 SLEEP(a.poll)
                 continue
             picked = None
@@ -596,14 +634,19 @@ def run_worker(name, a):
                 SLEEP(a.poll)
                 continue
             it, done = picked, []
+            report("drawing", it, queue=len(items), force=True)
+            journal.event(name, it["key"], "claimed")
             try:
                 made, outcome = make_images(it, eng, a, claims)
                 if not made:
                     if outcome == "wait":                # 引擎擋住了：釋放，讓別的引擎接手（_stage1 存好的步驟會接續）
                         tried.add(it["key"]) if eng.unavailable(Breaker.sig(it)) else None
                         print(f"[{name}] {it['key']} 先放回去給別的引擎")
+                        journal.event(name, it["key"], "released", eng.unavailable() or "結果未知")
+                        report("waiting", detail=eng.unavailable() or "這張結果未知，放回去", force=True)
                         continue
                     print(f"[{name}] {it['key']}：沒有拿到圖")
+                    journal.event(name, it["key"], "failed")
                     tried.add(it["key"])
                     if breaker.failed(it):
                         breaker.pause(f"{name} 連續 {LIMIT} 次沒有拿到圖（可能一直被拒絕）", items)
@@ -619,6 +662,8 @@ def run_worker(name, a):
                     elif breaker.failed(d):
                         breaker.pause(f"{name}：圖畫好了但一直換不上（雲端硬碟或資料庫有問題）", items)
                 finished += 1
+                journal.event(name, it["key"], "published")
+                report("idle", detail=f"剛畫好 {it['key']}", force=True)
             finally:
                 claims.release(it["key"], name)
             if a.max and finished >= a.max:
@@ -626,6 +671,7 @@ def run_worker(name, a):
         print(f"[{name}] 結束，完成 {finished} 張")
     finally:
         lock.unlink(missing_ok=True)
+        STATUS_PUSH(ART, ENGINES, force=True)
 
 
 def launcher(a):
@@ -635,9 +681,37 @@ def launcher(a):
     for flag, on in (("--ignore-quota", a.ignore_quota), ("--no-judge", a.no_judge), ("--single", a.single)):
         pass_args += [flag] if on else []
     pass_args += (["--only", *a.only] if a.only else []) + (["--from", a.source] if a.source else []) + (["--flow", a.flow] if a.flow else [])
-    procs = [subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--engine", e, *pass_args]) for e in names]
-    for p in procs:
-        p.wait()
+    stop = ART / "_redo.paused"
+    if stop.exists() and Breaker.auto_pause(stop) is None:
+        print(f"⏸ 手動暫停中，不啟動：{manual_reason(stop)}（恢復：刪除 AI重繪/_redo.paused）")
+        STATUS_PUSH(ART, ENGINES, force=True)
+        return
+    watch([[sys.executable, str(Path(__file__).resolve()), "--engine", e, *pass_args] for e in names], names)
+    STATUS_PUSH(ART, ENGINES, force=True)
+
+
+def watch(commands, names, popen=subprocess.Popen, sleep=None, restarts=3):
+    """看門狗：同時跑各引擎的 worker；哪個異常結束（當掉）就重新啟動，最多 restarts 次。
+    整支都死掉時，由排程下一次呼叫重新啟動（死掉的 worker 留下的鎖與認領會依行程是否存在立刻回收）。"""
+    sleep = sleep or SLEEP
+    procs, used = {n: popen(c) for n, c in zip(names, commands)}, {n: 0 for n in names}
+    cmd = dict(zip(names, commands))
+    while procs:
+        for n, p in list(procs.items()):
+            code = p.poll()
+            if code is None:
+                continue
+            del procs[n]
+            if code != 0 and used[n] < restarts:
+                used[n] += 1
+                print(f"[看門狗] {n} 異常結束（代碼 {code}），第 {used[n]} 次重新啟動")
+                Journal(ART / "_coord").event(n, "", "restarted", f"exit {code}")
+                procs[n] = popen(cmd[n])
+            elif code != 0:
+                print(f"[看門狗] {n} 連續當掉 {restarts} 次，這一輪不再重啟")
+                status.write_worker(ART, n, "crashed", detail=f"連續當掉（代碼 {code}）")
+        if procs:
+            sleep(5)
 
 
 def main():

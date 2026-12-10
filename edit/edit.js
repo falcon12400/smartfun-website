@@ -217,7 +217,7 @@
     bar(afterChange, hint, page) {
       const bar = $("#ed-bar"); if (!bar) return;
       bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 教具編輯${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・修改會自動存到資料庫（全部帳號共用同一份）</span></span><span id="ed-status" class="ed-st"></span>
-        <span class="ed-btns">${page === "review" ? '<a href="index.html" class="ed-rvl">‹ 教具</a>' : '<a href="review.html" class="ed-rvl">🖼 審核</a>'}<button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
+        <span class="ed-btns">${page === "review" ? '<a href="index.html" class="ed-rvl">‹ 教具</a>' : '<a href="review.html" class="ed-rvl">🖼 審核</a>'}<a href="status.html" class="ed-rvl">🎨 生圖</a><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
         <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a></div>`;
       $("#ed-undo").onclick = () => doUndo();
       $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };

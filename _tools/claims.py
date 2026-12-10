@@ -4,9 +4,12 @@
 - Claims：AI重繪/_claims.json，每筆 {引擎, pid, claimedAt}；20 分鐘沒更新就當作該 worker 已死，讓別的引擎接手。
   引擎額度用完、進冷卻或失敗時要立刻 release，讓其他引擎接手；畫好就 release（成品由網站資料庫的狀態決定是否還要重生）。
 """
-import json, os, time
+import json, os, sys, time
 from contextlib import contextmanager
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "coord"))
+from state import alive
 
 CLAIM_TIMEOUT = 20 * 60
 
@@ -67,7 +70,7 @@ class Claims:
 
     def _live(self, data):
         now = self.now()
-        return {k: v for k, v in data.items() if now - v.get("claimedAt", 0) < self.timeout}
+        return {k: v for k, v in data.items() if now - v.get("claimedAt", 0) < self.timeout and alive(v.get("pid"))}   # 持有的程式已經不在就立刻回收
 
     def claim(self, key, engine):
         """沒人（或已逾時）持有就認領並回傳 True；別人持有回傳 False；自己持有也算成功。"""

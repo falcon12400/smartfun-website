@@ -176,8 +176,11 @@ class Gemini:
             self.state["streak"] = GEMINI_LIMIT - 1   # 冷卻完試一次，再失敗就繼續冷卻
         self.save()
 
-    def generate(self, aid, images, prompt):
-        """回傳 (狀態 ok|failed|uncertain|paused, 圖片路徑或 None, 原因)。
+    def new_name(self, aid):
+        return f"redo-{aid}-{time.strftime('%Y%m%d-%H%M%S')}"
+
+    def generate(self, aid, images, prompt, name=None):
+        """回傳 (狀態 ok|failed|uncertain|paused, 圖片路徑或 None, 原因)。name＝上次沒結案的請求名稱（重開後接著做）。
 
         只認明確依據：ok＝拿到檔案，failed＝頁面明確拒絕。其他都是「未知」：
         請 LLM 看頁面上的字幫忙判斷，並記下來；累積多了通知維護者修腳本。
@@ -187,8 +190,10 @@ class Gemini:
         import platform_runner
         folder = self.art / f"_{self.provider}"
         folder.mkdir(parents=True, exist_ok=True)
-        name = f"redo-{aid}-{time.strftime('%Y%m%d-%H%M%S')}"
+        resumed, name = bool(name), name or self.new_name(aid)
         output = folder / f"{name}.jpg"
+        if resumed and output.exists() and output.stat().st_size >= 50_000:
+            return "ok", output, "上次已下載好"
         job = {"id": name, "prompt": prompt, "outputPath": str(output), "referenceImages": [str(Path(i)) for i in images],
                "keepOpenOnFailure": False}
 
