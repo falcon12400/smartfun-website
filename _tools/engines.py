@@ -5,6 +5,7 @@
 只會送出遮臉參考、商品照和 AI 成品，不送原始照片。
 """
 import urllib.error
+import urllib.request
 import json, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,23 @@ WEB_WAIT = 10 * 60          # 網頁版生圖遇到平台暫時不可用時，�
 WEB_SLEEP = time.sleep      # 測試時換成假的
 GEMINI_SHORT = 10 * 60      # 還沒送出就卡住（畫面沒準備好）只休息這麼久
 PAUSED_REPORT = 6           # 連續幾次「沒送出」才當成需要維護者看的問題
+# 回覆是「我現在根本不能畫圖」：引擎的問題（暫時聊天、被降級成文字模型），不能算在這張照片頭上
+CANT_DRAW = re.compile(r"無法使用內建生圖工具|无法使用内建生图|(?:文本|语言|語言) ?(?:AI|模型)|只[会會]生成文本|超出了?(?:这|這)?我的(?:能力|程序|程式)|程序代码的局限")
+QUEUED_TIMEOUT = re.compile(r"等待平台工作 (\S+) 逾時（最後狀態 queued）")
+
+
+def cancel_job(job_id):
+    """取消還在排隊的瀏覽器工作；成功＝確定沒送出，之後也不會偷偷跑。"""
+    try:
+        request = urllib.request.Request(f"{HUB}/api/v1/browser/jobs/{job_id}/cancel", data=b"{}", method="POST", headers={
+            "Content-Type": "application/json", "X-Requested-With": "local-hub", "X-Relay-Key": HUB_KEY.read_text(encoding="utf-8").strip()})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status == 200
+    except Exception as error:
+        print(f"取消排隊工作失敗：{type(error).__name__}")
+        return False
+
+
 UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修腳本
 UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
 MAINTAINER = "claude:聰明動教具網站"
@@ -146,7 +164,7 @@ class Gemini:
         return ""
 
     def succeeded(self, sig):
-        self.state.update(until=0, streak=0)
+        self.state.update(until=0, streak=0, cant_run=0)
         self.state["skip"].pop(sig, None)
         self.save()
 
@@ -164,6 +182,14 @@ class Gemini:
         return target if target > time.time() else target + 86400
 
     def failed(self, sig, status, reason=""):
+        if CANT_DRAW.search(reason):               # 引擎現在不能畫：休息，不記在這張上
+            self.state["until"] = time.time() + GEMINI_COOLDOWN
+            self.state["cant_run"] = self.state.get("cant_run", 0) + 1
+            self.save()
+            if self.state["cant_run"] == PAUSED_REPORT:
+                record_unknown(self.art, {"at": time.strftime("%m-%d %H:%M"), "item": "", "status": "cant",
+                                          "reason": f"{self.label} 連續 {PAUSED_REPORT} 次回覆不能畫圖：{reason[:120]}", "llm": "", "recovered": False, "url": ""})
+            return
         reset = self.quota_reset(reason)
         if reset:                                  # 額度用完：不是這張的問題，冷卻到重設時間再說
             self.state["until"] = reset + 120
@@ -231,8 +257,13 @@ class Gemini:
         status, reason = result["status"], str(result.get("reason", ""))[:200]
         if status != "ok" and "無法唯一確認新" in reason:
             status = "paused"                     # 平台管理員 #2184：開分頁階段就失敗，確定沒送出；下次用新請求編號重做
+        queued = QUEUED_TIMEOUT.search(reason)
+        if status != "ok" and queued and cancel_job(queued.group(1)):
+            status, reason = "paused", f"平台排隊太久，已取消（沒送出）：{queued.group(1)}"
         if status == "ok" and output.exists():
             return "ok", output, reason
+        if status != "ok" and CANT_DRAW.search(reason):
+            return "failed", None, reason
         if status == "failed":
             return "failed", None, reason
         # paused＝確定沒送出（頁面沒準備好、上傳沒完成、拿不到快照），是已知結果，引擎短暫冷卻後重試即可；
