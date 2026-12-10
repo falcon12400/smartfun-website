@@ -138,8 +138,8 @@ def test_release_on_wait_and_resume_from_stage_cache():
     assert a_eng.calls[0][0] == "p1_v01" and len(a_eng.calls) == 2
     assert C.Claims(art).owner("p1_v01") is None, "被擋後立刻釋放"
     assert state["published"] == []
-    run("chatgpt", b_eng)                                      # 別的引擎接手：只做第 2 步，用存好的第 1 步成果
-    assert len(b_eng.calls) == 1 and "_A1" in b_eng.calls[0][1][0], b_eng.calls
+    run("chatgpt", b_eng)                                      # 別的引擎接手：自己從第 1 步做起（各模型跑自己的兩步）
+    assert len(b_eng.calls) == 2 and "_A1_chatgpt" in b_eng.calls[1][1][0], b_eng.calls
     assert [k for k, _ in state["published"]] == ["p1_v01"]
 
 

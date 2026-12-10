@@ -61,13 +61,21 @@ ROOM = ("背景是明亮、有溫度的幼稚園體能教室：淺橡木色霧�
 HEAD = "請用內建生圖工具生成「一張」圖，不要寫程式、不要跑指令。"
 KEEP_POSE = "人數、動作姿態、手腳位置、面向方向、人與教具的相對位置 100% 鎖定附圖，不可改動作。"
 KEEP_GEAR = "教具 100% 保持原樣不動（形狀、層數、顏色、數量、擺放位置都不變），不要新增或刪除教具。"
-CARTOON = "人物（小朋友與大人）局部重畫成乾淨的 2D 卡通角色：臉部五官簡單清楚、頭身比例與大小照原照片（不要放大頭或眼睛）、素面單色衣褲，不可有馬賽克、模糊、口罩、制服圖案、校徽、文字或名字。"
+CARTOON = "人物（小朋友與大人）局部重畫成乾淨的 2D 卡通角色：臉部五官簡單清楚、頭身比例與大小照原照片（不要放大頭或眼睛）、素面單色衣褲，不可有馬賽克、模糊、口罩、制服圖案、校徽、文字或名字。所有人的衣服顏色必須換成與原照完全不同的素面單色運動服（嚴禁沿用原照制服的紅深藍、黃綠拼色）。"
 REAL = "每位卡通人物重畫成全新、自然的寫實台灣小朋友（約 5 歲）或大人（老師），臉部清晰自然、表情自然；衣服素面單色。成品必須像用相機拍到的真人照片：卡通只用來標示位置與姿勢，不要沿用它的五官、大頭或光滑質感。小朋友是真實 5 歲兒童的頭身比例（頭約身高的五分之一）、眼睛是一般大小的亞洲孩子眼型、有自然的皮膚紋理與髮絲；不要 3D 動畫、公仔、娃娃臉、大眼睛、磨皮或插畫感。"
 STEP_A1 = f"{HEAD}這是「局部修圖」，附圖是遮臉的實拍照：\n1. 只把照片裡的{CARTOON}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 把原本的牆面、地板、地板膠帶、雜物、被切到的路人全部抹成「純白色背景」，只留人物與教具（教具落地的淡淡陰影可保留）。橫式 4:3。"
 STEP_A2 = f"{HEAD}附圖是純白背景的構圖草稿，人物是 2D 卡通角色：\n1. 把{REAL}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 把純白背景換成下面描述的教室，鋪出新的地板，並畫出教具與人物落地的接觸陰影，透視要合理。橫式 4:3。\n{ROOM}"
 STEP_B1 = f"{HEAD}這是「局部修圖」，附圖是遮臉的實拍照：\n1. 只把照片裡的{CARTOON}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 相機角度與地板透視保持原樣。橫式 4:3。"
 STEP_B2 = f"{HEAD}附圖是構圖草稿，人物是 2D 卡通角色：\n1. 把{REAL}\n2. {KEEP_POSE}\n3. {KEEP_GEAR}\n4. 保留原本的地板與透視，人物與教具要自然接地。橫式 4:3、寫實攝影風。"
 STEP_B3 = f"{HEAD}附圖前景（人物與教具）、相機角度與地板透視 100% 鎖定不動；只把背景的牆面與地板換掉、清掉雜物與地板膠帶：\n{ROOM}\n人物與教具的位置、大小、姿態、長相完全不變。橫式 4:3。"
+# ChatGPT／Codex 的成品廣告感重（使用者 #2229、#2235）：第 2 步改用正面的紀實攝影描述
+REAL_DOC = ("每位卡通人物重畫成全新的台灣小朋友（約 5 歲）或大人（老師），衣服素面單色（沿用附圖草稿的衣服顏色）。"
+            "整張是未修圖的台灣幼兒園老師手機隨手側拍紀實照：自然平實室內日光與微細感光顆粒、真實低飽和膚色與衣服質感"
+            "（非商業廣告棚拍、無美肌濾鏡、無奶油暖黃柔光）；每位小朋友五官、臉型、髮型各異絕不撞臉，"
+            "表情自然平實、專注看著教具或腳下（不誇張大笑、不對鏡頭擺拍）；真實 5 歲台灣兒童頭身比例、自然皮膚紋理與髮絲。")
+ROOM_DOC = (ROOM.replace("明亮、有溫度的幼稚園體能教室", "平實的幼稚園體能教室").replace("柔和暖米白牆面", "米白牆面")
+            .replace("35mm 單眼寫實紀錄攝影風", "老師用手機隨手拍的紀實照、自然平實室內日光"))
+DOC_ENGINES = ("chatgpt", "codex")
 PART_TEXT = {"background": "背景（牆面、地板與背景擺設）", "people": "人物", "equipment": "教具"}
 FLOW_NAME = {"A": "A 純白去背", "B": "B 保透視換背景", "AB": "A、B 各生一張"}
 EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條紋|直角|三角|商品照")   # 備註在講教具長相時，第 2 步才附商品照
@@ -418,6 +426,8 @@ class Engine:
     def run(self, item, images_in, prompt):
         """step 加上用量紀錄：成功／失敗／不明、花幾秒、原因（使用者 #2169 要看各管道瓶頸）。"""
         self.reason, started = "", time.time()
+        if self.name in DOC_ENGINES:
+            prompt = prompt.replace(REAL, REAL_DOC).replace(ROOM, ROOM_DOC).replace("橫式 4:3、寫實攝影風", "橫式 4:3")
         image, outcome = self.step(item, images_in, prompt)
         usage.draw_log(ART, self.name, item["key"], item.get("_step", "").split("|")[1] if "|" in item.get("_step", "") else "",
                        prompt, images_in, image)
@@ -521,7 +531,7 @@ def product_of(item):
 
 def draw(item, ref, eng, single=False, flow="A", claims=None):
     """用指定引擎畫一張成品（多步驟）。回傳 (圖片或 None, 狀況)。
-    每一步的結果存在 _stage1，不分引擎：這個引擎中途被擋下來，別的引擎會從存好的步驟接著做。"""
+    每一步的結果存在 _stage1，依引擎分開（使用者 #2235「自己的模型跑自己的」）：同一引擎再試時從存好的步驟接著做。"""
     opts = item.get("opts") or {}
     parts = [x for x in opts.get("parts") or [] if x in PART_TEXT]
     current = item.get("current")
@@ -539,7 +549,7 @@ def draw(item, ref, eng, single=False, flow="A", claims=None):
     steps = [(STEP_A1, False), (STEP_A2, True)] if flow == "A" else [(STEP_B1, False), (STEP_B2, True), (STEP_B3, False)]
     folder = ART / "_stage1"
     folder.mkdir(exist_ok=True)
-    cache = lambda n: folder / f"{item['key']}_{flow}{n}.jpg"
+    cache = lambda n: folder / f"{item['key']}_{flow}{n}_{eng.name}.jpg"
     fresh = lambda f: f.exists() and time.time() - f.stat().st_mtime < 6 * 3600
     start = max([n for n in range(1, len(steps)) if fresh(cache(n))], default=0)
     image, outcome = None, "ok"
@@ -659,7 +669,7 @@ def run_worker(name, a):
             try:
                 made, outcome = make_images(it, eng, a, claims)
                 if not made:
-                    if outcome == "wait":                # 引擎擋住了：釋放，讓別的引擎接手（_stage1 存好的步驟會接續）
+                    if outcome == "wait":                # 引擎擋住了：釋放，讓別的引擎接手（別的引擎從第 1 步重做）
                         tried.add(it["key"]) if eng.unavailable(Breaker.sig(it)) else None
                         print(f"[{name}] {it['key']} 先放回去給別的引擎")
                         journal.event(name, it["key"], "released", eng.unavailable() or "結果未知")
