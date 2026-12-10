@@ -228,6 +228,8 @@ class Gemini:
             self.save()
             return "paused", None, f"平台暫時不可用：{str(result.get('reason', ''))[:150]}"
         status, reason = result["status"], str(result.get("reason", ""))[:200]
+        if status != "ok" and "無法唯一確認新" in reason:
+            status = "paused"                     # 平台管理員 #2184：開分頁階段就失敗，確定沒送出；下次用新請求編號重做
         if status == "ok" and output.exists():
             return "ok", output, reason
         if status == "failed":
