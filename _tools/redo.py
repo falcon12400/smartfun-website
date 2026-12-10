@@ -74,6 +74,9 @@ EQUIP_NOTE = re.compile(r"教具|器材|形狀|層數|端面|變形|透視|條�
 
 ENGINES = ["gemini", "chatgpt", "agy", "codex"]   # 四個獨立生圖引擎，各有各的冷卻與額度，平行運作
 SLEEP = time.sleep   # 測試時換成假的
+# 2026-12-10 平台管理員：臨時推論是唯讀單回合推論，不可用來生圖。agy 生圖停用，等平台提供「生圖」類型的工作再開。
+AGY_ENABLED = False
+AGY_OFF = "停用中：平台不允許用臨時推論生圖，等平台提供生圖功能"
 STATUS_PUSH = status.publish   # 寫手機狀態頁；測試時換成假的
 CODEX_OUT = []      # 這一輪 Codex 已回報額度用完，就不再試（Gemini 照跑）
 
@@ -459,6 +462,8 @@ class AgyEngine(Engine):
         self.impl = AgyImage(art)
 
     def unavailable(self, sig=""):
+        if not AGY_ENABLED:
+            return AGY_OFF
         self.impl = AgyImage(self.impl.art)             # 重讀冷卻檔
         return self.impl.unavailable()
 
@@ -692,7 +697,9 @@ def run_worker(name, a):
 
 def launcher(a):
     """排程的單一入口：同時啟動各可用引擎的 worker（獨立程序、獨立冷卻）並等它們結束。"""
-    names = [e for e in ENGINES if not (e == "agy" and a.no_agy) and not (a.codex_only and e != "codex")]
+    names = [e for e in ENGINES if not (e == "agy" and (a.no_agy or not AGY_ENABLED)) and not (a.codex_only and e != "codex")]
+    if not AGY_ENABLED:
+        status.write_worker(ART, "agy", "paused", detail=AGY_OFF)
     pass_args = ["--max", str(a.max), "--lifetime", str(a.lifetime), "--poll", str(a.poll)]
     for flag, on in (("--ignore-quota", a.ignore_quota), ("--no-judge", a.no_judge), ("--single", a.single)):
         pass_args += [flag] if on else []
@@ -765,7 +772,9 @@ def main():
                 has += "（已失敗多次，跳過；改重生說明或 --resume 才會再試）"
             print(f"  {it['key']} {it['title']} {note_text(it['note'])[:40]}{has}  {Claims(ART).owner(it['key']) or ''}")
         return
-    if a.engine:
+    if a.engine == "agy" and not AGY_ENABLED:
+        print(AGY_OFF)
+    elif a.engine:
         run_worker(a.engine, a)
     else:
         launcher(a)
