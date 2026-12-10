@@ -103,7 +103,8 @@ def judge_order(quota, now=None):
         return min(scores, default=0)
 
     order = ["agy"] if "agy" in quota and not quota_block(quota["agy"], now) else []
-    others = [n for n in ("claude", "codex") if n in quota and not quota_block(quota[n], now)]
+    stopped = (ART_DIR / "_redo.codex.paused").exists()      # 使用者停掉 Codex 時，驗圖與判讀也不用它
+    others = [n for n in ("claude", "codex") if n in quota and not quota_block(quota[n], now) and not (n == "codex" and stopped)]
     return order + sorted(others, key=room, reverse=True)
 
 
