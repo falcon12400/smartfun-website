@@ -23,6 +23,7 @@ GEMINI_COOLDOWN = 60 * 60   # 冷卻秒數，之後再試一次
 WEB_WAIT = 10 * 60          # 網頁版生圖遇到平台暫時不可用時，最多原地退避等多久
 WEB_SLEEP = time.sleep      # 測試時換成假的
 GEMINI_SHORT = 10 * 60      # 還沒送出就卡住（畫面沒準備好）只休息這麼久
+PAUSED_REPORT = 6           # 連續幾次「沒送出」才當成需要維護者看的問題
 UNKNOWN_NOTIFY = 3          # 累積幾次「未知」就傳訊息請 Claude 修腳本
 UNKNOWN_GAP = 6 * 3600      # 兩次通知至少隔多久
 MAINTAINER = "claude:聰明動教具網站"
@@ -231,6 +232,16 @@ class Gemini:
             return "ok", output, reason
         if status == "failed":
             return "failed", None, reason
+        # paused＝確定沒送出（頁面沒準備好、上傳沒完成、拿不到快照），是已知結果，引擎短暫冷卻後重試即可；
+        # 只有連續 PAUSED_REPORT 次都送不出去（頁面改版之類）才記下來請維護者看。
+        runs = self.state.get("paused_run", 0) + 1 if status == "paused" else 0
+        self.state["paused_run"] = runs
+        self.save()
+        if status == "paused":
+            if runs == PAUSED_REPORT:
+                record_unknown(self.art, {"at": time.strftime("%m-%d %H:%M"), "item": aid, "status": status,
+                                          "reason": f"{self.label} 連續 {runs} 次沒能送出：{reason}", "llm": "", "recovered": False, "url": ""})
+            return "paused", None, reason
         seen = (result.get("evidence") or {}).get("unknown")
         verdict = ask_page_verdict(self.art, seen) if seen else ""
         url = result.get("conversationUrl") or ""
