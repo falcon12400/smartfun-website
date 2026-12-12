@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-12T23:57:38+0800",
+ "generatedAt": "2026-12-13T00:14:29+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -483,6 +483,10 @@
      {
       "id": "1l4SLJz-ZQSYclNop7aJnMpAlLPIx_OPs",
       "name": "LINE_ALBUM_傳球架_261204_6_v02_codex.jpg"
+     },
+     {
+      "id": "1KXHsyxcsTB5hwETgnZHFCJ-_LRTT3-b4",
+      "name": "LINE_ALBUM_傳球架_261204_6_v03_agy.jpg"
      },
      {
       "id": "1t-WWxNE0nGNFwEmicXAZR2oc4YQtd0nk",
@@ -1940,6 +1944,10 @@
       "name": "LINE_ALBUM_聰明三明治_261202_3_v06_agy.jpg"
      },
      {
+      "id": "1uCgYsuJZA4h_fGp2-6LgAqzZSSln_wzp",
+      "name": "LINE_ALBUM_聰明三明治_261202_3_v07_agy.jpg"
+     },
+     {
       "id": "1zkhpQ39y4BHOTMtuo2bvqkCrXB3_b6cr",
       "name": "LINE_ALBUM_聰明三明治_261204_1_v01_忠實.jpg"
      },
@@ -2562,6 +2570,10 @@
       "name": "LINE_ALBUM_聰明體能環_261202_4_v03_agy.jpg"
      },
      {
+      "id": "1TNUTm1FxlCZAcDojJDYAT75CZh9d80cx",
+      "name": "LINE_ALBUM_聰明體能環_261202_4_v04_agy.jpg"
+     },
+     {
       "id": "16syWO0D9d52Wbr5aEt1evrfBMcj9MCy-",
       "name": "LINE_ALBUM_聰明體能環_261202_5_v01_呈現視角安全區.jpg"
      },
@@ -2687,6 +2699,10 @@
      {
       "id": "1-81LUZ6-OZlA4AN93mrsCv61XzKlOkCh",
       "name": "LINE_ALBUM_魔術方塊_261202_4_v02_agy.jpg"
+     },
+     {
+      "id": "1TKKBXTaVk0C7r5gy2SV-eD_YIZ560Ri7",
+      "name": "LINE_ALBUM_魔術方塊_261202_4_v03_agy.jpg"
      },
      {
       "id": "1Y4aneFC9OGyvOiKDhsR4afLdBGGgg61g",
