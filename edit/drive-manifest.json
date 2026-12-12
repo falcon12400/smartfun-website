@@ -1,6 +1,6 @@
 {
  "folderId": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
- "generatedAt": "2026-12-12T10:19:37+0800",
+ "generatedAt": "2026-12-12T22:09:45+0800",
  "root": {
   "id": "1ezIiHNLc9GIY7SwAG4Y1aBA2HPIKWpY5",
   "name": "聰明動器材網頁",
@@ -635,6 +635,10 @@
       "name": "LINE_ALBUM_動態平衡組_261202_5_v04_codex.jpg"
      },
      {
+      "id": "11chFDbVObqIydY0OxGPnajGFR-N0WtwP",
+      "name": "LINE_ALBUM_動態平衡組_261202_5_v05_agy.jpg"
+     },
+     {
       "id": "1L5A3B2eoKFw_384hL9PHtSPfnZntsYl9",
       "name": "LINE_ALBUM_動態平衡組_261202_6_v01_忠實視角安全區.jpg"
      },
@@ -796,12 +800,20 @@
       "name": "LINE_ALBUM_半圓平衡橋_261202_9_v01_codex.jpg"
      },
      {
+      "id": "1-HOHu61icKYdg1qQqDS1vQS_PgqOFlxL",
+      "name": "LINE_ALBUM_半圓平衡橋_261202_9_v02_agy.jpg"
+     },
+     {
       "id": "1c1jfyQSTV_VWaZBcB71S8jFl86VSOrXD",
       "name": "LINE_ALBUM_半圓平衡橋_261202_10_v01_codex.jpg"
      },
      {
       "id": "15UNKaqKwOeTryl1wFBwr-kdQosEcZcp1",
       "name": "LINE_ALBUM_半圓平衡橋_261202_10_v02_codex.jpg"
+     },
+     {
+      "id": "1GsIOKKBw-ZA_OIng6qTtRHZRLZv4LdKq",
+      "name": "LINE_ALBUM_半圓平衡橋_261202_10_v03_agy.jpg"
      },
      {
       "id": "146pamo7S31alHcKXJa482HUHTB3q8fdS",
@@ -1300,6 +1312,10 @@
      {
       "id": "1OI0sh6HaKgEiaKG9sZi98sUf2vCW5jWT",
       "name": "LINE_ALBUM_敲敲板_261201_7_v03_codex.jpg"
+     },
+     {
+      "id": "1OpzT4EXyRhKhEuHdj0BEEMiXg1ONfM9J",
+      "name": "LINE_ALBUM_敲敲板_261201_7_v04_agy.jpg"
      }
     ]
    },
@@ -2082,12 +2098,20 @@
       "name": "LINE_ALBUM_聰明搖滾圈_260501_2_v02_codex.jpg"
      },
      {
+      "id": "18tNl70rLEKoLes9ExfG2_UHVZBCzRkEb",
+      "name": "LINE_ALBUM_聰明搖滾圈_260501_2_v03_agy.jpg"
+     },
+     {
       "id": "1ZmEqRTankhbyF5qyyhOlMF7ruJyDqPuX",
       "name": "LINE_ALBUM_聰明搖滾圈_260501_3_v01_codex.jpg"
      },
      {
       "id": "1j-85TQvK5IUK8MTIkgFC1Fzj5am8b97Z",
       "name": "LINE_ALBUM_聰明搖滾圈_260501_3_v02_codex.jpg"
+     },
+     {
+      "id": "1mWBxFl6XZ19Wl9CHMqLyC2g_IorhtNrE",
+      "name": "LINE_ALBUM_聰明搖滾圈_260501_3_v03_agy.jpg"
      },
      {
       "id": "1u9CBP1gXyK9ntnfMzKLwcIra-F5rUMLe",
@@ -2112,6 +2136,10 @@
      {
       "id": "179xdE9ofh30LZ7Ldb1HIG71I0LKwfk9t",
       "name": "LINE_ALBUM_聰明搖滾圈_260501_6_v02_codex.jpg"
+     },
+     {
+      "id": "1sf5WjQ1JM6b_nPA-hO_ZJfIpWMfOPBP3",
+      "name": "LINE_ALBUM_聰明搖滾圈_260501_6_v03_agy.jpg"
      },
      {
       "id": "1et0rULK68ZEZOtzUKnulaERjIiAAflNG",
@@ -2568,6 +2596,10 @@
      {
       "id": "1HAC7eImOj7DCCkEHh0Htp0OJ8rYLWGsv",
       "name": "LINE_ALBUM_聰明體能環_261202_15_v02_codex.jpg"
+     },
+     {
+      "id": "1NIc-ztqu2mOcTwSS3qdxRuU_iMX5akgQ",
+      "name": "LINE_ALBUM_聰明體能環_261202_15_v03_agy.jpg"
      },
      {
       "id": "1iroEzA2Z0vjbFQInpDiHWc-lN3Ol-XF6",
