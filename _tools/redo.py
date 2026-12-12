@@ -615,7 +615,7 @@ def pending(a, breaker, tried):
     """最新的待重生清單（每次都重讀資料庫與雲端硬碟清單）。"""
     items = todo(database(), drive_files(), set(a.only))
     ready = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
-    ready.sort(key=lambda it: not it["fid"])        # 使用者按「重生」的先做，再做還沒有圖的關卡
+    ready = [it for it in ready if not it["fid"]]   # 標「重生」的照片不自動生圖（使用者 #2554/#2557），改由 notify_redo 通知 agy 讀留言精修
     return items, [it for it in ready if it["key"] not in tried]
 
 
@@ -713,6 +713,41 @@ def run_worker(name, a):
         STATUS_PUSH(ART, ENGINES, force=True)
 
 
+REDO_NOTIFY = ART / "_redo_notified.json"
+REDO_OWNER = "agy:fc7cb31d-ba87-4607-86ef-53697f81615e"
+
+
+def notify_redo(items, send=None, now=None):
+    """標「重生」的照片不自動生圖；有新的（或留言／版本改過的）就傳訊息給 agy 去讀留言精修。
+    去重：同一張＋同一則留言＋同一版本只通知一次（記在 _redo_notified.json）；已不在重生清單的紀錄會清掉。"""
+    now = time.time() if now is None else now
+    try:
+        seen = json.loads(REDO_NOTIFY.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = {}
+    marked = [it for it in items if it["fid"]]
+    sig = lambda it: f"{it['version']}|{note_text(it['note'])}"
+    fresh = [it for it in marked if seen.get(it["key"], {}).get("sig") != sig(it)]
+    keep = {it["key"]: seen[it["key"]] for it in marked if it["key"] in seen}
+    if fresh:
+        lines = [f"{it['key']} {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh]
+        msg = ("📢 審核頁有 %d 張標了「重繪」的照片，redo.py 不會自動生圖，請讀留言做針對性精修（photoNotes／photoStatus）：\n" % len(fresh)) + "\n".join(lines)
+        try:
+            (send or _send_hub)(msg)
+            for it in fresh:
+                keep[it["key"]] = {"sig": sig(it), "at": now}
+        except Exception as e:
+            print(f"通知 agy 失敗（下次再試）：{e}")
+    if keep != seen:
+        REDO_NOTIFY.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return [it["key"] for it in fresh]
+
+
+def _send_hub(message):
+    subprocess.run(["node", "D:/VSCode/local-hub/src/cli.mjs", "send", REDO_OWNER, message[:1900], "--from", "重生排程"],
+                   capture_output=True, timeout=120, check=True)
+
+
 def launcher(a):
     """排程的單一入口：同時啟動各可用引擎的 worker（獨立程序、獨立冷卻）並等它們結束。"""
     names = [e for e in ENGINES if not (e == "agy" and (a.no_agy or not AGY_ENABLED)) and not (a.codex_only and e != "codex")]
@@ -727,6 +762,10 @@ def launcher(a):
         print(f"⏸ 手動暫停中，不啟動：{manual_reason(stop)}（恢復：刪除 AI重繪/_redo.paused）")
         STATUS_PUSH(ART, ENGINES, force=True)
         return
+    try:
+        notify_redo(todo(database(), drive_files(), set(a.only)))
+    except Exception as e:
+        print(f"重繪通知略過：{e}")
     watch([[sys.executable, str(Path(__file__).resolve()), "--engine", e, *pass_args] for e in names], names)
     STATUS_PUSH(ART, ENGINES, force=True)
 

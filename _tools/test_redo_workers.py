@@ -83,7 +83,7 @@ def setup(keys):
     items = []
     for k in keys:
         (redo.MASKED / f"{k}.jpg").write_bytes(b"x")
-        items.append({"aid": k, "fid": "f" + k, "key": k + "_v01", "base": k, "note": "", "title": k, "opts": {}, "flow": "A", "current": None})
+        items.append({"aid": k, "fid": None, "key": k + "_v01", "base": k, "note": "", "title": k, "opts": {}, "flow": "A", "current": None})
     state = {"items": items, "published": [], "slept": 0}
     redo.todo = lambda db, files, only: [dict(i) for i in state["items"]]
     redo.database = lambda: {}
@@ -179,6 +179,19 @@ def test_failed_counts_item_and_not_engine_cooldown():
     assert state["published"] == []
     assert Path(art / "_redo.state.json").exists()
     assert C.Claims(art).owner("p1_v01") is None
+
+
+def test_redo_marked_not_drawn_but_notified_once():
+    import tempfile
+    sent = []
+    redo.REDO_NOTIFY = Path(tempfile.mkdtemp()) / "n.json"
+    it = {"aid": "p1-01", "fid": "abc", "key": "p1-01_v01", "version": 1, "note": "鎚桿被夾住", "title": "t"}
+    new = {"aid": "p1-02", "fid": None, "key": "p1-02_v00", "version": 0, "note": "", "title": "n"}
+    assert redo.notify_redo([it, new], send=sent.append) == ["p1-01_v01"]
+    assert redo.notify_redo([it, new], send=sent.append) == []          # 去重
+    it2 = {**it, "note": "改了留言"}
+    assert redo.notify_redo([it2], send=sent.append) == ["p1-01_v01"]   # 留言變了再通知
+    assert len(sent) == 2 and "鎚桿" in sent[0]
 
 
 if __name__ == "__main__":
