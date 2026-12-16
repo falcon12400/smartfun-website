@@ -58,13 +58,13 @@
       const { get, ref } = this.api;
       const snap = await Promise.race([get(ref(this.db, "smartfunTest")), new Promise((_, rej) => setTimeout(() => rej(new Error("讀取逾時")), 20000))]);
       const v = snap.val() || {};
-      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, photoStatus: v.photoStatus || {}, noteQuick: Object.values(v.noteQuick || {}), coverList: v.coverList || {}, photoRedo: v.photoRedo || {}, redoSettings: v.redoSettings || {}, seeded: v.seeded === true };
+      this.remote = { equipment: v.equipment || {}, activities: v.activities || {}, folderMap: v.folderMap || {}, photoMarks: v.photoMarks || {}, photoNotes: v.photoNotes || {}, photoStatus: v.photoStatus || {}, noteQuick: Object.values(v.noteQuick || {}), coverList: v.coverList || {}, photoRedo: v.photoRedo || {}, photoCandidate: v.photoCandidate || {}, photoPrev: v.photoPrev || {}, redoSettings: v.redoSettings || {}, seeded: v.seeded === true };
     },
 
     // 資料庫內容 → 編輯資料（記憶體內）
     applyRemote() {
       const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
-      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus }; S.noteQuick = [...this.remote.noteQuick]; S.coverList = this.remote.coverList; S.photoRedo = { ...this.remote.photoRedo }; S.redoSettings = { ...this.remote.redoSettings };
+      S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus }; S.noteQuick = [...this.remote.noteQuick]; S.coverList = this.remote.coverList; S.photoRedo = { ...this.remote.photoRedo }; S.redoSettings = { ...this.remote.redoSettings }; S.photoCandidate = { ...this.remote.photoCandidate }; S.photoPrev = { ...this.remote.photoPrev };
       Object.entries(eq).forEach(([id, e]) => {
         const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
         const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });
@@ -220,6 +220,57 @@
       this.busy = false; this.render();
       if (ok && this.again) { this.again = false; return this.pushDirty(); }
       return ok;
+    },
+
+    // ---------- 三圖對照的決定：採用新版／保留舊版／再重繪／還原舊版 ----------
+    // photoCandidate/<舊鍵> = { new, aid, by, at, qa }；photoPrev/<新代碼> = { old:<舊鍵>, src:<舊照片原字串>, aid, at }
+    // <舊鍵>＝statusKey：雲端照片是檔案代碼，相對路徑舊照片是 x_…。按下時重讀資料庫，一次 update 寫完。
+    async decidePhoto(action, key, newId, note = "", opts = {}) {
+      if (this.state !== "admin") throw new Error("尚未登入");
+      if ((this.pending() && !(await this.flush())) || this.busy) throw new Error("還有修改在儲存中，請稍等再按一次");
+      this.busy = true; this.render();
+      try {
+        await this.loadRemote();
+        const R = this.remote, keyOf = E().statusKey, upd = {};
+        const swap = (from, to) => {
+          const hits = [];
+          Object.entries(R.activities).forEach(([k, a]) => {
+            const ph = Object.values(a?.photos || {});
+            if (!ph.some(u => keyOf(u) === from)) return;
+            hits.push({ aid: k, src: ph.find(u => keyOf(u) === from) });
+            upd[`activities/${k}/photos`] = [...new Set(ph.map(u => keyOf(u) === from ? to : u))];
+          });
+          if (!hits.length) throw new Error("資料庫裡的關卡已經找不到這張照片（可能被換掉或刪除），沒有改任何東西。請重新整理再看");
+          return hits;
+        };
+        const clearOld = () => { ["photoNotes", "photoRedo", "photoMarks"].forEach(p => { upd[`${p}/${key}`] = null; }); };
+        if (action === "restore") {
+          const prev = R.photoPrev[newId];
+          if (!prev?.src || prev.old !== key) throw new Error("找不到這張的舊版紀錄，請重新整理再看");
+          swap(newId, prev.src);
+          upd[`photoStatus/${key}`] = "done"; upd[`photoStatus/${newId}`] = null; upd[`photoPrev/${newId}`] = null;
+        } else {
+          const cand = R.photoCandidate[key];
+          if (!cand || cand.new !== newId) throw new Error("這張的候選新版已經變了，請重新整理再看");
+          upd[`photoCandidate/${key}`] = null;
+          clearOld();
+          if (action === "adopt") {
+            const hits = swap(key, `https://drive.google.com/thumbnail?id=${newId}&sz=w1600`);
+            const hit = hits.find(h => h.aid === cand.aid) || hits[0];
+            upd[`photoStatus/${key}`] = null; upd[`photoStatus/${newId}`] = "done";
+            upd[`photoPrev/${newId}`] = { old: key, src: hit.src, aid: hit.aid, at: Date.now() };
+          } else if (action === "keep") {
+            upd[`photoStatus/${key}`] = "done";
+          } else if (action === "redo") {
+            upd[`photoStatus/${key}`] = "redo";
+            if (note) upd[`photoNotes/${key}`] = note;
+            if (Object.keys(opts).length) upd[`photoRedo/${key}`] = opts;
+          } else throw new Error("未知的動作 " + action);
+        }
+        await this.api.update(this.api.ref(this.db, "smartfunTest"), upd);
+        this.log(`照片決定 ${action} ${key} ${newId}`);
+        await this.loadRemote(); this.applyRemote(); this.lastSync = new Date();
+      } finally { this.busy = false; this.render(); }
     },
 
     // ---------- 初始化：把網站原本（程式裡）的內容整批寫進資料庫，並開啟「正式網站讀資料庫」----------

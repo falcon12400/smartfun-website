@@ -9,7 +9,7 @@
 
   // ───────── 儲存層 ─────────
   const Store = {
-    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, noteQuick: [], photoRedo: {}, redoSettings: {}, updatedAt: null },
+    data: { products: {}, plays: {}, folderMap: {}, photoMarks: {}, photoNotes: {}, photoStatus: {}, noteQuick: [], photoRedo: {}, redoSettings: {}, photoCandidate: {}, photoPrev: {}, updatedAt: null },
     undo: [],
     save() { this.data.updatedAt = new Date().toISOString(); Ui.status(); window.SmartFunCloud?.changed(); },
     snapshot() { this.undo.push(JSON.stringify(this.data)); if (this.undo.length > 30) this.undo.shift(); },
@@ -53,7 +53,7 @@
 
   // ───────── 照片狀態 ─────────
   // photoStatus/<代碼>："done" 已完成｜"review" 待審核｜"redo" 要重生。沒標記時：已公開關卡的照片算已完成，草稿的算待審核。
-  const ST = { redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 老師相簿未生圖", empty: "📭 還沒有圖的關卡", done: "✅ 已完成", hidden: "🚫 已隱藏", group: "📁 教案群組（暫不處理）" };
+  const ST = { cand: "🆕 新舊對照", redo: "🔁 待生圖", review: "👀 待審核", none: "🖼 老師相簿未生圖", empty: "📭 還沒有圖的關卡", done: "✅ 已完成", hidden: "🚫 已隱藏", group: "📁 教案群組（暫不處理）" };
   // 原照來源：教案分享群組的相簿名稱（使用者 #1869：除非要求，否則不處理）；其餘是饅頭老師的相簿
   const GROUP_ALBUM = /^LINE_ALBUM_(11\d-|匹克球_261123|半圓專注石_261123)/;
   const statusKey = src => parsePhoto(src)?.drive || "x_" + String(src).replace(/[.$#\[\]\/]/g, "_").slice(-300);
@@ -117,14 +117,14 @@
     };
     const collect = () => {
       const raw = ungenerated();
-      const g = { redo: [], review: [], none: raw.filter(x => !GROUP_ALBUM.test(x.key)), empty: [], done: [], hidden: [], group: raw.filter(x => GROUP_ALBUM.test(x.key)) };
+      const g = { cand: [], redo: [], review: [], none: raw.filter(x => !GROUP_ALBUM.test(x.key)), empty: [], done: [], hidden: [], group: raw.filter(x => GROUP_ALBUM.test(x.key)) };
       PRODUCTS.forEach(p => {
         const name = productOf(p.id).name || p.name, plays = playsOf(p.id);
         if (!plays.length) g.empty.push({ pid: p.id, name, empty: "還沒有玩法" });
         plays.forEach((pl, i) => {
           const photos = pl.photos?.length ? pl.photos : (pl.photo ? [pl.photo] : []);
           if (!photos.length) g.empty.push({ pid: p.id, name, i, play: pl.name, empty: "尚未生圖" });
-          photos.forEach((src, ph) => g[statusOf(src, p.id, pl)].push({ pid: p.id, name, i, play: pl.name, ph, src, draft: pl.draft }));
+          photos.forEach((src, ph) => { const cand = (Store.data.photoCandidate || {})[statusKey(src)]; g[cand?.new ? "cand" : statusOf(src, p.id, pl)].push({ pid: p.id, name, i, play: pl.name, ph, src, draft: pl.draft, cand: cand?.new ? cand : null }); });
         });
       });
       return g;
@@ -155,6 +155,56 @@
       page.style.overflow = "hidden";
       document.body.appendChild(w);
     }
+    // ----- 三圖對照：原圖｜線上版｜新版（候選），按了才換上線 -----
+    const three = (x, size) => {
+      const o = origOf(x.src), fid = parsePhoto(x.src)?.drive;
+      return [["原圖", o ? Drive.thumb(o, size) : ""], ["線上版", fid ? Drive.thumb(fid, size) : PHOTO(x.src, "../")], ["新版", Drive.thumb(x.cand.new, size)]];
+    };
+    const decideBtns = `<div class="rv-b rv-dec"><button type="button" data-dec="adopt" class="on">✅ 採用新版</button><button type="button" data-dec="keep">↩ 保留舊版</button><button type="button" data-dec="redo">🔁 再重繪</button></div>`;
+    const candTitle = x => `${x.name}　第 ${x.i + 1} 關 ${x.play}${x.ph ? `（照片 ${x.ph + 1}）` : ""}`;
+    const candCard = x => {
+      const pics = three(x, 800).map(([label, u], n) => u ? `<button type="button" class="rv-im" data-view="${n}"><img src="${esc(u)}" alt="${label}" loading="lazy"><u>${label}</u></button>` : `<div class="rv-im rv-none">沒有原圖</div>`).join("");
+      return `<div class="rv-card rv-cand" data-src="${esc(x.src)}" data-new="${esc(x.cand.new)}"><div class="rv-three">${pics}</div><div class="rv-t"><b>${esc(x.name)}</b><span>第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}${x.draft ? " <u>草稿</u>" : ""}</span>${x.cand.qa?.summary ? `<p>🤖 ${esc(x.cand.qa.summary)}</p>` : ""}</div>${decideBtns}<a class="rv-go" href="item.html?id=${encodeURIComponent(x.pid)}&play=${x.i + 1}&ph=${(x.ph || 0) + 1}">到這一關 ›</a></div>`;
+    };
+    let deciding = false;
+    async function decide(action, src, newId, title, note, opts) {
+      if (deciding) return; deciding = true;
+      Ui.toast("儲存中…");
+      try {
+        await window.SmartFunCloud.decidePhoto(action, action === "restore" ? Store.data.photoPrev[newId]?.old : statusKey(src), newId, note, opts);
+        try { sessionStorage.removeItem(UNDO_KEY); } catch { /* */ }   // 復原紀錄裡是換圖前的關卡，留著會把舊照片寫回去
+        applyOverlay(); redraw();
+        Ui.toast({ adopt: "已換成新版（到「已完成」可以還原舊版）", keep: "已保留舊版", redo: "已退回重繪，線上維持舊版", restore: "已還原舊版" }[action]);
+      } catch (err) { alert(`${title || "這張照片"}\n沒有完成：${err.message || err}`); }
+      deciding = false;
+    }
+    function ask(action, x) {
+      const src = x.src, id = x.cand.new, title = candTitle(x);
+      if (action === "redo") return noteDialog("", title, (v, o) => { if (v) Store.save(); decide("redo", src, id, title, v, o); });
+      if (confirm(action === "adopt" ? `採用新版？\n${title}\n網站上這張照片會換成新版。` : `保留舊版？\n${title}\n這張新版會從清單移除。`)) decide(action, src, id, title);
+    }
+    const candOf = c => collect().cand.find(x => x.src === c.dataset.src && x.cand.new === c.dataset.new);
+    // 放大：電腦三欄並排；手機一次一張，底部三段在同一個位置原地切換
+    function candZoom(x, start) {
+      const items = three(x, 1600);
+      const w = document.createElement("div"); w.id = "rv-cmp"; w.className = "rv-3";
+      w.innerHTML = `<div class="rv-ch"><b>${esc(candTitle(x))}</b></div><div class="rv-cb">${items.map(([label, u]) => u ? `<figure><img src="${esc(u)}" alt="${label}"><figcaption>${label}</figcaption></figure>` : `<figure class="rv-nofig">沒有原圖</figure>`).join("")}</div><div class="rv-seg">${items.map(([label, u], n) => `<button type="button" data-seg="${n}" ${u ? "" : "disabled"}>${label}</button>`).join("")}</div>${decideBtns}<button type="button" class="rv-close">✕ 關閉</button>`;
+      const show = n => { $$("figure", w).forEach((f, k) => f.classList.toggle("on", k === n)); $$("[data-seg]", w).forEach((b, k) => b.classList.toggle("on", k === n)); };
+      show(items[start]?.[1] ? start : 2);
+      const y = scrollY, page = document.documentElement; let next = "";
+      const closed = () => { removeEventListener("popstate", closed); w.remove(); page.style.overflow = ""; scrollTo({ top: y, behavior: "instant" }); requestAnimationFrame(() => scrollTo({ top: y, behavior: "instant" })); if (next) setTimeout(() => ask(next, x), 60); };
+      history.pushState({ rvCmp: 1 }, "");
+      addEventListener("popstate", closed);
+      let leaving = false; const leave = () => { if (!leaving) { leaving = true; history.back(); } };
+      w.addEventListener("click", ev => {
+        const s = ev.target.closest("[data-seg]"); if (s) return show(+s.dataset.seg);
+        const d = ev.target.closest("[data-dec]"); if (d) { next = d.dataset.dec; return leave(); }
+        if (ev.target.closest(".rv-close")) leave();
+      });
+      page.style.overflow = "hidden";
+      document.body.appendChild(w);
+    }
+    const prevBtn = x => { const fid = x.src && parsePhoto(x.src)?.drive; return fid && (Store.data.photoPrev || {})[fid]?.src ? `<button type="button" data-restore="${esc(fid)}">↩ 還原舊版</button>` : ""; };
     const card = (x, st) => {
       const href = `item.html?id=${encodeURIComponent(x.pid)}` + (x.i != null ? `&play=${x.i + 1}&ph=${(x.ph || 0) + 1}` : "");
       const fid = x.src && parsePhoto(x.src)?.drive, note = fid ? (Store.data.photoNotes || {})[fid] : "";
@@ -163,13 +213,13 @@
       const img = x.src ? `<button type="button" class="rv-pics${o ? " two" : ""}" data-cmp aria-label="放大比較">${o ? pic(Drive.thumb(o), "原圖") : ""}${pic(fid ? Drive.thumb(fid) : PHOTO(x.src, "../"), o ? "生圖" : "生圖（無原圖可比）")}</button>` : `<div class="rv-im rv-no">${esc(x.empty)}</div>`;
       const btn = (v, label) => `<button type="button" data-set="${v}" class="${st === v ? "on" : ""}">${label}</button>`;
       return `<div class="rv-card" data-src="${esc(x.src || "")}">${img}<div class="rv-t"><b>${esc(x.name)}</b><span>${x.i != null ? `第 ${x.i + 1} 關 ${esc(x.play)}${x.ph ? `（照片 ${x.ph + 1}）` : ""}` : esc(x.empty)}${x.draft ? " <u>草稿</u>" : ""}</span>${note ? `<p>📝 ${esc(note)}</p>` : ""}${fid && redoLabel((Store.data.photoRedo || {})[fid]) ? `<p>${esc(redoLabel((Store.data.photoRedo || {})[fid]))}</p>` : ""}</div>
-        ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button></div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
+        ${x.src ? `<div class="rv-b">${btn("done", "✅ 完成")}${btn("redo", "🔁 重生")}${fid ? `<button type="button" data-note="${esc(fid)}">📝 ${note ? "改說明" : "說明"}</button>` : ""}<button type="button" data-hide class="${st === "hidden" ? "on" : ""}">${st === "hidden" ? "取消隱藏" : "🚫 隱藏"}</button>${prevBtn(x)}</div>` : ""}<a class="rv-go" href="${href}">${x.i != null ? "到這一關" : "到這個器材"} ›</a></div>`;
     };
     const rawCards = list => list.map((x, i) => `${i && list[i - 1].folder === x.folder ? "" : `<h3 class="rv-eq">${esc(x.folder)}（${list.filter(y => y.folder === x.folder).length}）</h3>`}<div class="rv-card rv-raw" data-orig="${esc(x.fid)}" data-title="${esc(x.folder)}"><button type="button" class="rv-pics" data-cmp aria-label="放大"><span class="rv-im"><img src="${esc(Drive.thumb(x.fid))}" alt="原圖" loading="lazy"><u>尚未生圖</u></span></button></div>`).join("");
-    const listHtml = (g, k) => (k === "none" || k === "group" ? rawCards(g[k]) : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
-    const openSecs = new Set(["redo", "review"]);   // 已完成、已隱藏排後面並收合
+    const listHtml = (g, k) => (k === "none" || k === "group" ? rawCards(g[k]) : k === "cand" ? g[k].map(candCard).join("") : g[k].map(x => card(x, k)).join("")) || '<p class="mp-p">目前沒有。</p>';
+    const openSecs = new Set(["cand", "redo", "review"]);   // 已完成、已隱藏排後面並收合
     const render = () => {
-      const g = collect(), keys = ["redo", "review", "none", "empty", "done", "hidden", "group"];
+      const g = collect(), keys = ["cand", "redo", "review", "none", "empty", "done", "hidden", "group"];
       root.innerHTML = `<h2 class="mp-h">照片審核</h2><p class="mp-p">左邊是原圖、右邊是生圖，點圖可以放大比較。看到不夠好的按「🔁 重生」（可加說明），滿意的按「✅ 完成」。還沒標記時，已公開關卡的照片算已完成、草稿的算待審核。</p>
         <label class="rv-flow">預設生圖流程　<select data-flow>${[["A", "A　純白去背（不留原教室）"], ["B", "B　保留透視，最後換背景"], ["AB", "A、B 各生一張"]].map(([v, n]) => `<option value="${v}" ${((Store.data.redoSettings || {}).flow || "A") === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <div class="rv-tabs">${[""].concat(keys).map(k => `<button type="button" data-only="${k}" class="${only === k ? "on" : ""}">${k ? `${ST[k]} ${g[k].length}` : "全部"}</button>`).join("")}</div>`
@@ -190,6 +240,13 @@
       const c = e.target.closest(".rv-card"); if (!c) return;
       if (c.dataset.orig) { if (e.target.closest("[data-cmp]")) zoom(c.dataset.title + "　尚未生圖", fig(Drive.thumb(c.dataset.orig, 1600), "原圖")); return; }
       const src = c.dataset.src;
+      if (c.classList.contains("rv-cand")) {
+        const x = candOf(c); if (!x) return;
+        const v = e.target.closest("[data-view]"); if (v) return candZoom(x, +v.dataset.view);
+        const d = e.target.closest("[data-dec]"); if (d) return ask(d.dataset.dec, x);
+        return;
+      }
+      const rb = e.target.closest("[data-restore]"); if (rb) { if (confirm("還原舊版？\n網站上這張照片會換回採用新版之前的那張。")) decide("restore", src, rb.dataset.restore, $(".rv-t b", c).textContent); return; }
       if (e.target.closest("[data-cmp]")) return compare(src, $(".rv-t b", c).textContent + "　" + $(".rv-t span", c).textContent);
       const s = e.target.closest("[data-set]"); if (s) return change(() => setStatus(src, s.dataset.set), s.dataset.set === "done" ? "已標為完成" : "已標為要重生");
       if (e.target.closest("[data-hide]")) { const k = statusKey(src); return change(() => { const pm = (Store.data.photoMarks ||= {}); if (pm[k] === "hide") delete pm[k]; else pm[k] = "hide"; }, "已更新隱藏狀態"); }
@@ -740,5 +797,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo, passedDrafts };
+  window.SmartFunEdit = { statusKey, ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo, passedDrafts };
 })();
