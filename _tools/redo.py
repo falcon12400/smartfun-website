@@ -32,7 +32,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "coord"))
 import status
 import usage
 from state import Journal, alive
-from engines import QUOTA_WINDOWS, AgyImage, ChatGPT, Gemini, all_quota, judge, quota_block, record_unknown
+from engines import QUOTA_WINDOWS, AgyImage, ChatGPT, Gemini, all_quota, quota_block, record_unknown
+import qa_gates
+
+judge = qa_gates.judge_three_gates
+MAX_QA_ATTEMPTS = qa_gates.MAX_QA_ATTEMPTS
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = Path("D:/Document/聰明動/網頁/AI重繪")
@@ -587,8 +591,38 @@ def flows_for(item, a):
     return ["A", "B"] if flow == "AB" else [flow], flow
 
 
+def _qa_escalated_path():
+    return ART / "_qa_escalated.json"
+
+
+def _load_qa_escalated():
+    try:
+        return json.loads(_qa_escalated_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _mark_qa_escalated(it, report):
+    data = _load_qa_escalated()
+    data[it["key"]] = {"sig": Breaker.sig(it), "at": time.time(), "report": str(report)}
+    _qa_escalated_path().write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def _clear_stage_cache(key, eng_name):
+    folder = ART / "_stage1"
+    if not folder.exists():
+        return
+    for f in folder.glob(f"{key}_*_{eng_name}.jpg"):
+        f.unlink(missing_ok=True)
+
+
+def notify_qa_escalated(it, history, report):
+    qa_gates.notify_user_escalation(it["key"], it.get("title", ""), history, owner=REDO_OWNER, report_path=report)
+
+
 def make_images(it, eng, a, claims):
-    """畫出這張的成品。回傳 ([(圖, 標籤)], 狀況)。"""
+    """畫出這張的成品（含三關驗圖、打掉自動重生最多 MAX_QA_ATTEMPTS 次，三次皆不過則回報使用者不上架）。
+    回傳 ([(圖, 標籤)], 狀況)。"""
     if a.source:
         image = Path(a.source) / f"{it['key']}.png"
         return ([(image, "codex")] if image.exists() else []), "ok"
@@ -596,25 +630,56 @@ def make_images(it, eng, a, claims):
     flows, flow = flows_for(it, a)
     made, outcome = [], "ok"
     for fl in flows:
-        image, outcome = draw(it, ref, eng, a.single, fl, claims)
+        if a.no_judge:
+            image, outcome = draw(it, ref, eng, a.single, fl, claims)
+            if outcome == "wait":
+                break
+            if image:
+                made.append((image, fl if flow == "AB" else "codex"))
+            continue
+        history, cur_it, passed_img = [], dict(it), None
+        for attempt in range(1, MAX_QA_ATTEMPTS + 1):
+            image, outcome = draw(cur_it, ref, eng, a.single, fl, claims)
+            if outcome == "wait":
+                break
+            if not image:
+                break
+            if judge is qa_gates.judge_three_gates:
+                ok, why, who = judge(ART, ref, image, it["title"], codex_exe(),
+                                     aid=it["aid"], note=note_text(cur_it["note"]), product=product_of(it))
+            else:
+                ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
+            if ok:
+                passed_img = image
+                break
+            history.append({"attempt": attempt, "ok": False, "image": str(image), "reason": why, "who": who})
+            print(f"{it['key']}：第 {attempt}/{MAX_QA_ATTEMPTS} 次三關驗圖未過（{who or 'QA'}）：{why}", flush=True)
+            if attempt < MAX_QA_ATTEMPTS:
+                _clear_stage_cache(it["key"], eng.name)
+                prev = "；".join(f"第{h['attempt']}次未過：{h['reason']}" for h in history)
+                cur_it = {**it, "note": f"{note_text(it['note'])} {prev}".strip()}
         if outcome == "wait":
             break
-        if image and not a.no_judge:
-            ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
-            if not ok:                              # 只重畫一次，第二張直接給使用者審核
-                print(f"{it['key']}：驗圖（{who}）不通過：{why}，重畫一次")
-                again = {**it, "note": f"{note_text(it['note'])} 上一張的問題：{why}".strip()}
-                second, _ = draw(again, ref, eng, a.single, fl, claims)
-                image = second or image
-        if image:
-            made.append((image, fl if flow == "AB" else "codex"))
+        if passed_img:
+            made.append((passed_img, fl if flow == "AB" else "codex"))
+        elif len(history) >= MAX_QA_ATTEMPTS:
+            report = qa_gates.save_escalation_report(ART, it["key"], it["title"], history)
+            _mark_qa_escalated(it, report)
+            notify_qa_escalated(it, history, report)
+            outcome = "escalated"
+            print(f"{it['key']}：連續 {MAX_QA_ATTEMPTS} 次驗圖皆未過關，不上架並已回報使用者（{report}）", flush=True)
+            break
     return made, outcome
 
 
 def pending(a, breaker, tried):
     """最新的待重生清單（每次都重讀資料庫與雲端硬碟清單）。"""
     items = todo(database(), drive_files(), set(a.only))
-    ready = [it for it in items if not breaker.blocked(it) and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
+    esc = _load_qa_escalated()
+    ready = [it for it in items
+             if not breaker.blocked(it)
+             and esc.get(it["key"], {}).get("sig") != Breaker.sig(it)
+             and (a.source or (MASKED / f"{it['base']}.jpg").exists())]
     ready = [it for it in ready if not it["fid"]]   # 標「重生」的照片不自動生圖（使用者 #2554/#2557），改由 notify_redo 通知 agy 讀留言精修
     return items, [it for it in ready if it["key"] not in tried]
 
@@ -682,6 +747,11 @@ def run_worker(name, a):
                         print(f"[{name}] {it['key']} 先放回去給別的引擎")
                         journal.event(name, it["key"], "released", eng.unavailable() or "結果未知")
                         report("waiting", detail=eng.unavailable() or "這張結果未知，放回去", force=True)
+                        continue
+                    if outcome == "escalated":           # 三次驗圖未過：已存報告並回報使用者，不觸發引擎熔斷
+                        tried.add(it["key"])
+                        journal.event(name, it["key"], "qa-escalated", f"連續 {MAX_QA_ATTEMPTS} 次驗圖未過")
+                        report("idle", detail=f"{it['key']} 三次驗圖未過已回報", force=True)
                         continue
                     print(f"[{name}] {it['key']}：沒有拿到圖")
                     journal.event(name, it["key"], "failed")
@@ -819,17 +889,20 @@ def main():
         Breaker(ART).reset()
         for cls in (Gemini, ChatGPT):
             cls(ART).reset()
-        for f in ("_agy_cooldown.json", "_claims.json", "_gemini_cooldown.json", "_chatgpt_cooldown.json"):
+        for f in ("_agy_cooldown.json", "_claims.json", "_gemini_cooldown.json", "_chatgpt_cooldown.json", "_qa_escalated.json"):
             (ART / f).unlink(missing_ok=True)
         print("已解除暫停、清掉失敗紀錄、冷卻與認領")
     if a.list:
         items = todo(database(), drive_files(), set(a.only))
         breaker = Breaker(ART)
+        esc = _load_qa_escalated()
         print(f"要重生 {len(items)} 張")
         for it in items:
             has = "" if a.source or (MASKED / f"{it['base']}.jpg").exists() else "（缺遮臉版，會跳過）"
             if breaker.blocked(it):
                 has += "（已失敗多次，跳過；改重生說明或 --resume 才會再試）"
+            if esc.get(it["key"], {}).get("sig") == Breaker.sig(it):
+                has += "（三次驗圖未過已回報，跳過；改說明或 --resume 才會再試）"
             print(f"  {it['key']} {it['title']} {note_text(it['note'])[:40]}{has}  {Claims(ART).owner(it['key']) or ''}")
         return
     if a.engine == "agy" and not AGY_ENABLED:
