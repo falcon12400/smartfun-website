@@ -154,6 +154,85 @@ def test_redo_make_images_3_attempts_and_escalation():
         redo.ART, redo.MASKED, redo.judge, redo.notify_qa_escalated, redo.codex_exe = old_art, old_masked, old_judge, old_notify, old_codex
 
 
+def test_check_three_gates_no_orig_mode():
+    d = Path(tempfile.mkdtemp())
+    cand, prod, logo = mk_img(d, "site.jpg"), mk_img(d, "prod.png"), mk_img(d, "logo.png")
+    calls = []
+
+    def ask_all_pass(who, prompt, imgs, folder, codex):
+        calls.append((len(imgs), "本圖無原照" in prompt))
+        return '{"ok": true, "reason": "正常"}'
+
+    res = Q.check_three_gates(d, None, cand, title="單腳跨步", aid="p01-01", product=prod, logo=logo,
+                              ask_fn=ask_all_pass, judges=["agy"])
+    assert res["ok"] and res["has_orig"] is False and res["skipped"] is False
+    assert calls == [(2, True), (1, True), (2, True)], f"無原照三關應附 2→1→2 張並帶無原照提示，實際：{calls}"
+
+
+def test_audit_site_qa_collect_and_resume():
+    import audit_site_qa as A
+
+    d = Path(tempfile.mkdtemp())
+    drive_root = d / "drive"
+    (drive_root / "eq1").mkdir(parents=True)
+    img1 = mk_img(drive_root / "eq1", "LINE_ALBUM_a_261201_1_v01.jpg")
+    assets_photos = d / "photos"
+    (assets_photos / "p01").mkdir(parents=True)
+    img2 = mk_img(assets_photos / "p01", "real-1.jpg")
+    mask_dir = d / "masks"
+    mask_dir.mkdir()
+    mask1 = mk_img(mask_dir, "LINE_ALBUM_a_261201_1.jpg")
+
+    db = {
+        "equipment": {
+            "p01": {"name": "U型槓片", "order": 1},
+            "p29": {"name": "磁力棒", "order": 99, "draft": True},
+        },
+        "activities": {
+            "p01-01": {
+                "equipmentId": "p01", "name": "公開關", "order": 0, "active": True,
+                "photos": [
+                    "https://drive.google.com/thumbnail?id=FID1&sz=w1600",
+                    "p01/real-1.jpg",
+                    "https://drive.google.com/thumbnail?id=FID_HIDE&sz=w1600",
+                ],
+            },
+            "p01-02": {
+                "equipmentId": "p01", "name": "草稿關", "order": 1, "active": True, "draft": True,
+                "photos": ["p01/real-1.jpg"],
+            },
+            "p29-01": {
+                "equipmentId": "p29", "name": "草稿器材關", "order": 0, "active": True,
+                "photos": ["p01/real-1.jpg"],
+            },
+        },
+        "photoMarks": {"FID_HIDE": "hide"},
+        "photoStatus": {},
+        "photoNotes": {},
+    }
+    files = {"FID1": (Path("eq1"), img1.name)}
+    masks = A.build_mask_index(mask_dir)
+    items = A.collect_site_photos(db, files, masks, drive_root=drive_root, assets_photos=assets_photos)
+    assert len(items) == 2, f"應只收 2 張公開未隱藏照，實際 {len(items)}"
+    assert items[0]["has_orig"] is True and Path(items[0]["orig_path"]) == mask1
+    assert items[1]["has_orig"] is False and Path(items[1]["image_path"]) == img2
+
+    # Test checkpoint resume ignores skipped entries & writes report
+    jsonl = d / "results.jsonl"
+    jsonl.write_text(
+        json.dumps({**items[0], "ok": True, "skipped": False, "failed_gate": None, "reason": "三關全數通過"}, ensure_ascii=False) + "\n" +
+        json.dumps({**items[1], "ok": True, "skipped": True, "failed_gate": None, "reason": "無可用驗圖對話"}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    done = A.load_completed(jsonl)
+    assert items[0]["key"] in done and items[1]["key"] not in done, "skipped 不應算已完成"
+
+    done[items[1]["key"]] = {**items[1], "ok": False, "skipped": False, "failed_gate": 1, "failed_name": "器材本體", "reason": "第1關【器材本體】未過：形狀不對"}
+    rmd, fjs = A.write_reports(d, items, done, "unit-test", 0.0)
+    assert "不合格 **1** 張" in rmd.read_text(encoding="utf-8")
+    assert len(json.loads(fjs.read_text(encoding="utf-8"))) == 1
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     for name, fn in list(globals().items()):

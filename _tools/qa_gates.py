@@ -59,11 +59,11 @@ GATES = [
 附圖說明：{image_legend}
 玩法名稱：{title}{note_block}{spec_block}
 
-請嚴格對照原照{has_product}，逐項檢查以下 4 點：
+請嚴格對照{compare_target}，逐項檢查以下 4 點：
 1. 幾何形狀與截面：是否符合實品結構與玩法功能（例如直角三角形楔形不可變平頂長方體或等腰三角、圓弧滾動底不可變平底、六角柱不可變圓柱、孔徑要貼合、架高結構不可誤畫成放地上）。
-2. 粗細、厚度與人具比例：拱片／立柱／框體寬厚是否符合原照與商品照（不可縮細變細環、不可變紙片厚度、不可因透視過度膨脹成大跳箱）。
+2. 粗細、厚度與人具比例：拱片／立柱／框體寬厚是否符合{proportion_ref}（不可縮細變細環、不可變紙片厚度、不可因透視過度膨脹成大跳箱）。
 3. 材質、顏色與條紋層數：是否維持霧面高密度 EVA 泡棉質感（不可變亮面反光塑膠、木頭或布套皺摺），原本的雙色交替條紋層數與配色是否完整保留（不可變成純色或漏層）。
-4. 零件數量與擺放方向：有無多出／缺少零件，擺放角度與方向是否與原照一致。
+4. 零件數量與擺放方向：{parts_rule}
 
 只回答一行 JSON（不要其他文字或 markdown 圍欄）：
 {{"ok": true 或 false, "reason": "簡短一句結論；若 false 請具體寫出第幾點錯在哪裡、怎麼改"}}""",
@@ -75,8 +75,8 @@ GATES = [
 附圖說明：{image_legend}
 玩法名稱：{title}{note_block}
 
-請嚴格對照原照與新圖，逐項檢查以下 4 點：
-1. 攝影機俯仰角度與重力方向：低角度 vs 俯視是否與原照一致，重力方向是否合理，原本垂直地面的立柱或圓環有無被畫斜。
+請嚴格{compare_target}，逐項檢查以下 4 點：
+1. 攝影機俯仰角度與重力方向：{camera_rule}
 2. 地板木紋、消失點與落地陰影：木地板紋路方向與教具排列的消失點是否合理平行、教具與腳底接觸陰影是否自然接地（不可有明顯浮空或硬貼上去的違和感）。
 3. 遠近透視與人物身高比例：遠處的人物是否因透視合理縮小而未變成剛會走的嬰兒，近處人物與老師是否比例合理（沒有老師變小矮人、或把小孩誤畫成大人身高）。
 4. 背景一致性與環境清理：教具孔洞／圓環「內部與外部」的地板或背景是否連貫一致；有無殘留鏡子反射、靠牆雜教具、原本教室透出或彩色地板膠帶；是否符合明亮木地板體能教室風格。
@@ -91,10 +91,10 @@ GATES = [
 附圖說明：{image_legend}
 玩法名稱：{title}{note_block}
 
-請嚴格對照原照{has_logo}，逐項檢查以下 4 點：
-1. Logo（務實寫實標準）：原照看得到的 SMART FUN Logo 應維持原版閃電風格方向；**只要有順著器材平面透視做合理變形與自然融合即算過關**（不要求像素 100% 死板一致）。只有出現「變成普通印刷粗體無襯線字體、嚴重糊成無法辨識的亂碼、方向明顯反掉、或跨中縫／被邊緣裁切」才判不通過。
+請嚴格{compare_target}，逐項檢查以下 4 點：
+1. Logo（務實寫實標準）：{logo_rule}
 2. 人物年齡與寫實度：幼童必須像真實約 5 歲台灣小朋友（不可出現大人臉、過於成熟臉、3D 卡通或塑膠 AI 假臉）；不可殘留原照真實臉孔、馬賽克、口罩或原本制服校名校徽。
-3. 動作姿態與玩法互動：人數、動作、腳步踩踏落點、手持道具（如有備註）與專注神情是否符合原照與使用者備註，能清楚看出這一關的玩法意圖。
+3. 動作姿態與玩法互動：{action_rule}
 4. 肢體完整無穿幫：手腳數量正確、手指自然，不可出現斷手、多一隻腳、無頭腿、沒下半身或莫名多出半張臉的人影。
 
 只回答一行 JSON（不要其他文字或 markdown 圍欄）：
@@ -192,7 +192,7 @@ def _cleanup_copies(paths: list[Path]) -> None:
 
 def check_three_gates(
     art: Path,
-    ref: Path,
+    ref: Path | None,
     image: Path,
     title: str = "",
     aid: str = "",
@@ -204,13 +204,15 @@ def check_three_gates(
     ask_fn=None,
     judges=None,
 ) -> dict:
-    """依序執行三關驗圖（任一關未過即早退）。
+    """依序執行三關驗圖（任一關未過即早退；ref 可為 None，改以官方商品照與規格書獨立檢查）。
     回傳 dict：{
         "ok": bool,
         "failed_gate": int | None,
         "failed_name": str,
         "reason": str,
         "who": str,
+        "has_orig": bool,
+        "skipped": bool,
         "gates": [{"gate": int, "name": str, "ok": bool, "reason": str, "who": str}, ...]
     }
     """
@@ -221,6 +223,10 @@ def check_three_gates(
         logo = LOGO_BLACK
     if not spec_text and eid:
         spec_text = spec_summary(eid)
+
+    has_orig = bool(ref and Path(ref).is_file())
+    has_prod = bool(product and Path(product).is_file())
+    has_logo_file = bool(logo and Path(logo).is_file())
 
     note_block = f"\n使用者備註：{note.strip()}" if str(note or "").strip() else ""
     spec_block = f"\n教具規格重點：\n{spec_text}" if spec_text else ""
@@ -233,25 +239,69 @@ def check_three_gates(
     last_who = ""
 
     for gate_num, gate_name, tmpl in GATES:
-        imgs: list[Path] = [Path(ref)]
-        legend_parts = ["圖1=原照（遮臉參考）"]
-        if gate_num == 1 and product and Path(product).is_file():
+        imgs: list[Path] = []
+        legend_parts: list[str] = []
+        if has_orig:
+            imgs.append(Path(ref))
+            legend_parts.append(f"圖{len(imgs)}=原照（遮臉參考）")
+        if gate_num == 1 and has_prod:
             imgs.append(Path(product))
             legend_parts.append(f"圖{len(imgs)}=官方商品照（實品形狀與條紋基準）")
-        elif gate_num == 3 and logo and Path(logo).is_file():
+        elif gate_num == 3 and has_logo_file:
             imgs.append(Path(logo))
             legend_parts.append(f"圖{len(imgs)}=原版黑色 SMART FUN 閃電 Logo")
         imgs.append(Path(image))
-        legend_parts.append(f"圖{len(imgs)}=本次待驗新圖")
+        legend_parts.append(f"圖{len(imgs)}=本次待驗圖片")
 
-        prompt = tmpl.format(
-            image_legend="、".join(legend_parts),
-            title=title or aid or "（未命名）",
-            note_block=note_block,
-            spec_block=spec_block,
-            has_product="與官方商品照" if (gate_num == 1 and product and Path(product).is_file()) else "",
-            has_logo="與原版 Logo 圖檔" if (gate_num == 3 and logo and Path(logo).is_file()) else "",
-        )
+        if gate_num == 1:
+            if has_orig:
+                compare_target = "原照與官方商品照" if has_prod else "原照"
+                proportion_ref = "原照與商品照" if has_prod else "原照"
+                parts_rule = "有無多出／缺少零件，擺放角度與方向是否與原照一致。"
+            else:
+                compare_target = "官方商品照與教具規格（本圖無原照可比對，請專注檢查實品幾何、粗細、材質條紋與組裝邏輯）" if has_prod else "教具規格（本圖無原照可比對）"
+                proportion_ref = "官方商品照與幼童實物比例"
+                parts_rule = "各零件結構組裝是否合理（無懸空、穿模、不合理的變形或缺少關鍵支撐件）。"
+            prompt = tmpl.format(
+                image_legend="、".join(legend_parts),
+                title=title or aid or "（未命名）",
+                note_block=note_block,
+                spec_block=spec_block,
+                compare_target=compare_target,
+                proportion_ref=proportion_ref,
+                parts_rule=parts_rule,
+            )
+        elif gate_num == 2:
+            if has_orig:
+                compare_target = "對照原照與新圖"
+                camera_rule = "低角度 vs 俯視是否與原照一致，重力方向是否合理，原本垂直地面的立柱或圓環有無被畫斜。"
+            else:
+                compare_target = "檢查這張教具情境照（本圖無原照可比對，請檢查視角與空間物理是否合理）"
+                camera_rule = "重力方向與透視是否自然，應垂直地面的立柱、門框或圓環有無被明顯畫歪。"
+            prompt = tmpl.format(
+                image_legend="、".join(legend_parts),
+                title=title or aid or "（未命名）",
+                note_block=note_block,
+                compare_target=compare_target,
+                camera_rule=camera_rule,
+            )
+        else:
+            if has_orig:
+                compare_target = "對照原照與原版 Logo 圖檔" if has_logo_file else "對照原照"
+                logo_rule = "原照看得到的 SMART FUN Logo 應維持原版閃電風格方向；**只要有順著器材平面透視做合理變形與自然融合即算過關**（不要求像素 100% 死板一致）。只有出現「變成普通印刷粗體無襯線字體、嚴重糊成無法辨識的亂碼、方向明顯反掉、或跨中縫／被邊緣裁切」才判不通過。"
+                action_rule = "人數、動作、腳步踩踏落點、手持道具（如有備註）與專注神情是否符合原照與使用者備註，能清楚看出這一關的玩法意圖。"
+            else:
+                compare_target = "對照原版 Logo 圖檔檢查這張教具情境照（本圖無原照可比對）" if has_logo_file else "檢查這張教具情境照（本圖無原照可比對）"
+                logo_rule = "若圖中器材上有出現 SMART FUN Logo，應維持原版閃電風格方向；**只要順著器材平面透視自然融合即算過關**（若角度看不到 Logo 不扣分）。只有出現「變成普通粗體印刷字、嚴重糊成無法辨識亂碼、方向反掉、或跨縫裁切」才判不通過。"
+                action_rule = "人物動作、腳步踩踏落點與玩法互動是否合理自然，能清楚看出該關卡玩法意圖。"
+            prompt = tmpl.format(
+                image_legend="、".join(legend_parts),
+                title=title or aid or "（未命名）",
+                note_block=note_block,
+                compare_target=compare_target,
+                logo_rule=logo_rule,
+                action_rule=action_rule,
+            )
 
         run_id = f"g{gate_num}_{uuid.uuid4().hex[:8]}"
         staged: list[Path] = []
@@ -301,15 +351,20 @@ def check_three_gates(
                 "failed_name": gate_name,
                 "reason": f"第{gate_num}關【{gate_name}】未過：{reason}",
                 "who": who,
+                "has_orig": has_orig,
+                "skipped": any(g.get("skipped") for g in gate_results),
                 "gates": gate_results,
             }
 
+    any_skipped = any(g.get("skipped") for g in gate_results)
     return {
         "ok": True,
         "failed_gate": None,
         "failed_name": "",
-        "reason": "三關全數通過",
+        "reason": "部分關卡略過（無可用驗圖對話）" if any_skipped else "三關全數通過",
         "who": last_who,
+        "has_orig": has_orig,
+        "skipped": any_skipped,
         "gates": gate_results,
     }
 
@@ -471,7 +526,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     ck = sub.add_parser("check", help="對單張圖片執行三關驗圖（早退）")
     ck.add_argument("--aid", default="", help="關卡編號，例如 p03-17（用來自動帶入商品照與規格檔）")
-    ck.add_argument("--orig", required=True, help="原照（遮臉版）路徑")
+    ck.add_argument("--orig", default="", help="原照（遮臉版）路徑（選填；省略時改以官方商品照＋規格獨立驗圖）")
     ck.add_argument("--image", required=True, help="待驗新圖路徑")
     ck.add_argument("--title", default="", help="玩法名稱")
     ck.add_argument("--note", default="", help="使用者備註")
@@ -482,7 +537,7 @@ def main():
     if a.cmd == "check":
         res = check_three_gates(
             art=ART,
-            ref=Path(a.orig),
+            ref=Path(a.orig) if a.orig else None,
             image=Path(a.image),
             title=a.title,
             aid=a.aid,
