@@ -879,7 +879,7 @@ def run_worker(name, a):
 
 
 REDO_NOTIFY = ART / "_redo_notified.json"
-REDO_OWNER = "agy:beae19fc-6e8d-4727-8a46-c7a094df5b3c"
+REDO_OWNER = "hub:74165077"
 
 
 def notify_redo(items, send=None, now=None):

@@ -48,7 +48,7 @@ LOGO_BLACK = Path("D:/Document/聰明動/網頁/素材/Logo/SMARTFUN-Logo-黑色
 HUB = "http://127.0.0.1:8702"
 HUB_KEY = Path("D:/VSCode/local-hub/data/relay.key")
 HUB_CLI = "D:/VSCode/local-hub/src/cli.mjs"
-DEFAULT_OWNER = "agy:beae19fc-6e8d-4727-8a46-c7a094df5b3c"
+DEFAULT_OWNER = "hub:74165077"
 MAX_QA_ATTEMPTS = 3
 
 GATES = [
