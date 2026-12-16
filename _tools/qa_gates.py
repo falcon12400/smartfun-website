@@ -93,7 +93,7 @@ GATES = [
 
 請嚴格{compare_target}，逐項檢查以下 4 點：
 1. Logo（務實寫實標準）：{logo_rule}
-2. 人物年齡與寫實度：幼童必須像真實約 5 歲台灣小朋友（不可出現大人臉、過於成熟臉、3D 卡通或塑膠 AI 假臉）；不可殘留原照真實臉孔、馬賽克、口罩或原本制服校名校徽。
+2. 人物年齡、去識別化與服裝：{person_rule}
 3. 動作姿態與玩法互動：{action_rule}
 4. 肢體完整無穿幫：手腳數量正確、手指自然，不可出現斷手、多一隻腳、無頭腿、沒下半身或莫名多出半張臉的人影。
 
@@ -301,10 +301,12 @@ def check_three_gates(
             if has_orig:
                 compare_target = "對照原照與原版 Logo 圖檔" if has_logo_file else "對照原照"
                 logo_rule = "原照看得到的 SMART FUN Logo 應維持原版閃電風格方向；**只要有順著器材平面透視做合理變形與自然融合即算過關**（不要求像素 100% 死板一致）。只有出現「變成普通印刷粗體無襯線字體、嚴重糊成無法辨識的亂碼、方向明顯反掉、或跨中縫／被邊緣裁切」才判不通過。"
+                person_rule = "幼童必須像真實約 5 歲台灣小朋友（不可出現大人臉、過於成熟臉、3D 卡通或塑膠 AI 假臉）；不可殘留原照真實臉孔、馬賽克、口罩、原本制服校名校徽；且人物服裝配色須換成與原照園所制服不同的日常運動便服配色（不可保留原照幼兒園制服同款配色）。"
                 action_rule = "人數、動作、腳步踩踏落點、手持道具（如有備註）與專注神情是否符合原照與使用者備註，能清楚看出這一關的玩法意圖。"
             else:
                 compare_target = "對照原版 Logo 圖檔檢查這張教具情境照（本圖無原照可比對）" if has_logo_file else "檢查這張教具情境照（本圖無原照可比對）"
                 logo_rule = "若圖中器材上有出現 SMART FUN Logo，應維持原版閃電風格方向；**只要順著器材平面透視自然融合即算過關**（若角度看不到 Logo 不扣分）。只有出現「變成普通粗體印刷字、嚴重糊成無法辨識亂碼、方向反掉、或跨縫裁切」才判不通過。"
+                person_rule = "幼童必須像真實約 5 歲台灣小朋友（不可出現大人臉、過於成熟臉、3D 卡通或塑膠 AI 假臉）；不可出現馬賽克、口罩或幼兒園制服校名校徽。"
                 action_rule = "人物動作、腳步踩踏落點與玩法互動是否合理自然，能清楚看出該關卡玩法意圖。"
             prompt = tmpl.format(
                 image_legend="、".join(legend_parts),
@@ -312,6 +314,7 @@ def check_three_gates(
                 note_block=note_block,
                 compare_target=compare_target,
                 logo_rule=logo_rule,
+                person_rule=person_rule,
                 action_rule=action_rule,
             )
 
