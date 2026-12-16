@@ -233,6 +233,104 @@ def test_audit_site_qa_collect_and_resume():
     assert len(json.loads(fjs.read_text(encoding="utf-8"))) == 1
 
 
+def test_redo_photo_candidate_todo_publish_and_renotify():
+    d = Path(tempfile.mkdtemp())
+    old_notify = redo.REDO_NOTIFY
+    old_db, old_files, old_fb, old_sub = redo.database, redo.drive_files, redo.firebase, redo.subprocess
+    try:
+        redo.REDO_NOTIFY = d / "_redo_notified.json"
+        folder = d / "聰明三明治"
+        folder.mkdir()
+        rel_key = redo.site_key("p01/real-3-balance.jpg")
+        drive_id = "1ABCDEFGHIJKLMNOPQRSTUVWX"
+        drive_id_cand = "1ZZZZZZZZZZZZZZZZZZZZZZZZ"
+        new_id = "1NEWCANDIDATEID1234567890"
+
+        db = {
+            "equipment": {"p01": {"name": "U型槓片"}, "p03": {"name": "聰明三明治"}},
+            "activities": {
+                "p03-01": {
+                    "equipmentId": "p03", "name": "跨步", "driveFolder": "聰明三明治",
+                    "photos": [
+                        f"https://drive.google.com/thumbnail?id={drive_id}&sz=w1600",
+                        f"https://drive.google.com/thumbnail?id={drive_id_cand}&sz=w1600",
+                    ],
+                },
+                "p01-01": {
+                    "equipmentId": "p01", "name": "平衡木", "driveFolder": "U型槓片",
+                    "photos": ["p01/real-3-balance.jpg"],
+                },
+            },
+            "photoStatus": {drive_id: "redo", drive_id_cand: "redo", rel_key: "redo"},
+            "photoCandidate": {drive_id_cand: {"new": "1EXISTINGCANDIDATE1234567", "aid": "p03-01", "by": "agy", "at": 1}},
+            "photoNotes": {drive_id: "修形狀", rel_key: "修舊圖"},
+            "photoRedo": {},
+        }
+        files = {
+            drive_id: (folder, "LINE_ALBUM_三明治_261201_1_v01_codex.jpg"),
+            drive_id_cand: (folder, "LINE_ALBUM_三明治_261201_2_v01_codex.jpg"),
+        }
+
+        items = redo.todo(db, files, set())
+        fids = {it["fid"] for it in items}
+        assert drive_id in fids, "未有候選的 redo Drive 圖應進入待辦"
+        assert rel_key in fids, "標了 redo 的相對路徑舊圖（x_...）應進入待辦"
+        assert drive_id_cand not in fids, "已有 photoCandidate 的照片應跳過"
+
+        # First notify_redo -> notifies both; second call -> deduped
+        sent = []
+        r1 = redo.notify_redo(items, send=sent.append, now=100)
+        assert len(r1) == 2 and len(sent) == 1
+        r2 = redo.notify_redo(items, send=sent.append, now=101)
+        assert r2 == [] and len(sent) == 1
+
+        # Simulate _publish writing ONLY photoCandidate (NOT modifying photos) and clearing _redo_notified.json
+        target_item = next(it for it in items if it["fid"] == drive_id)
+        target_item["by"] = "agy"
+        target_item["qa"] = {"pass": True, "summary": "三關全過"}
+        captured_updates = []
+        state_after = json.loads(json.dumps(db))
+
+        def fake_firebase(*args):
+            # database:update /smartfunTest <json_file> --force
+            upd = json.loads(Path(args[2]).read_text(encoding="utf-8"))
+            captured_updates.append(upd)
+            for k, v in upd.items():
+                if k.startswith("photoCandidate/"):
+                    state_after.setdefault("photoCandidate", {})[k.split("/", 1)[1]] = v
+
+        class FakeSub:
+            @staticmethod
+            def run(*a, **k):
+                return types.SimpleNamespace(returncode=0)
+
+        db_calls = [0]
+        def fake_db():
+            db_calls[0] += 1
+            return db if db_calls[0] == 1 else state_after
+
+        redo.database = fake_db
+        redo.drive_files = lambda: {**files, new_id: (folder, "LINE_ALBUM_三明治_261201_1_v02_agy.jpg")}
+        redo.firebase = fake_firebase
+        redo.subprocess = FakeSub
+
+        written = redo._publish([(target_item, "LINE_ALBUM_三明治_261201_1_v02_agy.jpg")])
+        assert len(written) == 1
+        assert len(captured_updates) == 1
+        upd = captured_updates[0]
+        assert list(upd.keys()) == [f"photoCandidate/{drive_id}"], f"應只寫 photoCandidate，不可改 photos：{upd.keys()}"
+        assert upd[f"photoCandidate/{drive_id}"]["new"] == new_id
+        assert upd[f"photoCandidate/{drive_id}"]["by"] == "agy"
+        assert upd[f"photoCandidate/{drive_id}"]["qa"]["pass"] is True
+
+        # Now simulate user pressing 「再重繪」with the EXACT same note -> must re-notify!
+        r3 = redo.notify_redo([target_item], send=sent.append, now=200)
+        assert r3 == [target_item["key"]] and len(sent) == 2, "送出候選後若再按再重繪，即使同留言也必須重新通知"
+    finally:
+        redo.REDO_NOTIFY = old_notify
+        redo.database, redo.drive_files, redo.firebase, redo.subprocess = old_db, old_files, old_fb, old_sub
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     for name, fn in list(globals().items()):

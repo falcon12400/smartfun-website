@@ -245,9 +245,59 @@ def site_key(path):
     return "x_" + re.sub(r"[.$#\[\]/]", "_", path)[-300:]
 
 
+def _resolve_photo_item(db, files, site_map, aid, act, url):
+    """將關卡裡的一張現有照片（雲端縮圖或相對路徑舊圖）轉成標準 item 結構，支援 photoCandidate。"""
+    m = re.search(r"id=([\w-]{20,})", url)
+    status_id = m.group(1) if m else site_key(url)
+    fid = m.group(1) if m else site_map.get(url)
+    if fid in files:
+        folder, name = files[fid]
+        current = folder / name
+    elif not m:
+        eq_id = act.get("equipmentId") or aid.split("-")[0]
+        folder_name = act.get("driveFolder") or (db.get("folderMap") or {}).get(eq_id) or (db.get("equipment") or {}).get(eq_id, {}).get("name") or eq_id
+        folder = DRIVE / folder_name
+        name = Path(url).name
+        current = ROOT / "assets/photos" / url
+    else:
+        return None
+    suffix = "" if m else "_" + Path(url).stem          # 同一關多張內建舊圖要分開
+    return {
+        "aid": aid,
+        "fid": status_id,                               # 舊鍵（Drive 代碼或 x_... statusKey）
+        "url": url,
+        "folder": folder,
+        "base": base_of(name),
+        "current": current,
+        "opts": (db.get("photoRedo") or {}).get(status_id) or {},
+        "flow": (db.get("redoSettings") or {}).get("flow") or "A",
+        "version": version_of(name),
+        "key": f"{aid}_v{version_of(name):02d}{suffix}",
+        "note": (db.get("photoNotes") or {}).get(status_id, ""),
+        "title": act.get("name", ""),
+    }
+
+
+def find_photo_item(db, files, aid, old_key):
+    """依關卡編號與舊鍵（Drive 代碼或 x_... statusKey）找出對應照片項目，不限目前 photoStatus。"""
+    act = (db.get("activities") or {}).get(aid)
+    if not act:
+        return None
+    site_map_path = ROOT / "edit/site-photo-map.json"
+    site_map = json.loads(site_map_path.read_text(encoding="utf-8")) if site_map_path.exists() else {}
+    for url in act.get("photos") or []:
+        m = re.search(r"id=([\w-]{20,})", url)
+        status_id = m.group(1) if m else site_key(url)
+        if status_id == old_key:
+            return _resolve_photo_item(db, files, site_map, aid, act, url)
+    return None
+
+
 def todo(db, files, only):
     items = []
-    site_map = json.loads((ROOT / "edit/site-photo-map.json").read_text(encoding="utf-8"))   # 內建舊圖 → 雲端硬碟代碼
+    site_map_path = ROOT / "edit/site-photo-map.json"
+    site_map = json.loads(site_map_path.read_text(encoding="utf-8")) if site_map_path.exists() else {}   # 內建舊圖 → 雲端硬碟代碼
+    candidates = db.get("photoCandidate") or {}
     for aid, act in sorted(db.get("activities", {}).items()):
         if only and aid not in only:
             continue
@@ -260,17 +310,13 @@ def todo(db, files, only):
             status_id = m.group(1) if m else site_key(url)
             if db.get("photoStatus", {}).get(status_id) != "redo":
                 continue
-            fid = m.group(1) if m else site_map.get(url)
-            if fid not in files:
+            if (candidates.get(status_id) or {}).get("new"):  # 已有待審候選新版：跳過，避免重複畫與重複通知
+                continue
+            item = _resolve_photo_item(db, files, site_map, aid, act, url)
+            if not item:
                 print(f"{aid}：標了重生但找不到來源檔，跳過（{url}）")
                 continue
-            folder, name = files[fid]
-            suffix = "" if m else "_" + Path(url).stem          # 同一關多張內建舊圖要分開
-            items.append({"aid": aid, "fid": status_id, "url": url, "folder": folder, "base": base_of(name), "current": folder / name,
-                          "opts": db.get("photoRedo", {}).get(status_id) or {},
-                          "flow": (db.get("redoSettings") or {}).get("flow") or "A",
-                          "version": version_of(name), "key": f"{aid}_v{version_of(name):02d}{suffix}",
-                          "note": db.get("photoNotes", {}).get(status_id, ""), "title": act.get("name", "")})
+            items.append(item)
     return items
 
 
@@ -378,27 +424,52 @@ def publish(done):
         return _publish(done)
 
 
+def _clear_notified_keys(keys):
+    """寫入候選後清掉對應 _redo_notified.json 紀錄，確保之後若被按「再重繪」（即使留言沒變）仍會再次通知。"""
+    if not keys or not REDO_NOTIFY.exists():
+        return
+    try:
+        seen = json.loads(REDO_NOTIFY.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    changed = False
+    for k in keys:
+        if k in seen:
+            del seen[k]
+            changed = True
+    if changed:
+        REDO_NOTIFY.write_text(json.dumps(seen, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def _publish(done):
-    """done: [(item, 新檔名)]。更新清單、換照片、確認寫進去了。"""
+    """done: [(item, 新檔名)]。更新清單；有舊圖改寫 photoCandidate（不動 photos，由審核頁採用才換）；新關卡直接 append。"""
     subprocess.run([sys.executable, str(ROOT / "_tools/drive_manifest.py"), "--wait", "600"], check=False)
     files = drive_files()
     by_name = {(folder, name): fid for fid, (folder, name) in files.items()}
     db, update, swapped = database(), {}, []
+    now_ms = int(time.time() * 1000)
     for item, name in done:
         new = by_name.get((item["folder"], name))
         if not new:
-            print(f"{item['key']}：雲端硬碟還沒同步好，這次沒換上（下次執行會重做）")
+            print(f"{item['key']}：雲端硬碟還沒同步好，這次沒上架（下次執行會重做）")
             continue
-        path = f"activities/{item['aid']}/photos"
-        photos = update.get(path) or list(db["activities"][item["aid"]].get("photos") or [])
-        update[f"photoStatus/{new}"] = "review"
         if item["fid"]:
-            update[path] = [THUMB.format(new) if u == item["url"] else u for u in photos]
-            update[f"photoStatus/{item['fid']}"] = None
-            update[f"photoNotes/{item['fid']}"] = None
-            update[f"photoRedo/{item['fid']}"] = None
+            # 重繪已有照片：只寫 photoCandidate/<舊鍵>，不動 activities/*/photos（審核頁按「採用新版」才替換）
+            cand = {
+                "new": new,
+                "aid": item["aid"],
+                "by": item.get("by") or "redo",
+                "at": now_ms,
+            }
+            if item.get("qa"):
+                cand["qa"] = item["qa"]
+            update[f"photoCandidate/{item['fid']}"] = cand
         else:
+            # 沒有舊圖的新關卡：直接 append 並標 review
+            path = f"activities/{item['aid']}/photos"
+            photos = update.get(path) or list(db["activities"][item["aid"]].get("photos") or [])
             update[path] = photos + [THUMB.format(new)]
+            update[f"photoStatus/{new}"] = "review"
         swapped.append((item, new))
     if not update:
         return []
@@ -408,11 +479,20 @@ def _publish(done):
     os.unlink(f.name)
     after = database()
     written = []
+    cleared_notify = []
     for item, new in swapped:
-        ok = any(new in u for u in after["activities"][item["aid"]].get("photos", []))
+        if item["fid"]:
+            ok = ((after.get("photoCandidate") or {}).get(item["fid"]) or {}).get("new") == new
+            msg_ok, msg_fail = "已寫入候選新版（待三圖對照審核）", "候選新版寫入失敗，請再執行一次"
+        else:
+            ok = any(new in u for u in after["activities"][item["aid"]].get("photos", []))
+            msg_ok, msg_fail = "已上架新關卡，待審核", "寫入後又被蓋回，請再執行一次"
         if ok:
             written.append(item)
-        print(f"{item['key']}：{'已換上，待審核' if ok else '寫入後又被蓋回舊圖，請再執行一次'}")
+            if item["fid"]:
+                cleared_notify.append(item["key"])
+        print(f"{item['key']}：{msg_ok if ok else msg_fail}")
+    _clear_notified_keys(cleared_notify)
     git = ["git", "-C", str(ROOT)]
     if subprocess.run([*git, "diff", "--quiet", "--", "edit/drive-manifest.json"]).returncode:
         subprocess.run([*git, "commit", "-m", "照片清單：重生照片", "--", "edit/drive-manifest.json"], check=True)
@@ -420,8 +500,22 @@ def _publish(done):
         subprocess.run([*git, "fetch", "-q", "origin", "gh-pages"], check=False)
         subprocess.run([*git, "merge", "-q", "--no-edit", "-X", "ours", "origin/gh-pages"], check=False)
         if subprocess.run([*git, "push", "origin", "HEAD:gh-pages"]).returncode:
-            print("照片已換好，但照片清單沒有發布成功（不影響網站顯示）；請再執行一次或通知維護者。")
+            print("照片已寫入資料庫，但照片清單沒有發布成功（不影響網站顯示）；請再執行一次或通知維護者。")
     return written
+
+
+def publish_candidate(aid, old_key, image, tag="agy", by="agy", qa=None):
+    """給手動精修腳本用：將新圖上傳至雲端硬碟並只寫入 photoCandidate/<old_key>（不動線上 photos）。"""
+    db, files = database(), drive_files()
+    item = find_photo_item(db, files, aid, old_key)
+    if not item:
+        raise ValueError(f"找不到照片項目：aid={aid} old_key={old_key}")
+    item["by"] = by
+    if qa:
+        item["qa"] = qa
+    name = upload(item, image, tag=tag)
+    written = publish([(item, name)])
+    return bool(written), item["folder"] / name
 
 
 class Engine:
@@ -651,6 +745,7 @@ def make_images(it, eng, a, claims):
                 ok, why, who = judge(ART, ref, image, it["title"], codex_exe())
             if ok:
                 passed_img = image
+                it["qa"] = {"pass": True, "summary": f"三關通過（第{attempt}次，{who or 'QA'}）"}
                 break
             history.append({"attempt": attempt, "ok": False, "image": str(image), "reason": why, "who": who})
             print(f"{it['key']}：第 {attempt}/{MAX_QA_ATTEMPTS} 次三關驗圖未過（{who or 'QA'}）：{why}", flush=True)
@@ -796,7 +891,7 @@ def notify_redo(items, send=None, now=None):
     except (OSError, ValueError):
         seen = {}
     marked = [it for it in items if it["fid"]]
-    sig = lambda it: f"{it['version']}|{note_text(it['note'])}"
+    sig = lambda it: f"{it['version']}|{note_text(it['note'])}|{json.dumps(it.get('opts') or {}, sort_keys=True, ensure_ascii=False)}"
     fresh = [it for it in marked if seen.get(it["key"], {}).get("sig") != sig(it)]
     keep = {it["key"]: seen[it["key"]] for it in marked if it["key"] in seen}
     if fresh:
