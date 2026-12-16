@@ -150,3 +150,9 @@ node serve.mjs            # http://127.0.0.1:8720/
 - `<舊鍵>`＝審核頁 `statusKey`：雲端照片是檔案代碼；相對路徑舊照片是 `"x_" + 路徑把 . $ # [ ] / 換成 _`（例 `x_p01_real-3-balance_jpg`）。
 - `photoPrev/<新代碼>` = `{old:"<舊鍵>", src:"<舊照片在 photos 裡的原字串>", aid, at}`，按採用時由審核頁寫入，供「還原舊版」使用；腳本不用寫。
 - 沒有舊圖的新關卡照舊直接 append＋`photoStatus=review`，不走候選。
+
+## 關卡影片（2026-12-17，使用者 #3408、#3415）
+
+- 關卡可放影片：`smartfunTest/activities/<關卡id>/videos` = `["<雲端硬碟影片檔案代碼>"]`（可多支）。教具頁該關會出現「▶ 看影片」，用雲端硬碟播放器播放，所以檔案要設成「知道連結的人可檢視」。
+- 寫入用 `database:set /smartfunTest/activities/<關卡id>/videos <json檔>`，只動這個欄位，寫完再讀一次確認。沒有 `videos` 的關卡畫面不變。
+- 分工：網頁程式由網站 Claude 改；影片上架（雲端與寫 `videos`）由 Antigravity 做。

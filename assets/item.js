@@ -88,6 +88,9 @@ export function initItem(cfg = {}) {
   const cardCtx = (pl, idx) => { const images = (pl.photos?.length ? pl.photos.map(src => PHOTO(src, base)) : [pl.photo ? PHOTO(pl.photo, base) : V(`${base}assets/plays/${p.id}-${idx + 1}.png`)]); return ({ pl, i: idx, no: String(idx + 1).padStart(2, "0"), n: idx + 1,
     img: images[0], images, pos: pl.pos || "center",
     tags: tagsHTML(pl), detail: detailHTML(pl), see: false, mode: pl.mode, esc }); };
+  // 影片：關卡的 videos 是雲端硬碟檔案代碼陣列，按「看影片」才載入播放器，疊在照片區上
+  const videoIds = pl => Object.values(pl.videos || {}).map(v => String(v).match(/[\w-]{20,}/)?.[0]).filter(Boolean);
+  const cardHTML = pl => cfg.card(cardCtx(pl, plays.indexOf(pl))).replace('<div class="bt">', () => `<div class="bt">${videoIds(pl).map((id, i, a) => `<button class="see" type="button" data-video="${id}" style="background:#ffc23d;color:#5a3d00">▶ 看影片${a.length > 1 ? ` ${i + 1}` : ""}</button>`).join("")}`);
   const playsEl = $("#plays"), moreBtn = $("#plays-more");
   let collapsed = !!moreBtn;
   const showN = cfg.mobileShow || 2;
@@ -105,7 +108,7 @@ export function initItem(cfg = {}) {
       const badge = $("#f-toggle i"); if (badge) { badge.textContent = act.length; badge.hidden = !act.length; } }
     if (playsEl) {
       playsEl.innerHTML = plays.length
-        ? (list.length ? list.map(pl => cfg.card(cardCtx(pl, plays.indexOf(pl)))).join("") : `<p class="empty">沒有符合條件的玩法，試著取消一些篩選。</p>`)
+        ? (list.length ? list.map(cardHTML).join("") : `<p class="empty">沒有符合條件的玩法，試著取消一些篩選。</p>`)
         : `<p class="empty">這項教具的玩法整理中，之後會從教案補上。</p>`;
       playsEl.classList.toggle("collapsed", collapsed && list.length > showN);
     }
@@ -133,6 +136,18 @@ export function initItem(cfg = {}) {
       gallery.querySelectorAll(".gallery-image").forEach((img, i) => img.classList.toggle("on", i === next));
       gallery.querySelectorAll(".gallery-dot").forEach((dot, i) => { dot.classList.toggle("on", i === next); dot.setAttribute("aria-current", i === next ? "true" : "false"); });
       const count = gallery.querySelector(".gallery-count"); if (count) count.textContent = `${next + 1} / ${gallery.querySelectorAll(".gallery-image").length}`;
+      return;
+    }
+    const closeVideo = e.target.closest("[data-video-close]");
+    if (closeVideo) { closeVideo.parentElement.remove(); return; }
+    const video = e.target.closest("[data-video]");
+    if (video) {
+      document.querySelectorAll(".play-video").forEach(x => x.remove());   // 一次只播一支
+      const im = video.closest(".play").querySelector(".im"), box = document.createElement("div");
+      box.className = "play-video";
+      box.style.cssText = "position:absolute;inset:0;z-index:5;background:#000";
+      box.innerHTML = `<iframe src="https://drive.google.com/file/d/${video.dataset.video}/preview" allow="autoplay; fullscreen" allowfullscreen style="width:100%;height:100%;border:0"></iframe><button type="button" data-video-close aria-label="關閉影片" style="position:absolute;top:8px;left:8px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:#5a3b2a;font-size:18px;line-height:1">✕</button>`;
+      im.appendChild(box); im.scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
     const more = e.target.closest(".more");
