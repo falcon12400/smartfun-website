@@ -714,7 +714,7 @@ def run_worker(name, a):
 
 
 REDO_NOTIFY = ART / "_redo_notified.json"
-REDO_OWNER = "agy:fc7cb31d-ba87-4607-86ef-53697f81615e"
+REDO_OWNER = "agy:beae19fc-6e8d-4727-8a46-c7a094df5b3c"
 
 
 def notify_redo(items, send=None, now=None):
@@ -731,7 +731,10 @@ def notify_redo(items, send=None, now=None):
     keep = {it["key"]: seen[it["key"]] for it in marked if it["key"] in seen}
     if fresh:
         lines = [f"{it['key']} {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh]
-        msg = ("📢 審核頁有 %d 張標了「重繪」的照片，redo.py 不會自動生圖，請讀留言做針對性精修（photoNotes／photoStatus）：\n" % len(fresh)) + "\n".join(lines)
+        msg = (
+            "📢 審核頁有 %d 張標了「重繪」的照片（redo.py 不自動生圖；請先全盤檢視該器材整份資料夾與所有留言找出共通問題，且每畫完一張重查一次 photoStatus／photoNotes 確認有無新增備註）：\n"
+            % len(fresh)
+        ) + "\n".join(lines)
         try:
             (send or _send_hub)(msg)
             for it in fresh:
