@@ -313,31 +313,46 @@ def audit_one(item: dict, quota_cache: QuotaCache, art: Path = ART, ask_fn=None)
 
     # Note: Do NOT pass old historical photoNotes as requirements during pure site audit,
     # because old notes are often already-resolved past redo instructions (e.g. "請用新版紀實攝影提示詞重新繪製").
-    res = qa_gates.check_three_gates(
-        art=art,
-        ref=ref,
-        image=img,
-        title=item["act_name"],
-        aid=item["aid"],
-        note="",
-        ask_fn=ask_fn,
-        judges=judges,
-    )
-    if res.get("skipped"):
-        # Transient error across all judges: retry once after short pause
-        time.sleep(8)
-        judges2 = quota_cache.judges(force=True)
-        if judges2:
-            res = qa_gates.check_three_gates(
-                art=art,
-                ref=ref,
-                image=img,
-                title=item["act_name"],
-                aid=item["aid"],
-                note="",
-                ask_fn=ask_fn,
-                judges=judges2,
-            )
+    try:
+        res = qa_gates.check_three_gates(
+            art=art,
+            ref=ref,
+            image=img,
+            title=item["act_name"],
+            aid=item["aid"],
+            note="",
+            ask_fn=ask_fn,
+            judges=judges,
+        )
+        if res.get("skipped"):
+            # Transient error across all judges: retry once after short pause
+            time.sleep(8)
+            judges2 = quota_cache.judges(force=True)
+            if judges2:
+                res = qa_gates.check_three_gates(
+                    art=art,
+                    ref=ref,
+                    image=img,
+                    title=item["act_name"],
+                    aid=item["aid"],
+                    note="",
+                    ask_fn=ask_fn,
+                    judges=judges2,
+                )
+    except Exception as err:
+        return {
+            **item,
+            "ok": False,
+            "skipped": True,
+            "failed_gate": None,
+            "failed_name": "暫時錯誤",
+            "reason": f"驗圖過程暫時錯誤（{type(err).__name__}：{err}）",
+            "who": "",
+            "has_orig": bool(ref),
+            "gates": [],
+            "elapsed_s": round(time.time() - t0, 1),
+            "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
 
     return {
         **item,

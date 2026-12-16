@@ -171,13 +171,25 @@ def parse_gate_verdict(text: str):
 
 
 def _stage_copies(art: Path, paths: list[Path], run_id: str) -> tuple[Path, list[Path]]:
-    """將附圖複製到 AI重繪/_judge/<run_id>_*.ext，避免多 worker 併發覆寫與跨根目錄限制。"""
+    """將附圖複製到 AI重繪/_judge/<run_id>_*.ext，避免多 worker 併發覆寫與跨根目錄限制。
+    改用 copyfile 並對 Google Drive 虛擬磁碟偶發 OSError 重試 3 次。"""
     folder = art / "_judge"
     folder.mkdir(parents=True, exist_ok=True)
     out = []
     for idx, src in enumerate(paths):
         dst = folder / f"{run_id}_{idx}{src.suffix.lower() or '.jpg'}"
-        shutil.copy2(src, dst)
+        last_err = None
+        for attempt in range(3):
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+                last_err = None
+                break
+            except OSError as err:
+                last_err = err
+                time.sleep(1.5 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
         out.append(dst)
     return folder, out
 
