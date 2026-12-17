@@ -430,6 +430,7 @@
       imgs.forEach((x, i) => x.classList.toggle("on", i === n));
       $$(".gallery-dot", card).forEach((d, i) => d.classList.toggle("on", i === n));
       const c = $(".gallery-count", card); if (c) c.textContent = `${n + 1} / ${imgs.length}`;
+      window.__sfShowPhoto?.(card, n);   // 有影片的關卡：影片排在照片前面，編號要往後推
     };
     // 照片區就地重畫（不重新載入畫面）：photos 是資料裡的照片清單，on 是要顯示第幾張
     const syncGallery = (card, idx, photos, on) => {
@@ -749,7 +750,7 @@
     tb.addEventListener("click", e => { const a = e.target.closest("button")?.dataset.a; if (a && !e.target.closest(".off")) act(a); });
     document.addEventListener("click", e => {
       if (e.target.closest("#ed-tb,#ed-sheet,#ed-bar,#ed-toast,#ed-menu,#ed-pub")) return;
-      if (e.target.closest("[data-gallery-step],.gallery-dot,.more,.sf-menu-toggle,#sf-mobile-drawer,.rel,.crumb a,a.logo,nav.main a")) return;   // 原本的功能照舊
+      if (e.target.closest("[data-gallery-step],.gallery-dot,.gallery-video,.play-video,.more,.sf-menu-toggle,#sf-mobile-drawer,.rel,.crumb a,a.logo,nav.main a")) return;   // 原本的功能照舊
       if (sel && sel.el.isContentEditable && sel.el.contains(e.target)) return;
       const d = findTarget(e.target);
       if (d) { e.preventDefault(); e.stopPropagation(); select(d); } else clearSel();

@@ -90,7 +90,33 @@ export function initItem(cfg = {}) {
     tags: tagsHTML(pl), detail: detailHTML(pl), see: false, mode: pl.mode, esc }); };
   // 影片：關卡的 videos 是雲端硬碟檔案代碼陣列，按「看影片」才載入播放器，疊在照片區上
   const videoIds = pl => Object.values(pl.videos || {}).map(v => String(v).match(/[\w-]{20,}/)?.[0]).filter(Boolean);
-  const cardHTML = pl => cfg.card(cardCtx(pl, plays.indexOf(pl))).replace('<div class="bt">', () => `<div class="bt">${videoIds(pl).map((id, i, a) => `<button class="see" type="button" data-video="${id}" style="background:#ffc23d;color:#5a3d00">▶ 看影片${a.length > 1 ? ` ${i + 1}` : ""}</button>`).join("")}`);
+  // 影片和照片同一個相簿：影片排最前面，左右箭頭／圓點一起切換
+  const cardHTML = pl => { const ids = videoIds(pl), html = cfg.card(cardCtx(pl, plays.indexOf(pl))); return ids.length ? html.replace("data-gallery>", `data-gallery data-videos="${ids.join(" ")}">`) : html; };
+  const slidesOf = g => [...g.querySelectorAll(".gallery-video, .gallery-image")];
+  function showSlide(g, k) {
+    if (g.querySelector(".play-video")) stopVideos();
+    const slides = slidesOf(g); k = (k + slides.length) % slides.length;
+    slides.forEach((x, i) => x.classList.toggle("on", i === k));
+    g.querySelectorAll(".gallery-dot").forEach((dot, i) => { dot.classList.toggle("on", i === k); dot.setAttribute("aria-current", i === k ? "true" : "false"); });
+    const count = g.querySelector(".gallery-count"); if (count) count.textContent = `${k + 1} / ${slides.length}`;
+  }
+  function decorateGalleries() {
+    playsEl?.querySelectorAll("[data-gallery][data-videos]").forEach(g => {
+      if (g.querySelector(".gallery-video")) return;
+      const ids = g.dataset.videos.split(" "), photoOn = [...g.querySelectorAll(".gallery-image")].findIndex(x => x.classList.contains("on"));
+      g.querySelectorAll(".gallery-nav, .gallery-dots, .gallery-count").forEach(x => x.remove());
+      g.insertAdjacentHTML("afterbegin", ids.map(id => `<div class="gallery-video" role="button" data-video="${id}" aria-label="播放影片"><img src="${base}assets/videos/${id}.jpg" alt="" loading="lazy"><span>▶</span></div>`).join(""));
+      const n = slidesOf(g).length;
+      if (n > 1) g.insertAdjacentHTML("beforeend", `<button class="gallery-nav gallery-prev" type="button" data-gallery-step="-1" aria-label="上一張">‹</button><button class="gallery-nav gallery-next" type="button" data-gallery-step="1" aria-label="下一張">›</button><div class="gallery-dots">${Array.from({ length: n }, (_, i) => `<button class="gallery-dot" type="button" data-gallery-index="${i}" aria-label="查看第 ${i + 1} 個"></button>`).join("")}</div><span class="gallery-count"></span>`);
+      showSlide(g, g.dataset.vinit ? ids.length + Math.max(0, photoOn) : 0);
+      g.dataset.vinit = "1";
+    });
+  }
+  window.__sfShowPhoto = (card, n) => { const g = card.querySelector("[data-gallery][data-videos]"); if (g) showSlide(g, g.querySelectorAll(".gallery-video").length + n); };
+  if ($("#plays")) {
+    document.head.insertAdjacentHTML("beforeend", `<style>.gallery-video{display:none;position:absolute;inset:0;background:#000;cursor:pointer}.gallery-video.on{display:block}.play .im .gallery-video img{width:100%;height:100%;object-fit:cover}.gallery-video span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:#ffc23d;color:#5a3d00;display:flex;align-items:center;justify-content:center;font-size:24px;padding-left:5px;box-sizing:border-box}.im:has(.play-video) .gallery-dots,.im:has(.play-video) .gallery-count{display:none}.im:has(.play-video) .gallery-nav{z-index:6}</style>`);
+    new MutationObserver(decorateGalleries).observe($("#plays"), { childList: true, subtree: true });   // 編輯頁會就地重畫照片區
+  }
   // 播放器：Video.js（按了才載入）。影片檔放在 assets/videos/<雲端檔案代碼>.mp4，用 _tools/add_video.py 產生
   let vjsLoading, player;
   const loadVjs = () => vjsLoading ||= new Promise((ok, fail) => {
@@ -148,22 +174,12 @@ export function initItem(cfg = {}) {
     const galleryButton = e.target.closest("[data-gallery-step]");
     if (galleryButton) {
       const gallery = galleryButton.closest("[data-gallery]");
-      const images = [...gallery.querySelectorAll(".gallery-image")];
-      const dots = [...gallery.querySelectorAll(".gallery-dot")];
-      const current = images.findIndex(img => img.classList.contains("on"));
-      const next = (current + Number(galleryButton.dataset.galleryStep) + images.length) % images.length;
-      images.forEach((img, i) => img.classList.toggle("on", i === next));
-      dots.forEach((dot, i) => { dot.classList.toggle("on", i === next); dot.setAttribute("aria-current", i === next ? "true" : "false"); });
-      const count = gallery.querySelector(".gallery-count"); if (count) count.textContent = `${next + 1} / ${images.length}`;
+      showSlide(gallery, slidesOf(gallery).findIndex(x => x.classList.contains("on")) + Number(galleryButton.dataset.galleryStep));
       return;
     }
     const galleryDot = e.target.closest(".gallery-dot");
     if (galleryDot) {
-      const gallery = galleryDot.closest("[data-gallery]");
-      const next = Number(galleryDot.dataset.galleryIndex);
-      gallery.querySelectorAll(".gallery-image").forEach((img, i) => img.classList.toggle("on", i === next));
-      gallery.querySelectorAll(".gallery-dot").forEach((dot, i) => { dot.classList.toggle("on", i === next); dot.setAttribute("aria-current", i === next ? "true" : "false"); });
-      const count = gallery.querySelector(".gallery-count"); if (count) count.textContent = `${next + 1} / ${gallery.querySelectorAll(".gallery-image").length}`;
+      showSlide(galleryDot.closest("[data-gallery]"), Number(galleryDot.dataset.galleryIndex));
       return;
     }
     const closeVideo = e.target.closest("[data-video-close]");

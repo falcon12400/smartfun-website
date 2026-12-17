@@ -153,7 +153,7 @@ node serve.mjs            # http://127.0.0.1:8720/
 
 ## 關卡影片（2026-12-17，使用者 #3408、#3415）
 
-- 關卡可放影片：`smartfunTest/activities/<關卡id>/videos` = `["<雲端硬碟影片檔案代碼>"]`（可多支）。教具頁該關會出現「▶ 看影片」，用網站自己的播放器（Video.js 8，`assets/vendor/videojs/`）播 `assets/videos/<代碼>.mp4`。雲端硬碟只存原始檔，不直接播（雲端播放器在手機上黑畫面）。
+- 關卡可放影片：`smartfunTest/activities/<關卡id>/videos` = `["<雲端硬碟影片檔案代碼>"]`（可多支）。影片會排在該關照片相簿的最前面（左右箭頭／圓點和照片一起切換，使用者 #3445），點封面用網站自己的播放器（Video.js 8，`assets/vendor/videojs/`）播 `assets/videos/<代碼>.mp4`。雲端硬碟只存原始檔，不直接播（雲端播放器在手機上黑畫面）。
 - 上架步驟：① `python _tools/add_video.py <原始影片> <雲端代碼>` 產生 MP4 與封面；② commit 並 push `assets/videos/` 的兩個檔，等 GitHub Pages 更新；③ 再寫 `videos` 欄位。
 - 播放器選擇（使用者 #3431）：現用 Video.js，備案是 Plyr、Vidstack（兩者都已停止積極開發）。
 - 寫入用 `database:set /smartfunTest/activities/<關卡id>/videos <json檔>`，只動這個欄位，寫完再讀一次確認。沒有 `videos` 的關卡畫面不變。
