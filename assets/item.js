@@ -91,10 +91,38 @@ export function initItem(cfg = {}) {
   // 影片：關卡的 videos 是雲端硬碟檔案代碼陣列，按「看影片」才載入播放器，疊在照片區上
   const videoIds = pl => Object.values(pl.videos || {}).map(v => String(v).match(/[\w-]{20,}/)?.[0]).filter(Boolean);
   const cardHTML = pl => cfg.card(cardCtx(pl, plays.indexOf(pl))).replace('<div class="bt">', () => `<div class="bt">${videoIds(pl).map((id, i, a) => `<button class="see" type="button" data-video="${id}" style="background:#ffc23d;color:#5a3d00">▶ 看影片${a.length > 1 ? ` ${i + 1}` : ""}</button>`).join("")}`);
+  // 播放器：Video.js（按了才載入）。影片檔放在 assets/videos/<雲端檔案代碼>.mp4，用 _tools/add_video.py 產生
+  let vjsLoading, player;
+  const loadVjs = () => vjsLoading ||= new Promise((ok, fail) => {
+    document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${base}assets/vendor/videojs/video-js.min.css"><style>.play-video .video-js{width:100%;height:100%}.play-video .vjs-big-play-button{left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%);width:64px!important;height:64px!important;line-height:64px!important;border:0!important;border-radius:50%!important;background:#ffc23d!important;color:#5a3d00}.play-video .vjs-big-play-button .vjs-icon-placeholder:before{line-height:64px}.play-video .vjs-play-progress,.play-video .vjs-volume-level{background:#e8663d!important}</style>`);
+    const s = document.createElement("script");
+    s.src = `${base}assets/vendor/videojs/video.min.js`; s.onload = ok;
+    s.onerror = () => { vjsLoading = null; s.remove(); fail(); };
+    document.head.appendChild(s);
+  });
+  function stopVideos() {
+    if (player && !player.isDisposed()) player.dispose();
+    player = null;
+    document.querySelectorAll(".play-video").forEach(x => x.remove());
+  }
+  function playVideo(im, id) {
+    stopVideos();   // 一次只播一支
+    const box = document.createElement("div"), src = `${base}assets/videos/${id}`;
+    box.className = "play-video";
+    box.style.cssText = "position:absolute;inset:0;z-index:5;background:#000";
+    box.innerHTML = `<video class="video-js" controls playsinline preload="auto" poster="${src}.jpg"><source src="${src}.mp4" type="video/mp4"></video><button type="button" data-video-close aria-label="關閉影片" style="position:absolute;top:8px;left:8px;z-index:3;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:#5a3b2a;font-size:18px;line-height:1">✕</button>`;
+    im.appendChild(box); im.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const v = box.querySelector("video");
+    // Video.js 會搬動 video 元素（搬動會暫停），所以先套播放器再播；還沒載到就先用瀏覽器內建控制列
+    if (window.videojs) player = window.videojs(v);
+    (player || v).play()?.catch(() => {});
+  }
   const playsEl = $("#plays"), moreBtn = $("#plays-more");
   let collapsed = !!moreBtn;
   const showN = cfg.mobileShow || 2;
   function draw() {
+    stopVideos();
+    if (plays.some(pl => videoIds(pl).length)) loadVjs().catch(() => {});   // 這頁有影片才先載播放器
     const list = plays.filter(pl => st.combo ? p.combo.plays.includes(plays.indexOf(pl))
       : (!st.type.size || st.type.has(pl.type)) && (!st.age.size || pl.age.some(a => st.age.has(a))) && (!st.noLimit || !pl.limit.length));
     document.querySelectorAll("#f-type button, #f-age button").forEach(b => {
@@ -139,17 +167,9 @@ export function initItem(cfg = {}) {
       return;
     }
     const closeVideo = e.target.closest("[data-video-close]");
-    if (closeVideo) { closeVideo.parentElement.remove(); return; }
+    if (closeVideo) { stopVideos(); return; }
     const video = e.target.closest("[data-video]");
-    if (video) {
-      document.querySelectorAll(".play-video").forEach(x => x.remove());   // 一次只播一支
-      const im = video.closest(".play").querySelector(".im"), box = document.createElement("div");
-      box.className = "play-video";
-      box.style.cssText = "position:absolute;inset:0;z-index:5;background:#000";
-      box.innerHTML = `<iframe src="https://drive.google.com/file/d/${video.dataset.video}/preview" allow="autoplay; fullscreen" allowfullscreen style="width:100%;height:100%;border:0"></iframe><button type="button" data-video-close aria-label="關閉影片" style="position:absolute;top:8px;left:8px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);color:#5a3b2a;font-size:18px;line-height:1">✕</button>`;
-      im.appendChild(box); im.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      return;
-    }
+    if (video) { playVideo(video.closest(".play").querySelector(".im"), video.dataset.video); return; }
     const more = e.target.closest(".more");
     if (more) { const d = more.closest(".play").querySelector(".detail"), open = d.hidden; d.hidden = !open; more.setAttribute("aria-expanded", open); more.classList.toggle("open", open); more.textContent = open ? "收起 ▴" : (cfg.moreLabel || "完整玩法"); }
   });
