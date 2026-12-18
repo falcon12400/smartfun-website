@@ -25,6 +25,31 @@
           ".validate": "newData.isString() && newData.val().length <= 6000"
         }
       }
+    },
+    "smartfunLoanReports": {
+      ".read": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "(!data.exists() && newData.exists()) || (auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true)",
+        ".validate": "newData.hasChildren(['rid','t'])",
+        "rid": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "date": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "eq": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "sug": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
