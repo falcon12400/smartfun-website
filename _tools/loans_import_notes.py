@@ -91,7 +91,7 @@ def main():
         seen.add(key)
         who = clean_who(re.sub(r"^聰明動\s*", "", str(r["who"] or "")))
         rid = "n" + hashlib.sha1("|".join(map(str, key)).encode()).hexdigest()[:15]
-        base = {"date": key[0], "time": r["time"], "who": who, "equipment": [str(r["eq"]).strip()], "kind": r["kind"]}
+        base = {"date": key[0], "time": r["time"], "who": who, "equipment": [str(r["eq"]).strip()], "kind": r["kind"], **({"text": r["raw"]} if r["raw"] else {})}
         if qty:
             base.update(qty=qty, unit=unit)
         pub[rid] = base

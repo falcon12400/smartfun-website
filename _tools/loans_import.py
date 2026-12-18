@@ -3,7 +3,7 @@
 用法：python _tools/loans_import.py <掃描輸出.txt> [--dry-run]
 寫入 /smartfunPrivate/equipmentLoans/records（以日期＋時間＋發話者＋內容的雜湊當 id，重複匯入只會更新、不會重複；
 舊紀錄不會被刪）與 updatedAt。smartfunPrivate 只有管理員登入後讀得到，含人名與留言原文，
-公開版另寫 smartfunTest/equipmentLoans（任何人可讀：日期、時間、登記的老師名、器材、借還、數量；使用者 #3676 要求列老師，留言原文絕不可放進公開區）。器材名稱與借／還是用關鍵字猜的，只供搜尋參考。
+公開版另寫 smartfunTest/equipmentLoans（任何人可讀：日期、時間、登記的老師名、器材、借還、數量；使用者 #3676 要求列老師，使用者 #3789 要求頁面附原始訊息，才看得出器材有沒有被歸錯類，所以公開版也含留言原文 text）。器材名稱與借／還是用關鍵字猜的，只供搜尋參考。
 """
 import hashlib, json, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -95,7 +95,7 @@ def main():
         g.write_text(str(int(time.time() * 1000)), encoding="utf-8")
         fb("database:set", "/smartfunPrivate/equipmentLoans/updatedAt", str(g), "--force")
         # 公開版（/loans/ 頁用）：只留日期、器材、借／還，不含人名與留言原文；沒認出器材或借還不明的不放
-        pub = {rid: {"date": r["date"], "time": r["time"], "who": clean_who(r["who"]), "equipment": r["equipment"], "kind": r["kind"], **({"qty": r["qty"], "unit": r["unit"]} if r["qty"] else {})} for rid, r in recs if r["equipment"] and r["kind"] in ("borrow", "return")}
+        pub = {rid: {"date": r["date"], "time": r["time"], "who": clean_who(r["who"]), "text": r["text"], "equipment": r["equipment"], "kind": r["kind"], **({"qty": r["qty"], "unit": r["unit"]} if r["qty"] else {})} for rid, r in recs if r["equipment"] and r["kind"] in ("borrow", "return")}
         h = Path(t) / "p.json"
         h.write_text(json.dumps(pub, ensure_ascii=False), encoding="utf-8")
         fb("database:update", "/smartfunTest/equipmentLoans/records", str(h), "--force")
