@@ -68,8 +68,16 @@ const lev = (a, b) => { const m = [...Array(a.length + 1)].map((_, i) => [i, ...
 const SYN = { "珈": "伽", "瑪": "馬", "槓": "杠", "槽": "杠", "桿": "杆", "棒": "杆", "裏": "裡", "圏": "圈", "圓": "圈", "滚": "滾", "輪": "筒", "軸": "筒", "錐": "錐", "錘": "錐", "錯": "錐", "盤": "盤", "碟": "盤", "丫": "丫", "ㄚ": "丫", "Y": "丫", "y": "丫", "八": "8", "鎚": "槌", "t": "T", "u": "U" };
 const nrm = n => String(n).replace(/[一二三]代|[(（][^)）]*[)）]/g, "").replace(/[型款式用\s\d個支組袋條片顆塊張*xX×]/g, c => /[\d個支組袋條片顆塊張*xX×]/.test(c) && !/片/.test(c) ? "" : /片/.test(c) ? "片" : "").replace(/./g, c => SYN[c] || c);
 const learned = {};   // 目錄裡沒有的名字，也彼此歸成一群：key -> 最先看到的寫法
+// 使用者 #3827 指定的歸類規則（優先於相似度比對）：攀岩架＝攀岩牆＝岩牆、各種小巴＝聰明小8、半圓專注石和半圓平衡橋不同、專注石分長短
+const RULES = [
+  [/攀岩|岩牆|攀爬架/, "攀岩架"],
+  [/小[八8巴]|小８/, "聰明小8"],
+  [/半圓.*(平衡|橋|柱)|平衡橋/, "半圓平衡橋"],
+  [/專注石|半圓石|半圓.?注|半圓亭注/, n => /長/.test(n) ? "半圓專注石（長）" : /短/.test(n) ? "半圓專注石（短）" : "半圓專注石"],
+];
 const canon1 = n => {
   n = String(n || "").trim(); if (!n) return n;
+  for (const [re, to] of RULES) if (re.test(n)) return typeof to === "function" ? to(n) : to;
   if (ALIAS[n]) return ALIAS[n];
   const names = Object.keys(catalog); if (names.includes(n)) return n;
   const x = nrm(n); if (!x) return n;
