@@ -158,3 +158,13 @@ node serve.mjs            # http://127.0.0.1:8720/
 - 播放器選擇（使用者 #3431）：現用 Video.js，備案是 Plyr、Vidstack（兩者都已停止積極開發）。
 - 寫入用 `database:set /smartfunTest/activities/<關卡id>/videos <json檔>`，只動這個欄位，寫完再讀一次確認。沒有 `videos` 的關卡畫面不變。
 - 分工：網頁程式由網站 Claude 改；影片上架（雲端與寫 `videos`）由 Antigravity 做。
+
+## 器材借還紀錄（2026-12-18，使用者 #3672～#3682）
+- 公開頁 /loans/（免登入、不從教具網站連結）、審核頁 /loans/review.html（管理員）。資料位置、舊記事本台帳（2017-2023）、匯入工具與讀取腳本的完整清單：`D:\Document\聰明動\借還紀錄\說明.md`。
+- 公開版 Firebase `smartfunTest/equipmentLoans` 只放日期、時間、登記老師、器材、借還、數量，留言原文只放管理員區 `smartfunPrivate/equipmentLoans`。
+- 匯入：`python _tools/loans_import.py <掃描輸出.txt>`（會合併、不刪舊紀錄）。
+
+## 新增器材的完整步驟（2026-12-19，使用者 #3798：磁力棒在後台看不到）
+- 事故：agy 只把磁力棒（p29）、軟式滾輪（p30）寫進 Firebase，沒登記到 `assets/catalog.js` 內建清單；編輯頁與正式網站過去只認「內建清單有的器材」，所以後台看不到。
+- 已修：`edit/cloud.js` 與 `assets/live-data.js` 現在會把「資料庫有、內建清單沒有」的器材自動補進清單（需有 name；cat 要用現行 6 類＋課程分享；草稿請設 `draft:true`）。之後新增器材只要寫進 `smartfunTest/equipment/<id>`（含 name、cat、desc、skills、age、draft:true）與 `smartfunTest/activities/<id>-NN` 即可出現在後台。
+- 仍要做：封面與商品照放雲端硬碟（見「封面對照」）；`cat` 一定要是現行分類，否則分類頁看不到。
