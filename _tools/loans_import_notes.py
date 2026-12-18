@@ -69,12 +69,26 @@ def collect():
     back = EH / "borrow-return-ledger-backward.json"
     if back.exists():
         ref = None
+        cache = {}
+
+        def raw_of(rec):
+            """往前爬腳本沒把記事原句存進台帳，但判讀檔（reviewFile）有 title＝畫面上看到的原文。"""
+            rf = rec.get("reviewFile")
+            if not rf or not Path(rf).exists():
+                return None
+            if rf not in cache:
+                cache[rf] = json.loads(Path(rf).read_text(encoding="utf-8")).get("review", {}).get("notes", [])
+            for n in cache[rf]:
+                if n.get("publishedAt") == rec.get("notePublishedAt") and any(i.get("equipment") == rec.get("equipment") for i in n.get("items", [])):
+                    return n.get("title")
+            return None
+
         for r in json.loads(back.read_text(encoding="utf-8")).get("records", []):
             d = to_date(r.get("notePublishedAt"), ref)
             if d:
                 ref = d if ref is None else min(ref, d)
             out.append({"d": d, "time": to_time(r.get("notePublishedAt")), "who": r.get("teacher"), "eq": r.get("equipment"),
-                        "kind": kind_of(r.get("event")), "q": r.get("quantityText"), "raw": None, "shot": r.get("screenshot"), "src": "backward"})
+                        "kind": kind_of(r.get("event")), "q": r.get("quantityText"), "raw": raw_of(r), "shot": r.get("screenshot"), "src": "backward"})
     return out
 
 
