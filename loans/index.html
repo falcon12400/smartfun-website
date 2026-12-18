@@ -65,7 +65,7 @@ const canon = n => {
   const names = Object.keys(catalog); if (!n || names.includes(n)) return n;
   const x = norm(n);
   const hit = names.find(c => norm(c) === x) || names.find(c => x.length >= 3 && norm(c).length >= 3 && (norm(c).includes(x) || x.includes(norm(c))))
-    || names.map(c => [c, 1 - lev(x, norm(c)) / Math.max(x.length, norm(c).length)]).filter(([, r]) => r >= 0.7 && x.length >= 3).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
+    || names.map(c => [c, 1 - lev(x, norm(c)) / Math.max(x.length, norm(c).length)]).filter(([, r]) => r >= 0.66 && x.length >= 3).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
   return hit || n;
 };
 let fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};

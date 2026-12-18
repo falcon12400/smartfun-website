@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>借還回報審核｜聰明動</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#fff8ee;color:#3d2f27}
+header{background:#2b2b2b;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}header a{color:#fff}
+main{max-width:640px;margin:0 auto;padding:14px}.box{background:#fff;border:2px solid #f3e6d3;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #d9c9b6}button{background:#f2874f;color:#fff;border:0;font-weight:600;cursor:pointer}button.q{background:#eee;color:#3d2f27}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row input{flex:1;min-width:140px}.msg{color:#8a2a10;font-size:14px}small{color:#9a877a}
+</style>
+</head>
+<body>
+<header><b>借還回報審核</b><a href="./">‹ 借還狀況</a></header>
+<main>
+<section id="login" class="box"><p>需管理員帳號登入。</p><button id="g">用 Google 登入</button>
+<div class="row"><input type="email" id="em" placeholder="Email"><input type="password" id="pw" placeholder="密碼"><button id="ep">Email 登入</button></div><p class="msg" id="msg"></p></section>
+<section id="app" hidden><div class="box" id="list">讀取中…</div></section>
+</main>
+<script src="../assets/firebase-config.js"></script>
+<script type="module">
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0/", $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const [A, U, D] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-database.js")]);
+const app = A.initializeApp(window.SMARTFUN_FIREBASE_CONFIG), auth = U.getAuth(app), db = D.getDatabase(app);
+const say = t => $("#msg").textContent = t || "";
+$("#g").onclick = async () => { try { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); await U.signInWithPopup(auth, p); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
+$("#ep").onclick = async () => { try { await U.signInWithEmailAndPassword(auth, $("#em").value.trim(), $("#pw").value); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
+async function load() {
+  const rep = (await D.get(D.ref(db, "smartfunLoanReports"))).val() || {};
+  const ids = Object.keys(rep).sort((a, b) => (rep[b].t || 0) - (rep[a].t || 0));
+  const recs = (await D.get(D.ref(db, "smartfunTest/equipmentLoans/records"))).val() || {};
+  $("#list").innerHTML = ids.length ? ids.map(k => { const r = rep[k], o = recs[r.rid] || {}; return `<div class="box" data-k="${k}" data-rid="${esc(r.rid)}"><b>${esc(r.date)}</b> 目前：${esc((o.equipment || []).join("、") || r.eq)}（${o.kind === "return" ? "歸還" : "借出"}）<br><small>回報者說應該是：</small><div class="row"><input value="${esc(r.sug)}"><button class="ok">採用更正</button><button class="q no">駁回</button></div></div>`; }).join("") : "目前沒有待審核的回報。";
+}
+$("#list").onclick = async e => {
+  const box = e.target.closest("[data-k]"); if (!box) return;
+  const k = box.dataset.k;
+  if (e.target.classList.contains("ok")) { const v = box.querySelector("input").value.trim(); if (!v) return; await D.set(D.ref(db, "smartfunTest/equipmentLoans/fixes/" + box.dataset.rid), v); }
+  else if (!e.target.classList.contains("no")) return;
+  await D.remove(D.ref(db, "smartfunLoanReports/" + k)); box.remove();
+};
+U.onAuthStateChanged(auth, async user => {
+  if (!user) return;
+  try {
+    if ((await D.get(D.ref(db, "smartfunAdmins/" + user.uid))).val() !== true) { await U.signOut(auth); return say("這個帳號不在管理員名單。"); }
+    $("#login").hidden = true; $("#app").hidden = false; await load();
+  } catch (e) { say("讀取失敗：" + (e.code || e.message)); }
+});
+</script>
+</body>
+</html>
