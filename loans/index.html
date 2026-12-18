@@ -28,6 +28,11 @@ mark{background:#ffe27a}
 .st{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #f3e6d3;font-size:15px}.st:first-child{border-top:0}
 .msg{color:#8a2a10;font-size:14px;min-height:1.2em}
 small{color:#9a877a}
+.pick{width:100%;text-align:left;background:#fff;color:#3d2f27;border:2px solid #f2874f;font-size:17px;padding:12px 14px}
+.menu{border:2px solid #f3e6d3;border-radius:12px;margin-top:6px;max-height:60vh;overflow:auto;background:#fff}
+.menu .opt{display:flex;justify-content:space-between;width:100%;background:#fff;color:#3d2f27;border:0;border-radius:0;padding:12px 14px;font-weight:400;text-align:left;border-bottom:1px solid #f6ead9}
+.menu .opt.on{background:#fff1e4;font-weight:700}
+.menu .cat{padding:7px 14px;color:#fff;font-weight:700;font-size:14px;letter-spacing:.1em}
 </style>
 </head>
 <body>
@@ -35,7 +40,7 @@ small{color:#9a877a}
 <main>
 <section id="app">
   <div class="box">
-    <input type="search" id="q" placeholder="搜尋器材名稱（例如：動力墊）">
+    <button type="button" id="pick" class="pick">全部器材 ▾</button><div id="menu" class="menu" hidden></div>
     <div class="row" id="kinds"></div>
     <div class="row" id="ranges"></div>
     <small id="meta"></small>
@@ -48,31 +53,46 @@ small{color:#9a877a}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-let all = [], kind = "all", days = 60, text = "";
+const CATS = [["平衡操控", "#3f8fd2"], ["跨越跳躍", "#2fa36b"], ["鑽爬攀越", "#8a5fc7"], ["推拉施力", "#e8663d"], ["投擲擊打", "#d4a017"], ["精細操控", "#d6558a"], ["課程分享", "#7a8a99"], ["其他", "#8c7b6b"]];
+const ALIAS = { "瑜珈滾筒": "瑜伽滾輪", "瑜伽滾筒": "瑜伽滾輪", "馬卡龍": "瑪卡龍", "搖滾圈": "聰明搖滾圈" };
+const canon = n => ALIAS[n] || n;
+let all = [], kind = "all", days = 60, pickName = "", catalog = {};
+const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 (async () => {
   try {
-    const url = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "") + "/smartfunTest/equipmentLoans.json";
-    const d = (await (await fetch(url, { cache: "no-store" })).json()) || {};
-    all = Object.values(d.records || {}).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    $("#meta").textContent = d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 筆" : "還沒有資料";
+    const [d, eq] = await Promise.all([fetch(base + "/smartfunTest/equipmentLoans.json", { cache: "no-store" }).then(r => r.json()), fetch(base + "/smartfunTest/equipment.json").then(r => r.json())]);
+    for (const v of Object.values(eq || {})) if (v && v.name && !v.draft && v.active !== false) catalog[v.name] = v.cat || "其他";
+    all = Object.values((d || {}).records || {}).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    $("#meta").textContent = d && d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 筆" : "還沒有資料";
     draw();
   } catch (e) { $("#list").textContent = "讀不到資料，請稍後重新整理。"; }
 })();
 const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"]];
 const RANGES = [[30, "30 天"], [60, "60 天"], [180, "半年"], [0, "全部"]];
 const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${String(v) === String(cur) ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
-$("#q").oninput = e => { text = e.target.value.trim(); draw(); };
+const eqOf = r => [...new Set((r.equipment || []).map(canon))];
+$("#pick").onclick = () => { const m = $("#menu"); m.hidden = !m.hidden; if (!m.hidden) buildMenu(); };
+function buildMenu() {
+  const count = {}; for (const r of all) for (const e of eqOf(r)) count[e] = (count[e] || 0) + 1;
+  const groups = Object.fromEntries(CATS.map(([c]) => [c, new Set()]));
+  for (const [n, c] of Object.entries(catalog)) (groups[c] || groups["其他"]).add(n);
+  for (const n of Object.keys(count)) if (!(n in catalog)) groups["其他"].add(n);
+  const opt = (n, label, c) => `<button class="opt${pickName === n ? " on" : ""}" data-n="${esc(n)}"><span>${esc(label)}</span><small>${c ?? ""}</small></button>`;
+  $("#menu").innerHTML = opt("", "全部器材", all.length) + CATS.map(([c, col]) => groups[c].size ? `<div class="cat" style="background:${col}">${c}</div>` + [...groups[c]].map(n => opt(n, n, count[n] ? count[n] + " 筆" : "")).join("") : "").join("");
+  $("#menu").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; pickName = b.dataset.n; $("#menu").hidden = true; draw(); };
+}
 function draw() {
+  $("#pick").textContent = (pickName || "全部器材") + " ▾";
   chips($("#kinds"), KINDS, kind, v => kind = v);
   chips($("#ranges"), RANGES, days, v => days = Number(v));
   const since = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : "";
-  const hit = all.filter(r => (!since || (r.date || "") >= since) && (kind === "all" || r.kind === kind) && (!text || (r.equipment || []).join(" ").includes(text)));
+  const hit = all.filter(r => (!since || (r.date || "") >= since) && (kind === "all" || r.kind === kind) && (!pickName || eqOf(r).includes(pickName)));
   const last = {};
-  for (const r of all) for (const e of r.equipment || []) if (!last[e]) last[e] = r;
-  const names = Object.keys(last).filter(n => !text || n.includes(text)).sort();
+  for (const r of all) for (const e of eqOf(r)) if (!last[e]) last[e] = r;
+  const names = Object.keys(last).filter(n => !pickName || n === pickName).sort();
   const st = $("#status"); st.hidden = !names.length;
   st.innerHTML = names.length ? "<b>各器材最近一筆（依群組留言判斷，僅供參考）</b>" + names.map(n => { const r = last[n]; return `<div class="st"><span>${esc(n)}</span><span><span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span> <small>${esc(r.date)}</small></span></div>`; }).join("") : "";
-  $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)}</span></div><div class="t">${(r.equipment || []).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}</span></div></div>`).join("") : "沒有符合的紀錄。";
+  $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)}</span></div><div class="t">${eqOf(r).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}</span></div></div>`).join("") : "沒有符合的紀錄。";
 }
 </script>
 </body>
