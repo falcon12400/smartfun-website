@@ -54,7 +54,7 @@ small{color:#9a877a}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const CATS = [["平衡操控", "#3f8fd2"], ["跨越跳躍", "#2fa36b"], ["鑽爬攀越", "#8a5fc7"], ["推拉施力", "#e8663d"], ["投擲擊打", "#d4a017"], ["精細操控", "#d6558a"], ["課程分享", "#7a8a99"], ["其他", "#8c7b6b"]];
-const ALIAS = { "瑜珈滾筒": "瑜伽滾輪", "瑜伽滾筒": "瑜伽滾輪", "馬卡龍": "瑪卡龍", "搖滾圈": "聰明搖滾圈" };
+const ALIAS = { "瑜珈滾筒": "瑜伽滾輪", "瑜伽滾筒": "瑜伽滾輪", "馬卡龍": "瑪卡龍", "搖滾圈": "聰明搖滾圈", "大三角錐": "三角錐" };
 const canon = n => ALIAS[n] || n;
 let all = [], kind = "all", days = 60, pickName = "", catalog = {};
 const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
