@@ -3,7 +3,7 @@
 用法：python _tools/loans_import.py <掃描輸出.txt> [--dry-run]
 寫入 /smartfunPrivate/equipmentLoans/records（以日期＋時間＋發話者＋內容的雜湊當 id，重複匯入只會更新、不會重複；
 舊紀錄不會被刪）與 updatedAt。smartfunPrivate 只有管理員登入後讀得到，含人名與留言原文，
-絕不可搬到 smartfunTest 或公開倉庫。器材名稱與借／還是用關鍵字猜的，只供搜尋參考。
+公開版另寫 smartfunTest/equipmentLoans（任何人可讀，只有日期、器材、借還，不含人名與原文）；原文絕不可放進公開區。器材名稱與借／還是用關鍵字猜的，只供搜尋參考。
 """
 import hashlib, json, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -76,6 +76,12 @@ def main():
         g = Path(t) / "u.json"
         g.write_text(str(int(time.time() * 1000)), encoding="utf-8")
         fb("database:set", "/smartfunPrivate/equipmentLoans/updatedAt", str(g), "--force")
+        # 公開版（/loans/ 頁用）：只留日期、器材、借／還，不含人名與留言原文；沒認出器材或借還不明的不放
+        pub = {rid: {"date": r["date"], "equipment": r["equipment"], "kind": r["kind"]} for rid, r in recs if r["equipment"] and r["kind"] in ("borrow", "return")}
+        h = Path(t) / "p.json"
+        h.write_text(json.dumps(pub, ensure_ascii=False), encoding="utf-8")
+        fb("database:update", "/smartfunTest/equipmentLoans/records", str(h), "--force")
+        fb("database:set", "/smartfunTest/equipmentLoans/updatedAt", str(g), "--force")
     print("已寫入 /smartfunPrivate/equipmentLoans")
 
 

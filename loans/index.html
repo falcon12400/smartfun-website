@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>器材借還紀錄｜聰明動內部</title>
+<title>器材借還狀況｜聰明動</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#fff8ee;color:#3d2f27}
@@ -31,17 +31,11 @@ small{color:#9a877a}
 </style>
 </head>
 <body>
-<header><b>🔧 器材借還紀錄</b><span><small id="who"></small> <button class="q" id="out" hidden>登出</button></span></header>
+<header><b>🔧 器材借還狀況</b></header>
 <main>
-<section id="login" class="box">
-  <p>內部使用，需管理員帳號登入。</p>
-  <button id="g">用 Google 登入</button>
-  <div class="row"><input type="email" id="em" placeholder="Email"><input type="password" id="pw" placeholder="密碼"><button id="ep">Email 登入</button></div>
-  <p class="msg" id="msg"></p>
-</section>
-<section id="app" hidden>
+<section id="app">
   <div class="box">
-    <input type="search" id="q" placeholder="搜尋器材、人名或留言（例如：動力墊）">
+    <input type="search" id="q" placeholder="搜尋器材名稱（例如：動力墊）">
     <div class="row" id="kinds"></div>
     <div class="row" id="ranges"></div>
     <small id="meta"></small>
@@ -51,51 +45,34 @@ small{color:#9a877a}
 </section>
 </main>
 <script src="../assets/firebase-config.js"></script>
-<script type="module">
-const SDK = "https://www.gstatic.com/firebasejs/13.4.0/";
+<script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const [appSDK, authSDK, dbSDK] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-database.js")]);
-const app = appSDK.initializeApp(window.SMARTFUN_FIREBASE_CONFIG), auth = authSDK.getAuth(app), db = dbSDK.getDatabase(app);
-const say = (t) => { $("#msg").textContent = t || ""; };
-$("#g").onclick = async () => { try { const p = new authSDK.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); await authSDK.signInWithPopup(auth, p); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
-$("#ep").onclick = async () => { try { await authSDK.signInWithEmailAndPassword(auth, $("#em").value.trim(), $("#pw").value); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
-$("#out").onclick = async () => { await authSDK.signOut(auth); location.reload(); };
-
 let all = [], kind = "all", days = 60, text = "";
-authSDK.onAuthStateChanged(auth, async user => {
-  if (!user) return;
+(async () => {
   try {
-    const admin = await dbSDK.get(dbSDK.ref(db, "smartfunAdmins/" + user.uid));
-    if (admin.val() !== true) { await authSDK.signOut(auth); return say("這個帳號不在管理員名單。"); }
-    $("#who").textContent = user.email || user.displayName || ""; $("#out").hidden = false;
-    const snap = await dbSDK.get(dbSDK.ref(db, "smartfunPrivate/equipmentLoans"));
-    const d = snap.val() || {};
-    all = Object.values(d.records || {}).sort((a, b) => (b.at || "").localeCompare(a.at || ""));
-    $("#meta").textContent = d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 則" : "還沒有資料";
-    $("#login").hidden = true; $("#app").hidden = false; draw();
-  } catch (e) { say("讀取失敗：" + (e.code || e.message)); }
-});
-
-const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"], ["other", "其他"]];
+    const url = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "") + "/smartfunTest/equipmentLoans.json";
+    const d = (await (await fetch(url, { cache: "no-store" })).json()) || {};
+    all = Object.values(d.records || {}).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    $("#meta").textContent = d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 筆" : "還沒有資料";
+    draw();
+  } catch (e) { $("#list").textContent = "讀不到資料，請稍後重新整理。"; }
+})();
+const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"]];
 const RANGES = [[30, "30 天"], [60, "60 天"], [180, "半年"], [0, "全部"]];
-const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${v === cur ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
+const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${String(v) === String(cur) ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
 $("#q").oninput = e => { text = e.target.value.trim(); draw(); };
-const hl = (s, q) => { const t = esc(s); if (!q) return t; const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])), "gi"); return t.replace(re, m => `<mark>${m}</mark>`); };
 function draw() {
   chips($("#kinds"), KINDS, kind, v => kind = v);
-  chips($("#ranges"), RANGES, String(days), v => days = Number(v));
+  chips($("#ranges"), RANGES, days, v => days = Number(v));
   const since = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : "";
-  const hit = all.filter(r => (!since || (r.date || "") >= since) && (kind === "all" || r.kind === kind) &&
-    (!text || [r.text, r.who, (r.equipment || []).join(" ")].join(" ").toLowerCase().includes(text.toLowerCase())));
-  // 依器材看最後一筆是借還（只算有標到器材的借／還紀錄）
+  const hit = all.filter(r => (!since || (r.date || "") >= since) && (kind === "all" || r.kind === kind) && (!text || (r.equipment || []).join(" ").includes(text)));
   const last = {};
-  for (const r of all) for (const e of r.equipment || []) if ((r.kind === "borrow" || r.kind === "return") && !last[e]) last[e] = r;
-  const st = $("#status"), names = Object.keys(last).filter(n => !text || n.includes(text));
-  st.hidden = !names.length;
-  st.innerHTML = names.length ? "<b>各器材最近一筆（以留言判斷，僅供參考）</b>" + names.sort().map(n => { const r = last[n]; return `<div class="st"><span>${esc(n)}</span><span><span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span> <small>${esc(r.date)} ${esc(r.who || "")}</small></span></div>`; }).join("") : "";
-  $("#list").innerHTML = hit.length ? `<small>${hit.length} 則</small>` + hit.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)} ${esc(r.time || "")}</span><span>${esc(r.who || "")}</span></div>
-    <div class="t">${hl(r.text || "", text)}</div><div>${r.kind === "borrow" ? '<span class="tag b">借出</span>' : r.kind === "return" ? '<span class="tag r">歸還</span>' : ""}${(r.equipment || []).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}${r.photo ? '<span class="tag">有照片</span>' : ""}</div></div>`).join("") : "沒有符合的紀錄。";
+  for (const r of all) for (const e of r.equipment || []) if (!last[e]) last[e] = r;
+  const names = Object.keys(last).filter(n => !text || n.includes(text)).sort();
+  const st = $("#status"); st.hidden = !names.length;
+  st.innerHTML = names.length ? "<b>各器材最近一筆（依群組留言判斷，僅供參考）</b>" + names.map(n => { const r = last[n]; return `<div class="st"><span>${esc(n)}</span><span><span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span> <small>${esc(r.date)}</small></span></div>`; }).join("") : "";
+  $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)}</span></div><div class="t">${(r.equipment || []).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}</span></div></div>`).join("") : "沒有符合的紀錄。";
 }
 </script>
 </body>
