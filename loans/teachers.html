@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>老師對照表｜聰明動</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#fff8ee;color:#3d2f27}
+header{background:#2b2b2b;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}header a{color:#fff}
+main{max-width:680px;margin:0 auto;padding:14px}.box{background:#fff;border:2px solid #f3e6d3;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+input,textarea,select,button{font:inherit;padding:9px 11px;border-radius:10px;border:1px solid #d9c9b6;width:100%}
+button{background:#f2874f;color:#fff;border:0;font-weight:600;cursor:pointer;width:auto}button.q{background:#eee;color:#3d2f27}button.d{background:#d9552e}
+label{display:block;font-size:13px;color:#8a7767;margin-top:8px}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.msg{color:#8a2a10;font-size:14px}small{color:#9a877a}
+.un{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid #f3e6d3}.un span{flex:1}.un select{width:150px}
+</style>
+</head>
+<body>
+<header><b>老師對照表</b><a href="./">‹ 借還狀況</a></header>
+<main>
+<section id="login" class="box"><p>需管理員帳號登入。</p><button id="g">用 Google 登入</button>
+<div class="row"><input type="email" id="em" placeholder="Email"><input type="password" id="pw" placeholder="密碼"><button id="ep">Email 登入</button></div><p class="msg" id="msg"></p></section>
+<section id="app" hidden>
+  <div class="box"><small>借還頁會把「LINE 上看到的名稱」換成這裡的「顯示名稱（藝名）」。LINE 名稱常被辨識錯字，把各種寫法都放進「對應的 LINE 名稱」，一行一個。</small></div>
+  <div class="box" id="unmatched" hidden><b>還沒對應的 LINE 名稱</b><div id="unlist"></div></div>
+  <div id="list"></div>
+  <div class="row"><button id="add">＋ 新增老師</button><span class="msg" id="st"></span></div>
+</section>
+</main>
+<script src="../assets/firebase-config.js"></script>
+<script type="module">
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0/", $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const [A, U, D] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-database.js")]);
+const app = A.initializeApp(window.SMARTFUN_FIREBASE_CONFIG), auth = U.getAuth(app), db = D.getDatabase(app);
+const say = t => $("#msg").textContent = t || "";
+$("#g").onclick = async () => { try { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); await U.signInWithPopup(auth, p); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
+$("#ep").onclick = async () => { try { await U.signInWithEmailAndPassword(auth, $("#em").value.trim(), $("#pw").value); } catch (e) { say("登入失敗：" + (e.code || e.message)); } };
+let teachers = {}, names = [];
+const norm = s => String(s || "").replace(/\s/g, "");
+async function load() {
+  teachers = (await D.get(D.ref(db, "smartfunTest/teachers"))).val() || {};
+  const recs = (await D.get(D.ref(db, "smartfunTest/equipmentLoans/records"))).val() || {};
+  const count = {}; for (const r of Object.values(recs)) if (r.who) count[r.who] = (count[r.who] || 0) + 1;
+  names = Object.entries(count);
+  draw();
+}
+function draw() {
+  const known = new Set(Object.values(teachers).flatMap(t => (t.aliases || []).map(norm)));
+  const un = names.filter(([n]) => !known.has(norm(n)));
+  $("#unmatched").hidden = !un.length;
+  const opts = '<option value="">加入到…</option>' + Object.entries(teachers).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join("");
+  $("#unlist").innerHTML = un.map(([n, c]) => `<div class="un" data-n="${esc(n)}"><span>${esc(n)} <small>${c} 筆</small></span><select>${opts}</select></div>`).join("");
+  $("#list").innerHTML = Object.entries(teachers).map(([k, t]) => `<div class="box" data-k="${k}">
+    <label>顯示名稱（藝名）</label><input class="name" value="${esc(t.name)}">
+    <label>本名／備註稱呼</label><input class="real" value="${esc(t.realName)}">
+    <label>對應的 LINE 名稱（一行一個）</label><textarea class="al" rows="3">${esc((t.aliases || []).join("\n"))}</textarea>
+    <label>備註</label><input class="note" value="${esc(t.note)}">
+    <div class="row"><button class="save">儲存</button><button class="d del">刪除</button></div></div>`).join("");
+}
+$("#unlist").onchange = async e => {
+  const row = e.target.closest("[data-n]"), k = e.target.value; if (!row || !k) return;
+  const t = teachers[k]; t.aliases = [...(t.aliases || []), row.dataset.n];
+  await D.set(D.ref(db, "smartfunTest/teachers/" + k + "/aliases"), t.aliases); $("#st").textContent = "已加入"; draw();
+};
+$("#list").onclick = async e => {
+  const box = e.target.closest("[data-k]"); if (!box) return; const k = box.dataset.k;
+  if (e.target.classList.contains("save")) {
+    const t = { name: box.querySelector(".name").value.trim(), realName: box.querySelector(".real").value.trim(), aliases: box.querySelector(".al").value.split("\n").map(s => s.trim()).filter(Boolean), note: box.querySelector(".note").value.trim() };
+    if (!t.name) return ($("#st").textContent = "顯示名稱不能空白");
+    await D.set(D.ref(db, "smartfunTest/teachers/" + k), t); teachers[k] = t; $("#st").textContent = "已儲存"; draw();
+  } else if (e.target.classList.contains("del")) {
+    if (!confirm("刪除「" + (teachers[k].name || "") + "」？")) return;
+    await D.remove(D.ref(db, "smartfunTest/teachers/" + k)); delete teachers[k]; draw();
+  }
+};
+$("#add").onclick = async () => {
+  const k = "t" + Date.now().toString(36); const t = { name: "新老師", realName: "", aliases: [], note: "" };
+  await D.set(D.ref(db, "smartfunTest/teachers/" + k), t); teachers[k] = t; draw(); window.scrollTo(0, document.body.scrollHeight);
+};
+U.onAuthStateChanged(auth, async user => {
+  if (!user) return;
+  try {
+    if ((await D.get(D.ref(db, "smartfunAdmins/" + user.uid))).val() !== true) { await U.signOut(auth); return say("這個帳號不在管理員名單。"); }
+    $("#login").hidden = true; $("#app").hidden = false; await load();
+  } catch (e) { say("讀取失敗：" + (e.code || e.message)); }
+});
+</script>
+</body>
+</html>

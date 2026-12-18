@@ -69,11 +69,12 @@ const canon = n => {
     || names.map(c => [c, 1 - lev(x, norm(c)) / Math.max(x.length, norm(c).length)]).filter(([, r]) => r >= 0.66 && x.length >= 3).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
   return hit || n;
 };
-let fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};
+let teachers = {}, fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};
 const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 (async () => {
   try {
-    const [d, eq] = await Promise.all([fetch(base + "/smartfunTest/equipmentLoans.json", { cache: "no-store" }).then(r => r.json()), fetch(base + "/smartfunTest/equipment.json").then(r => r.json())]);
+    const [d, eq, tc] = await Promise.all([fetch(base + "/smartfunTest/equipmentLoans.json", { cache: "no-store" }).then(r => r.json()), fetch(base + "/smartfunTest/equipment.json").then(r => r.json()), fetch(base + "/smartfunTest/teachers.json", { cache: "no-store" }).then(r => r.json())]);
+    for (const t of Object.values(tc || {})) for (const a of t.aliases || []) teachers[String(a).replace(/\s/g, "")] = t.name;
     for (const v of Object.values(eq || {})) if (v && v.name && !v.draft && v.active !== false) catalog[v.name] = v.cat || "其他";
     fixes = (d || {}).fixes || {}; reportsOpen = !!(d || {}).reportsOpen;
     all = Object.entries((d || {}).records || {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -84,6 +85,7 @@ const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"]];
 const RANGES = [[30, "30 天"], [60, "60 天"], [180, "半年"], [0, "全部"]];
 const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${String(v) === String(cur) ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
+const whoOf = r => teachers[String(r.who || "").replace(/\s/g, "")] || r.who || "";
 const eqOf = r => fixes[r.id] ? [fixes[r.id]] : [...new Set((r.equipment || []).map(canon))];
 $("#pick").onclick = () => { const m = $("#menu"); m.hidden = !m.hidden; if (!m.hidden) buildMenu(); };
 function buildMenu() {
@@ -123,7 +125,7 @@ function draw() {
   const st = $("#status"); st.hidden = !names.length;
   st.innerHTML = names.length ? "<b>各器材目前狀況（依群組留言判斷，僅供參考）</b>" + names.map(n => { const r = last[n], b = bal[n];
     const tag = b.n > 0 ? `<span class="tag b">外借 ${b.n} ${esc(b.unit)}${b.unknown ? "＋" : ""}</span>` : (!b.unknown && b.unit) ? '<span class="tag r">已全數歸還</span>' : `<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span>`;
-    return `<div class="st"><span>${esc(n)}</span><span>${tag} <small>${esc(r.date)} ${esc(r.who || "")}</small></span></div>`; }).join("") : "";
+    return `<div class="st"><span>${esc(n)}</span><span>${tag} <small>${esc(r.date)} ${esc(whoOf(r))}</small></span></div>`; }).join("") : "";
   $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec" data-id="${esc(r.id)}"><div class="h"><span>${esc(r.date)} ${esc(r.time || "")}${fixes[r.id] ? " ・已更正" : ""}</span>${reportsOpen && !reported.has(r.id) ? '<small class="rp">這筆有誤？</small>' : reported.has(r.id) ? "<small>已回報，等審核</small>" : ""}</div><div class="t">${eqOf(r).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}${r.qty ? " " + r.qty + " " + esc(r.unit) : ""}</span>${r.who ? ` <span class="who">👤 ${esc(r.who)}</span>` : ""}</div></div>`).join("") : "沒有符合的紀錄。";
 }
 </script>
