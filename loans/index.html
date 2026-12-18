@@ -63,15 +63,26 @@ const ALIAS = { "搖滾圈": "聰明搖滾圈", "搖滚圈": "聰明搖滾圈", 
 const SAME = { "珈": "伽", "瑪": "馬", "槓": "杠", "裏": "裡" };
 const norm = n => String(n).replace(/[珈瑪槓裏]/g, c => SAME[c]).replace(/\s/g, "");
 const lev = (a, b) => { const m = [...Array(a.length + 1)].map((_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) m[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return m[a.length][b.length]; };
-// 不認識的名字：先找相近的稱呼（珈／伽、瑪／馬、包含關係、差一兩個字）
-const canon = n => {
+// 不認識的名字：先找相近的稱呼（珈／伽、瑪／馬、槓／槽、型、一代、八／8、包含關係、差一兩個字），很像的一律自動歸在一起。
+// 使用者 #3822：誤歸類的由使用者從「這筆有誤？」申訴，所以這裡寧可多合併。
+const SYN = { "珈": "伽", "瑪": "馬", "槓": "杠", "槽": "杠", "桿": "杆", "棒": "杆", "裏": "裡", "圏": "圈", "圓": "圈", "滚": "滾", "輪": "筒", "軸": "筒", "錐": "錐", "錘": "錐", "錯": "錐", "盤": "盤", "碟": "盤", "丫": "丫", "ㄚ": "丫", "Y": "丫", "y": "丫", "八": "8", "鎚": "槌", "t": "T", "u": "U" };
+const nrm = n => String(n).replace(/[一二三]代|[(（][^)）]*[)）]/g, "").replace(/[型款式用\s\d個支組袋條片顆塊張*xX×]/g, c => /[\d個支組袋條片顆塊張*xX×]/.test(c) && !/片/.test(c) ? "" : /片/.test(c) ? "片" : "").replace(/./g, c => SYN[c] || c);
+const learned = {};   // 目錄裡沒有的名字，也彼此歸成一群：key -> 最先看到的寫法
+const canon1 = n => {
+  n = String(n || "").trim(); if (!n) return n;
   if (ALIAS[n]) return ALIAS[n];
-  const names = Object.keys(catalog); if (!n || names.includes(n)) return n;
-  const x = norm(n);
-  const hit = names.find(c => norm(c) === x) || names.find(c => x.length >= 3 && norm(c).length >= 3 && (norm(c).includes(x) || x.includes(norm(c))))
-    || names.map(c => [c, 1 - lev(x, norm(c)) / Math.max(x.length, norm(c).length)]).filter(([, r]) => r >= 0.66 && x.length >= 3).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
-  return hit || n;
+  const names = Object.keys(catalog); if (names.includes(n)) return n;
+  const x = nrm(n); if (!x) return n;
+  const hit = names.find(c => nrm(c) === x)
+    || names.find(c => x.length >= 2 && nrm(c).length >= 2 && (nrm(c).startsWith(x) || x.startsWith(nrm(c)) || (x.length >= 3 && (nrm(c).includes(x) || x.includes(nrm(c))))))
+    || names.map(c => [c, 1 - lev(x, nrm(c)) / Math.max(x.length, nrm(c).length)]).filter(([, r]) => r >= 0.6 && x.length >= 2).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
+  if (hit) return hit;
+  for (const [k, v] of Object.entries(learned)) if (k === x || (k.length >= 3 && x.length >= 3 && (k.includes(x) || x.includes(k))) || (x.length >= 3 && 1 - lev(x, k) / Math.max(x.length, k.length) >= 0.7)) return v;
+  learned[x] = n;
+  return n;
 };
+// 一筆裡「U型槽片+半圓平衡柱」這種合併寫法，拆成各自的器材
+const canon = n => String(n || "").split(/[+＋、,，&和及]/).map(p => p.trim()).filter(p => p.length >= 2).map(p => canon1(p));
 let teachers = {}, fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};
 const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 (async () => {
@@ -89,7 +100,7 @@ const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"]];
 const RANGES = [[30, "30 天"], [60, "60 天"], [180, "半年"], [0, "全部"]];
 const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${String(v) === String(cur) ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
 const whoOf = r => teachers[String(r.who || "").replace(/\s/g, "")] || r.who || "";
-const eqOf = r => fixes[r.id] ? [fixes[r.id]] : [...new Set((r.equipment || []).map(canon))];
+const eqOf = r => fixes[r.id] ? [fixes[r.id]] : [...new Set((r.equipment || []).flatMap(canon))];
 $("#pick").onclick = () => { const m = $("#menu"); m.hidden = !m.hidden; if (!m.hidden) buildMenu(); };
 function buildMenu() {
   const count = {}; for (const r of all) for (const e of eqOf(r)) count[e] = (count[e] || 0) + 1;
