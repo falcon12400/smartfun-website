@@ -28,6 +28,7 @@ mark{background:#ffe27a}
 .st{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #f3e6d3;font-size:15px}.st:first-child{border-top:0}
 .msg{color:#8a2a10;font-size:14px;min-height:1.2em}
 small{color:#9a877a}
+.rec{cursor:default}.rp{color:#d9552e;cursor:pointer}.rf{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}.rf input{flex:1;min-width:150px}
 .pick{width:100%;text-align:left;background:#fff;color:#3d2f27;border:2px solid #f2874f;font-size:17px;padding:12px 14px}
 .menu{border:2px solid #f3e6d3;border-radius:12px;margin-top:6px;max-height:60vh;overflow:auto;background:#fff}
 .menu .opt{display:flex;justify-content:space-between;width:100%;background:#fff;color:#3d2f27;border:0;border-radius:0;padding:12px 14px;font-weight:400;text-align:left;border-bottom:1px solid #f6ead9}
@@ -54,15 +55,27 @@ small{color:#9a877a}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const CATS = [["平衡操控", "#3f8fd2"], ["跨越跳躍", "#2fa36b"], ["鑽爬攀越", "#8a5fc7"], ["推拉施力", "#e8663d"], ["投擲擊打", "#d4a017"], ["精細操控", "#d6558a"], ["課程分享", "#7a8a99"], ["其他", "#8c7b6b"]];
-const ALIAS = { "瑜珈滾筒": "瑜伽滾輪", "瑜伽滾筒": "瑜伽滾輪", "馬卡龍": "瑪卡龍", "搖滾圈": "聰明搖滾圈", "大三角錐": "三角錐" };
-const canon = n => ALIAS[n] || n;
-let all = [], kind = "all", days = 60, pickName = "", catalog = {};
+const ALIAS = { "搖滾圈": "聰明搖滾圈", "大三角錐": "三角錐" };
+const SAME = { "珈": "伽", "瑪": "馬", "槓": "杠", "裏": "裡" };
+const norm = n => String(n).replace(/[珈瑪槓裏]/g, c => SAME[c]).replace(/\s/g, "");
+const lev = (a, b) => { const m = [...Array(a.length + 1)].map((_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) m[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return m[a.length][b.length]; };
+// 不認識的名字：先找相近的稱呼（珈／伽、瑪／馬、包含關係、差一兩個字）
+const canon = n => {
+  if (ALIAS[n]) return ALIAS[n];
+  const names = Object.keys(catalog); if (!n || names.includes(n)) return n;
+  const x = norm(n);
+  const hit = names.find(c => norm(c) === x) || names.find(c => x.length >= 3 && norm(c).length >= 3 && (norm(c).includes(x) || x.includes(norm(c))))
+    || names.map(c => [c, 1 - lev(x, norm(c)) / Math.max(x.length, norm(c).length)]).filter(([, r]) => r >= 0.7 && x.length >= 3).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
+  return hit || n;
+};
+let fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};
 const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 (async () => {
   try {
     const [d, eq] = await Promise.all([fetch(base + "/smartfunTest/equipmentLoans.json", { cache: "no-store" }).then(r => r.json()), fetch(base + "/smartfunTest/equipment.json").then(r => r.json())]);
     for (const v of Object.values(eq || {})) if (v && v.name && !v.draft && v.active !== false) catalog[v.name] = v.cat || "其他";
-    all = Object.values((d || {}).records || {}).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    fixes = (d || {}).fixes || {}; reportsOpen = !!(d || {}).reportsOpen;
+    all = Object.entries((d || {}).records || {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     $("#meta").textContent = d && d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 筆" : "還沒有資料";
     draw();
   } catch (e) { $("#list").textContent = "讀不到資料，請稍後重新整理。"; }
@@ -70,7 +83,7 @@ const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 const KINDS = [["all", "全部"], ["borrow", "借出"], ["return", "歸還"]];
 const RANGES = [[30, "30 天"], [60, "60 天"], [180, "半年"], [0, "全部"]];
 const chips = (el, items, cur, fn) => { el.innerHTML = items.map(([v, l]) => `<button class="chip${String(v) === String(cur) ? " on" : ""}" data-v="${v}">${l}</button>`).join(""); el.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { fn(b.dataset.v); draw(); } }; };
-const eqOf = r => [...new Set((r.equipment || []).map(canon))];
+const eqOf = r => fixes[r.id] ? [fixes[r.id]] : [...new Set((r.equipment || []).map(canon))];
 $("#pick").onclick = () => { const m = $("#menu"); m.hidden = !m.hidden; if (!m.hidden) buildMenu(); };
 function buildMenu() {
   const count = {}; for (const r of all) for (const e of eqOf(r)) count[e] = (count[e] || 0) + 1;
@@ -81,6 +94,22 @@ function buildMenu() {
   $("#menu").innerHTML = opt("", "全部器材", all.length) + CATS.map(([c, col]) => groups[c].size ? `<div class="cat" style="background:${col}">${c}</div>` + [...groups[c]].map(n => opt(n, n, count[n] ? count[n] + " 筆" : "")).join("") : "").join("");
   $("#menu").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; pickName = b.dataset.n; $("#menu").hidden = true; draw(); };
 }
+const reported = new Set(JSON.parse(localStorage.getItem("loanReported") || "[]"));
+$("#list").onclick = e => {
+  const rec = e.target.closest(".rec"); if (!rec || !reportsOpen || e.target.closest("form")) return;
+  const id = rec.dataset.id; if (reported.has(id)) return;
+  const old = rec.querySelector("form"); if (old) return old.remove();
+  const r = all.find(x => x.id === id);
+  rec.insertAdjacentHTML("beforeend", `<form class="rf"><small>這筆其實是別的器材嗎？寫下正確的器材名稱，管理員審核後會更正。</small><input name="sug" maxlength="40" placeholder="正確的器材名稱" required><button>送出回報</button></form>`);
+  rec.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault(); const sug = ev.target.sug.value.trim(); if (!sug) return;
+    try {
+      const res = await fetch(base + "/smartfunLoanReports.json", { method: "POST", body: JSON.stringify({ rid: id, date: r.date, eq: eqOf(r).join("、").slice(0, 60), sug: sug.slice(0, 60), t: Date.now() }) });
+      if (!res.ok) throw 0;
+      reported.add(id); localStorage.setItem("loanReported", JSON.stringify([...reported])); draw();
+    } catch (_) { ev.target.insertAdjacentHTML("beforeend", "<small> 送出失敗，請稍後再試。</small>"); }
+  };
+};
 function draw() {
   $("#pick").textContent = (pickName || "全部器材") + " ▾";
   chips($("#kinds"), KINDS, kind, v => kind = v);
@@ -92,7 +121,7 @@ function draw() {
   const names = Object.keys(last).filter(n => !pickName || n === pickName).sort();
   const st = $("#status"); st.hidden = !names.length;
   st.innerHTML = names.length ? "<b>各器材最近一筆（依群組留言判斷，僅供參考）</b>" + names.map(n => { const r = last[n]; return `<div class="st"><span>${esc(n)}</span><span><span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span> <small>${esc(r.date)}</small></span></div>`; }).join("") : "";
-  $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)}</span></div><div class="t">${eqOf(r).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}</span></div></div>`).join("") : "沒有符合的紀錄。";
+  $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec" data-id="${esc(r.id)}"><div class="h"><span>${esc(r.date)}${fixes[r.id] ? " ・已更正" : ""}</span>${reportsOpen && !reported.has(r.id) ? '<small class="rp">這筆有誤？</small>' : reported.has(r.id) ? "<small>已回報，等審核</small>" : ""}</div><div class="t">${eqOf(r).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}</span></div></div>`).join("") : "沒有符合的紀錄。";
 }
 </script>
 </body>
