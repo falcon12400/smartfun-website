@@ -65,6 +65,9 @@
     applyRemote() {
       const eq = this.remote.equipment, acts = this.remote.activities, S = E().Store.data;
       S.products = {}; S.plays = {}; S.folderMap = { ...this.remote.folderMap }; S.photoMarks = { ...this.remote.photoMarks }; S.photoNotes = { ...this.remote.photoNotes }; S.photoStatus = { ...this.remote.photoStatus }; S.noteQuick = [...this.remote.noteQuick]; S.coverList = this.remote.coverList; S.photoRedo = { ...this.remote.photoRedo }; S.redoSettings = { ...this.remote.redoSettings }; S.photoCandidate = { ...this.remote.photoCandidate }; S.photoPrev = { ...this.remote.photoPrev };
+      // 資料庫有、程式內建清單（catalog.js）沒有的器材：自動補進清單，新增器材不必再改程式（2026-12-19，使用者 #3798）
+      try { Object.entries(eq).filter(([id, e]) => e && e.name && !PRODUCTS.some(p => p.id === id)).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
+        .forEach(([id, e]) => PRODUCTS.push({ id, name: e.name, cat: e.cat || "精細操控", skills: e.skills || [], age: e.age || "", desc: e.desc || "", ...(e.draft !== undefined ? { draft: e.draft } : {}), ...(e.image ? { image: e.image } : {}) })); } catch (_) { /* 補不進去就維持原樣 */ }
       Object.entries(eq).forEach(([id, e]) => {
         const base = PRODUCTS.find(p => p.id === id); if (!base || !e) return;
         const patch = {}; ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) patch[k] = e[k]; });

@@ -7,6 +7,9 @@
   const apply = v => {
     if (!v || v.seeded !== true) return;
     const eq = v.equipment || {}, acts = v.activities || {};
+    // 資料庫有、程式內建清單（catalog.js）沒有的器材：自動補進清單，新增器材不必再改程式（2026-12-19，使用者 #3798）
+    try { Object.entries(eq).filter(([id, e]) => e && e.name && !PRODUCTS.some(p => p.id === id)).sort((a, b) => (a[1].order ?? 9999) - (b[1].order ?? 9999))
+      .forEach(([id, e]) => PRODUCTS.push({ id, name: e.name, cat: e.cat || "精細操控", skills: e.skills || [], age: e.age || "", desc: e.desc || "", ...(e.draft !== undefined ? { draft: e.draft } : {}), ...(e.image ? { image: e.image } : {}) })); } catch (_) { /* 補不進去就維持原樣 */ }
     PRODUCTS.forEach(p => {
       const e = eq[p.id]; if (!e) return;
       ["name", "tagline", "desc", "age", "cat", "skills", "photos", "safety", "star", "draft"].forEach(k => { if (e[k] !== undefined) p[k] = e[k]; });
