@@ -34,6 +34,7 @@ small{color:#9a877a}
 .pick{width:100%;text-align:left;background:#fff;color:#3d2f27;border:2px solid #f2874f;font-size:17px;padding:12px 14px}
 .menu{border:2px solid #f3e6d3;border-radius:12px;margin-top:6px;max-height:60vh;overflow:auto;background:#fff}
 .menu .opt{display:flex;justify-content:space-between;width:100%;background:#fff;color:#3d2f27;border:0;border-radius:0;padding:12px 14px;font-weight:400;text-align:left;border-bottom:1px solid #f6ead9}
+.menu .mq{position:sticky;top:0;width:100%;border:0;border-bottom:2px solid #f3e6d3;border-radius:0;padding:12px 14px;box-sizing:border-box;z-index:1}
 .menu .opt.on{background:#fff1e4;font-weight:700}
 .menu .cat{padding:7px 14px;color:#fff;font-weight:700;font-size:14px;letter-spacing:.1em}
 .others summary{cursor:pointer;font-weight:700}.shot{margin:6px 0;flex-basis:100%}.shot summary{cursor:pointer;color:#7a6a55;font-size:13px}.shot img{max-width:100%;border:1px solid #eadfcb;border-radius:8px;margin-top:6px;background:#fff}
@@ -154,7 +155,17 @@ function buildMenu() {
   for (const [n, c] of Object.entries(catalog)) (groups[c] || groups["其他"]).add(n);
   for (const n of Object.keys(count)) if (!(n in catalog)) groups["其他"].add(n);
   const opt = (n, label, c) => `<button class="opt${pickName === n ? " on" : ""}" data-n="${esc(n)}"><span>${esc(label)}</span><small>${c ?? ""}</small></button>`;
-  $("#menu").innerHTML = opt("", "全部器材", all.length) + CATS.map(([c, col]) => groups[c].size ? `<div class="cat" style="background:${col}">${c}</div>` + [...groups[c]].map(n => opt(n, n, count[n] ? count[n] + " 筆" : "")).join("") : "").join("");
+  $("#menu").innerHTML = '<input type="search" id="mq" class="mq" placeholder="搜尋器材名稱…" autocomplete="off">' + opt("", "全部器材", all.length) + CATS.map(([c, col]) => groups[c].size ? `<div class="cat" style="background:${col}">${c}</div>` + [...groups[c]].map(n => opt(n, n, count[n] ? count[n] + " 筆" : "")).join("") : "").join("");
+  const mq = $("#mq");
+  mq.oninput = () => {
+    const q = nrm(mq.value.trim()).toLowerCase(), raw = mq.value.trim().toLowerCase();
+    let cat = null, any = false;
+    const kids = [...$("#menu").children].filter(x => x !== mq);
+    kids.forEach(x => { if (x.classList.contains("cat")) { cat = x; x.hidden = true; return; }
+      const t = (x.dataset.n || "全部器材").toLowerCase(), show = !raw || t.includes(raw) || nrm(t).includes(q);
+      x.hidden = !show; if (show && cat) cat.hidden = false; });
+  };
+  mq.focus();
   $("#menu").onclick = e => { const b = e.target.closest("[data-n]"); if (!b) return; pickName = b.dataset.n; $("#menu").hidden = true; draw(); };
 }
 const reported = new Set(JSON.parse(localStorage.getItem("loanReported") || "[]"));
