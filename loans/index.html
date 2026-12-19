@@ -36,6 +36,7 @@ small{color:#9a877a}
 .menu .opt{display:flex;justify-content:space-between;width:100%;background:#fff;color:#3d2f27;border:0;border-radius:0;padding:12px 14px;font-weight:400;text-align:left;border-bottom:1px solid #f6ead9}
 .menu .opt.on{background:#fff1e4;font-weight:700}
 .menu .cat{padding:7px 14px;color:#fff;font-weight:700;font-size:14px;letter-spacing:.1em}
+.others summary{cursor:pointer;font-weight:700}.shot{margin:6px 0;flex-basis:100%}.shot summary{cursor:pointer;color:#7a6a55;font-size:13px}.shot img{max-width:100%;border:1px solid #eadfcb;border-radius:8px;margin-top:6px;background:#fff}
 </style>
 </head>
 <body>
@@ -50,6 +51,7 @@ small{color:#9a877a}
   </div>
   <div class="box" id="status" hidden></div>
   <div class="box" id="list">讀取中…</div>
+  <details class="box" id="others" hidden></details>
 </section>
 </main>
 <script src="../assets/firebase-config.js"></script>
@@ -66,18 +68,50 @@ const lev = (a, b) => { const m = [...Array(a.length + 1)].map((_, i) => [i, ...
 // 不認識的名字：先找相近的稱呼（珈／伽、瑪／馬、槓／槽、型、一代、八／8、包含關係、差一兩個字），很像的一律自動歸在一起。
 // 使用者 #3822：誤歸類的由使用者從「這筆有誤？」申訴，所以這裡寧可多合併。
 const SYN = { "珈": "伽", "瑪": "馬", "槓": "杠", "槽": "杠", "桿": "杆", "棒": "杆", "裏": "裡", "圏": "圈", "圓": "圈", "滚": "滾", "輪": "筒", "軸": "筒", "錐": "錐", "錘": "錐", "錯": "錐", "盤": "盤", "碟": "盤", "丫": "丫", "ㄚ": "丫", "Y": "丫", "y": "丫", "八": "8", "鎚": "槌", "t": "T", "u": "U" };
-const nrm = n => String(n).replace(/[一二三]代|[(（][^)）]*[)）]/g, "").replace(/[型款式用\s\d個支組袋條片顆塊張*xX×]/g, c => /[\d個支組袋條片顆塊張*xX×]/.test(c) && !/片/.test(c) ? "" : /片/.test(c) ? "片" : "").replace(/./g, c => SYN[c] || c);
+// 量詞與打字手滑（一代／一帶／一袋、兩個…）一律去掉再比對
+const nrm = n => String(n).replace(/[(（][^)）]*[)）]/g, "").replace(/[一二兩三四五六七八九十\d]+\s*(?:代|帶|袋|包|組|套|副|個|支|條|片|顆|塊|張|根|只|隻|件|台|箱|捆|雙|對|球|桶)/g, "").replace(/[代帶袋包組套副個支條顆塊張根只隻件台箱捆雙對桶型款式用\s\d*xX×]/g, "").replace(/./g, c => SYN[c] || c);
 const learned = {};   // 目錄裡沒有的名字，也彼此歸成一群：key -> 最先看到的寫法
 // 使用者 #3827 指定的歸類規則（優先於相似度比對）：攀岩架＝攀岩牆＝岩牆、各種小巴＝聰明小8、半圓專注石和半圓平衡橋不同、專注石分長短
 const RULES = [
+  [/^(?:一代|一帶|一袋|一組|謝謝|七月|西瓜|鼎夫|美美|晾乾|抱歉|忘記|忘了|週六|翊華|端午|雪花冰|\/轉接|轉接|長專注力|加球|池球|大龍球|氣球傘一顆|裝.*袋子|俄羅斯)/, ""],
+  [/三明治/, "聰明三明治"],
   [/攀岩|岩牆|攀爬架/, "攀岩架"],
   [/小[八8巴]|小８/, "聰明小8"],
   [/半圓.*(平衡|橋|柱)|平衡橋/, "半圓平衡橋"],
   [/專注石|半圓石|半圓.?注|半圓亭注/, n => /長/.test(n) ? "半圓專注石（長）" : /短/.test(n) ? "半圓專注石（短）" : "半圓專注石"],
+  [/三角[錐組]|多功能.*[角錐]|^角[錐錘]|大三角/, "三角錐"],
+  [/[蹺翹]{2}板/, "翹翹板"],
+  [/高[蹺橋翹敲]|安全高蹺/, "高蹺"],
+  [/[槌鎚搥吹]球|槌球/, "鎚球"],
+  [/高爾夫/, "高爾夫球桿"],
+  [/速度[靶把吧板]/, "速度靶"],
+  [/甜甜圈/, "甜甜圈飛盤"],
+  [/指尖飛盤/, "指尖飛盤"],
+  [/飛碟盤|^(?:萬用|小)?飛盤$|蔗用飛盤/, "飛碟盤"],
+  [/輪盤|輪牌/, "扇形輪盤"],
+  [/跳[袋帶]/, "跳袋"],
+  [/跳箱/, "安全跳箱"],
+  [/[擊擎破][破擊]?[板版]|破擊板/, "擊破板"],
+  [/健康步道|運動步道|^步道$/, "健康步道"],
+  [/[tT體梯][型形]錐|梯型墜|梯形墜/, "梯形錐"],
+  [/大腳[丫ㄚ啊Y]/, "大腳丫"],
+  [/標槍/, "安全標槍"],
+  [/六角|八角體內圈/, "六角訓練圈"],
+  [/彈力|按摩/, "按摩彈力繩"],
+  [/洞洞平衡|動[動態]平衡/, "動動平衡組"],
+  [/熊掌/, "活力熊掌"],
+  [/體能/, "體能環"],
+  [/滑板車|衝浪板車/, "滑板車"],
+  [/軌道/, "安全軌道"],
+  [/[曲群]棍球/, "曲棍球"],
+  [/傘/, "拋接傘"],
+  [/字浮板/, "八字浮板"],
+  [/^[8八]?角柱$/, "八角柱"],
+  [/^U型?$/, "U型槓片"],
 ];
 const canon1 = n => {
   n = String(n || "").trim(); if (!n) return n;
-  for (const [re, to] of RULES) if (re.test(n)) return typeof to === "function" ? to(n) : to;
+  for (const [re, to] of RULES) if (re.test(n)) return typeof to === "function" ? to(n) : to;   // to 是空字串＝不是器材名（雜訊）
   if (ALIAS[n]) return ALIAS[n];
   const names = Object.keys(catalog); if (names.includes(n)) return n;
   const x = nrm(n); if (!x) return n;
@@ -86,11 +120,14 @@ const canon1 = n => {
     || names.map(c => [c, 1 - lev(x, nrm(c)) / Math.max(x.length, nrm(c).length)]).filter(([, r]) => r >= 0.6 && x.length >= 2).sort((p, q) => q[1] - p[1]).map(p => p[0])[0];
   if (hit) return hit;
   for (const [k, v] of Object.entries(learned)) if (k === x || (k.length >= 3 && x.length >= 3 && (k.includes(x) || x.includes(k))) || (x.length >= 3 && 1 - lev(x, k) / Math.max(x.length, k.length) >= 0.7)) return v;
-  learned[x] = n;
-  return n;
+  const label = n.replace(/^[一二兩三四五六七八九十\d]+\s*(?:代|帶|袋|包|組|套|個|支|條|片|顆|塊|張|根)/, "").replace(/[一二兩三四五六七八九十\d]*(?:代|帶)$/, "").trim() || n;
+  learned[x] = label;
+  return label;
 };
 // 一筆裡「U型槽片+半圓平衡柱」這種合併寫法，拆成各自的器材
-const canon = n => String(n || "").split(/[+＋、,，&和及]/).map(p => p.trim()).filter(p => p.length >= 2).map(p => canon1(p));
+const canon = n => String(n || "").split(/[+＋、,，&和及]/).map(p => p.trim()).filter(p => p.length >= 2).map(p => canon1(p)).filter(Boolean);
+let others = [];
+const isLoan = r => (r.kind === "borrow" || r.kind === "return") && eqOf(r).length > 0;
 let teachers = {}, fixes = {}, reportsOpen = false, all = [], kind = "all", days = 60, pickName = "", catalog = {};
 const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
 (async () => {
@@ -100,6 +137,7 @@ const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, "");
     for (const v of Object.values(eq || {})) if (v && v.name && !v.draft && v.active !== false) catalog[v.name] = v.cat || "其他";
     fixes = (d || {}).fixes || {}; reportsOpen = !!(d || {}).reportsOpen;
     all = Object.entries((d || {}).records || {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    others = all.filter(r => !isLoan(r)); all = all.filter(isLoan);   // 不是借還器材的留言（閒聊、請問等）放到最下面專門的區域
     $("#meta").textContent = d && d.updatedAt ? "資料更新：" + new Date(d.updatedAt).toLocaleString("zh-TW", { hour12: false }) + "・共 " + all.length + " 筆" : "還沒有資料";
     draw();
   } catch (e) { $("#list").textContent = "讀不到資料，請稍後重新整理。"; }
@@ -125,7 +163,7 @@ $("#list").onclick = e => {
   const id = rec.dataset.id; if (reported.has(id)) return;
   const old = rec.querySelector("form"); if (old) return old.remove();
   const r = all.find(x => x.id === id);
-  rec.insertAdjacentHTML("beforeend", `<form class="rf"><small>這筆其實是別的器材嗎？寫下正確的器材名稱，管理員審核後會更正。</small><input name="sug" maxlength="40" placeholder="正確的器材名稱" required><button>送出回報</button></form>`);
+  rec.insertAdjacentHTML("beforeend", `<form class="rf">${r.img ? `<details class="shot"><summary>看原始截圖</summary><img src="shots/${esc(r.img)}" loading="lazy" alt="LINE 記事本原始留言截圖"></details>` : ""}<small>這筆其實是別的器材嗎？寫下正確的器材名稱，管理員審核後會更正。</small><input name="sug" maxlength="40" placeholder="正確的器材名稱" required><button>送出回報</button></form>`);
   rec.querySelector("form").onsubmit = async ev => {
     ev.preventDefault(); const sug = ev.target.sug.value.trim(); if (!sug) return;
     try {
@@ -149,6 +187,8 @@ function draw() {
     const tag = b.n > 0 ? `<span class="tag b">外借 ${b.n} ${esc(b.unit)}${b.unknown ? "＋" : ""}</span>` : (!b.unknown && b.unit) ? '<span class="tag r">已全數歸還</span>' : `<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "已還"}</span>`;
     return `<div class="st"><span>${esc(n)}</span><span>${tag} <small>${esc(r.date)} ${esc(whoOf(r))}</small></span></div>`; }).join("") : "";
   $("#list").innerHTML = hit.length ? `<small>${hit.length} 筆</small>` + hit.map(r => `<div class="rec" data-id="${esc(r.id)}"><div class="h"><span>${esc(r.date)} ${esc(r.time || "")}${fixes[r.id] ? " ・已更正" : ""}</span>${reportsOpen && !reported.has(r.id) ? '<small class="rp">這筆有誤？</small>' : reported.has(r.id) ? "<small>已回報，等審核</small>" : ""}</div><div class="t">${eqOf(r).map(e => `<span class="tag e">${esc(e)}</span>`).join("")}<span class="tag ${r.kind === "borrow" ? "b" : "r"}">${r.kind === "borrow" ? "借出" : "歸還"}${r.qty ? " " + r.qty + " " + esc(r.unit) : ""}</span>${r.who ? ` <span class="who">👤 ${esc(whoOf(r))}</span>` : ""}</div>${r.text ? `<div class="raw">原文：${esc(r.text)}</div>` : ""}</div>`).join("") : "沒有符合的紀錄。";
+  const ot = $("#others"); ot.hidden = !others.length;
+  if (others.length) ot.innerHTML = `<summary>其他留言（不是借還器材）${others.length} 則</summary>` + others.map(r => `<div class="rec"><div class="h"><span>${esc(r.date)} ${esc(r.time || "")}</span></div><div class="raw">${esc(r.text || "")}</div></div>`).join("");
 }
 </script>
 </body>

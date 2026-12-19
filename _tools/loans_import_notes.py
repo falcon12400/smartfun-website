@@ -30,8 +30,14 @@ def to_date(text, ref):
     try:
         if y:
             return date(int(y), mo, d)
-        g = date((ref or date.today()).year, mo, d)
-        return date(g.year - 1, mo, d) if ref and (g - ref).days > 60 else g
+        r0 = ref or date.today()
+        cands = []
+        for k in (-1, 0, 1):
+            try:
+                cands.append(date(r0.year + k, mo, d))
+            except ValueError:
+                pass
+        return min(cands, key=lambda c: abs((c - r0).days)) if cands else None
     except ValueError:
         return None
 
@@ -86,7 +92,7 @@ def collect():
         for r in json.loads(back.read_text(encoding="utf-8")).get("records", []):
             d = to_date(r.get("notePublishedAt"), ref)
             if d:
-                ref = d if ref is None else min(ref, d)
+                ref = d
             out.append({"d": d, "time": to_time(r.get("notePublishedAt")), "who": r.get("teacher"), "eq": r.get("equipment"),
                         "kind": kind_of(r.get("event")), "q": r.get("quantityText"), "raw": raw_of(r), "shot": r.get("screenshot"), "src": "backward"})
     return out
