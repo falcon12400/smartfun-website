@@ -58,6 +58,12 @@ def main():
         if r.returncode == 0:
             for key, l, _ in rows:
                 state[key].append(l)
+                if l == 0:   # 新留言只記一次（第一關通知時）
+                    try:
+                        sys.path.insert(0, str(Path(__file__).parent)); from hist import log as hist_log
+                        hist_log("收到新留言：" + _.lstrip("・")[:200], kind="comment", who="系統（留言掃描）", act=key.split("/")[0])
+                    except Exception as e:
+                        print("編輯紀錄寫入略過：", e)
                 state.setdefault("_notified_at", {})[f"{key}#{l}"] = time.strftime("%Y-%m-%d %H:%M:%S")
         else:
             print("送訊息失敗：", (r.stderr or r.stdout)[:200])

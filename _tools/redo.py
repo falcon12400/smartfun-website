@@ -489,6 +489,11 @@ def _publish(done):
             msg_ok, msg_fail = "已上架新關卡，待審核", "寫入後又被蓋回，請再執行一次"
         if ok:
             written.append(item)
+            try:
+                from hist import log as hist_log
+                hist_log(f"重繪完成：{item.get('title') or item['key']}（{msg_ok}）", kind="redo", who="系統（重繪排程）", act=item.get("aid"))
+            except Exception as e:
+                print("編輯紀錄寫入略過：", e)
             if item["fid"]:
                 cleared_notify.append(item["key"])
         print(f"{item['key']}：{msg_ok if ok else msg_fail}")

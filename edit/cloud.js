@@ -190,20 +190,27 @@
     },
     // ---------- 編輯紀錄：誰、什麼時候、改了什麼（smartfunHistory，只有登入者看得到）----------
     async logHistory(items) {
-      const list = (Array.isArray(items) ? items : [items]).filter(Boolean); if (!list.length || !this.api || !this.user) return;
+      const list = (Array.isArray(items) ? items : [items]).filter(Boolean).map(x => typeof x === "string" ? { msg: x } : x); if (!list.length || !this.api || !this.user) return;
       try {
         const { ref, push, set } = this.api, who = (this.user.email || this.user.uid || "").split("@")[0];
-        await Promise.all(list.map(msg => set(push(ref(this.db, "smartfunHistory")), { t: Date.now(), who, uid: this.user.uid, msg: String(msg).slice(0, 300) })));
+        await Promise.all(list.map(({ msg, kind, eq, act }) => set(push(ref(this.db, "smartfunHistory")), { t: Date.now(), who, uid: this.user.uid, msg: String(msg).slice(0, 300), kind: kind || "edit", ...(eq ? { eq } : {}), ...(act ? { act } : {}) })));
       } catch (e) { this.log("寫入編輯紀錄失敗 " + (e.message || e)); }   // 紀錄失敗不影響儲存
     },
+    // 照片代碼（statusKey）→ 所在關卡，讓紀錄能依器材／關卡篩選
+    ownerOf(key) {
+      const keyOf = E().statusKey;
+      for (const [k, a] of Object.entries(this.remote.activities || {})) if (Object.values(a?.photos || {}).some(u => keyOf(u) === key)) return { act: k, eq: a.equipmentId || k.replace(/-\d+$/, "") };
+      return {};
+    },
     summarize(upd, extra) {
-      const out = [], R = this.remote, names = { activities: {}, equipment: {} };
+      const out = [], R = this.remote;
       Object.entries(upd).forEach(([k, v]) => {
         const m = k.match(/^(activities|equipment)\/([^/]+)$/); if (!m) return;
-        const old = R[m[1]][m[2]], same = JSON.stringify(old ?? null) === JSON.stringify(v ?? null);
-        if (same) return;
-        const label = v?.name || old?.name || m[2], kind = m[1] === "equipment" ? "器材" : "關卡";
-        out.push(v == null ? `刪除${kind}「${label}」（${m[2]}）` : old ? `修改${kind}「${label}」（${m[2]}）${v.draft === false && old.draft !== false ? "，已公開" : ""}` : `新增${kind}「${label}」（${m[2]}）`);
+        const old = R[m[1]][m[2]];
+        if (JSON.stringify(old ?? null) === JSON.stringify(v ?? null)) return;
+        const label = v?.name || old?.name || m[2], isEq = m[1] === "equipment", kind = isEq ? "器材" : "關卡";
+        const eq = isEq ? m[2] : (v?.equipmentId || old?.equipmentId || m[2].replace(/-\d+$/, ""));
+        out.push({ kind: "edit", eq, ...(isEq ? {} : { act: m[2] }), msg: v == null ? `刪除${kind}「${label}」` : old ? `修改${kind}「${label}」${v.draft === false && old.draft !== false ? "，已公開" : ""}` : `新增${kind}「${label}」` });
       });
       (extra || []).forEach(x => out.push(x));
       return out;
@@ -234,10 +241,13 @@
         rdKeys.forEach(k => { upd[`photoRedo/${k}`] = pr[k] || null; });   // 重生選項：逐張寫入
         if (rsDirty) upd.redoSettings = Object.keys(S.redoSettings || {}).length ? S.redoSettings : null;
         if (nqDirty) upd.noteQuick = S.noteQuick?.length ? S.noteQuick : null;
+        const stName = v => ({ done: "完成", review: "待審核", redo: "重繪" }[v] || "清除");
+        const perKey = (keys, kind, text) => keys.length > 6 ? [{ kind, msg: `${text.replace("{n}", keys.length)}` }] : keys.map(k => ({ kind, ...this.ownerOf(k), msg: text.replace("{n}", 1).replace("{v}", stName(ps[k])) }));
         const hist = this.summarize(upd, [
-          mkKeys.length ? `標記 ${mkKeys.length} 張照片（星星／隱藏）` : "", ntKeys.length ? `修改 ${ntKeys.length} 則重生說明` : "",
-          stKeys.length ? `變更 ${stKeys.length} 張照片的審核狀態（` + [...new Set(stKeys.map(k => ({ done: "完成", review: "待審核", redo: "重繪" }[ps[k]] || "清除")))].join("／") + "）" : "",
-          rdKeys.length ? `調整 ${rdKeys.length} 張照片的重生選項` : "", rsDirty ? "修改重生設定" : "", fmDirty ? "修改雲端資料夾對照" : ""]);
+          ...perKey(mkKeys, "photo", "標記 {n} 張照片（星星／隱藏）"), ...perKey(ntKeys, "photo", "修改 {n} 則重生說明"),
+          ...stKeys.length > 6 ? [{ kind: "photo", msg: `變更 ${stKeys.length} 張照片的審核狀態` }] : stKeys.map(k => ({ kind: ps[k] === "redo" ? "redo" : "photo", ...this.ownerOf(k), msg: `照片狀態改為「${stName(ps[k])}」` })),
+          ...perKey(rdKeys, "redo", "調整 {n} 張照片的重生選項"),
+          ...(rsDirty ? [{ kind: "system", msg: "修改重生設定" }] : []), ...(fmDirty ? [{ kind: "system", msg: "修改雲端資料夾對照" }] : [])]);
         await update(ref(this.db, "smartfunTest"), upd);
         this.logHistory(hist);
         await this.loadRemote();
@@ -297,7 +307,7 @@
         }
         await this.api.update(this.api.ref(this.db, "smartfunTest"), upd);
         this.log(`照片決定 ${action} ${key} ${newId}`);
-        this.logHistory(`照片審核：${{ adopt: "採用新版", keep: "保留舊版", redo: "再重繪", restore: "還原舊版" }[action] || action}（${key}）`);
+        this.logHistory({ kind: action === "redo" ? "redo" : "photo", ...this.ownerOf(key), msg: `照片審核：${{ adopt: "採用新版", keep: "保留舊版", redo: "再重繪", restore: "還原舊版" }[action] || action}` });
         await this.loadRemote(); this.applyRemote(); this.lastSync = new Date();
       } finally { this.busy = false; this.render(); }
     },

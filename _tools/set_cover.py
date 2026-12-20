@@ -52,6 +52,11 @@ def main():
         firebase("database:update", f"/smartfunTest/coverList/{a.equipment}", str(listed), "--force")
     if database()["equipment"][a.equipment].get("image") != THUMB.format(fid):
         raise SystemExit("資料庫沒有寫進去，請再試一次。")
+    try:
+        sys.path.insert(0, str(Path(__file__).parent)); from hist import log as hist_log
+        hist_log(f"更換封面：{eq['name']}（{name}）", kind="photo", who="系統（換封面）", eq=a.equipment)
+    except Exception as e:
+        print("編輯紀錄寫入略過：", e)
     print(f"{eq['name']} 封面已換好。重新整理網頁就看得到（開著的編輯頁要先重新整理，避免蓋回舊封面）。")
 
 

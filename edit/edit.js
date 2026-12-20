@@ -102,24 +102,44 @@
     });
   }
 
-  // ───────── 編輯紀錄（誰、何時、改了什麼）─────────
+  // ───────── 編輯紀錄（誰、何時、改了什麼；可依類型／器材／關卡篩選）─────────
   async function initHistory() {
     await window.SmartFunCloud.gate();
     const root = $("#ed-root"), C = window.SmartFunCloud, { ref, query, orderByChild, limitToLast, get } = C.api;
     const pad = n => String(n).padStart(2, "0");
-    const when = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
     const day = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+    const KINDS = { edit: "✏️ 編輯內容", photo: "🖼 照片", redo: "🔁 重繪", upload: "⬆️ 上傳／抓取", album: "📷 老師相簿", comment: "💬 留言", system: "⚙️ 系統" };
     root.innerHTML = '<p class="ed-empty">讀取中…</p>';
+    let rows;
     try {
-      const snap = await get(query(ref(C.db, "smartfunHistory"), orderByChild("t"), limitToLast(300)));
-      const rows = Object.values(snap.val() || {}).sort((a, b) => b.t - a.t);
-      if (!rows.length) { root.innerHTML = '<p class="ed-empty">還沒有編輯紀錄。從現在起的修改都會記在這裡。</p>'; return; }
+      const snap = await get(query(ref(C.db, "smartfunHistory"), orderByChild("t"), limitToLast(1000)));
+      rows = Object.values(snap.val() || {}).sort((a, b) => b.t - a.t);
+    } catch (e) { root.innerHTML = '<p class="ed-empty">讀取失敗：' + esc(e.message || e) + "</p>"; return; }
+    if (!rows.length) { root.innerHTML = '<p class="ed-empty">還沒有編輯紀錄。</p>'; return; }
+    const eqName = id => (PRODUCTS.find(p => p.id === id) || {}).name || id;
+    const f = { kind: "", eq: "", act: "" }, ST = "padding:8px;border-radius:10px;border:2px solid #f3e6d3;font-size:15px;max-width:100%";
+    const draw = () => {
+      const eqs = [...new Set(rows.map(r => r.eq).filter(Boolean))].sort();
+      const acts = [...new Set(rows.filter(r => !f.eq || r.eq === f.eq).map(r => r.act).filter(Boolean))].sort();
+      const shown = rows.filter(r => (!f.kind || r.kind === f.kind) && (!f.eq || r.eq === f.eq) && (!f.act || r.act === f.act)).slice(0, 300);
       let last = "";
-      root.innerHTML = '<h2 style="margin:12px 0 6px">📜 編輯紀錄</h2><small>最近 300 筆，新的在上面（台灣時間）</small>' + rows.map(r => {
-        const d = day(r.t), head = d !== last ? `<h3 style="margin:14px 0 4px">${d}</h3>` : ""; last = d;
-        return head + `<div style="background:#fff;border:2px solid #f3e6d3;border-radius:12px;padding:8px 12px;margin:6px 0"><small>${pad(new Date(r.t).getHours())}:${pad(new Date(r.t).getMinutes())}・<b>${esc(r.who)}</b></small><div>${esc(r.msg)}</div></div>`;
-      }).join("");
-    } catch (e) { root.innerHTML = '<p class="ed-empty">讀取失敗：' + esc(e.message || e) + "</p>"; }
+      root.innerHTML = `<h2 style="margin:12px 0 6px">📜 編輯紀錄</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+          <select id="h-k" style="${ST}"><option value="">全部類型</option>${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${f.kind === k ? " selected" : ""}>${v}</option>`).join("")}</select>
+          <select id="h-e" style="${ST}"><option value="">全部器材</option>${eqs.map(e => `<option value="${esc(e)}"${f.eq === e ? " selected" : ""}>${esc(eqName(e))}</option>`).join("")}</select>
+          <select id="h-a" style="${ST}"><option value="">全部關卡</option>${acts.map(a => `<option value="${esc(a)}"${f.act === a ? " selected" : ""}>${esc(a)}</option>`).join("")}</select></div>
+        <small>符合 ${shown.length} 筆（最多顯示 300，新的在上面，台灣時間）</small>` +
+        (shown.map(r => {
+          const d = day(r.t), head = d !== last ? `<h3 style="margin:14px 0 4px">${d}</h3>` : ""; last = d;
+          const tags = [KINDS[r.kind] || "", r.eq ? eqName(r.eq) : "", r.act || ""].filter(Boolean).map(x => `<span style="background:#f3e6d3;border-radius:99px;padding:1px 8px;margin-left:4px;font-size:12px">${esc(x)}</span>`).join("");
+          const tm = new Date(r.t);
+          return head + `<div style="background:#fff;border:2px solid #f3e6d3;border-radius:12px;padding:8px 12px;margin:6px 0"><small>${pad(tm.getHours())}:${pad(tm.getMinutes())}・<b>${esc(r.who)}</b>${tags}</small><div>${esc(r.msg)}</div></div>`;
+        }).join("") || '<p class="ed-empty">這個條件沒有紀錄。</p>');
+      $("#h-k").onchange = e => { f.kind = e.target.value; draw(); };
+      $("#h-e").onchange = e => { f.eq = e.target.value; f.act = ""; draw(); };
+      $("#h-a").onchange = e => { f.act = e.target.value; draw(); };
+    };
+    draw();
   }
 
   // ───────── 照片審核清單 ─────────
