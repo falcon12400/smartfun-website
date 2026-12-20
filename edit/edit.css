@@ -250,3 +250,9 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
   #rv-cmp .rv-seg{display:flex}
   .rv-dec button{padding:10px 2px!important;font-size:12px!important}
 }
+.ed-cm{margin:10px 0 0;border-top:1px dashed #e3c7a5;padding-top:8px;font-size:14px}
+.ed-cm-t{background:none;border:0;color:#b3501f;font-weight:700;cursor:pointer;padding:4px 0}
+.ed-cm-i{background:#fff8ee;border-radius:10px;padding:8px 10px;margin:6px 0}.ed-cm-i.done{opacity:.6}
+.ed-cm-i p{margin:2px 0;white-space:pre-wrap}.ed-cm-i .ed-cm-r{color:#2c6b3f}.ed-cm-i button{font-size:12px;background:none;border:1px solid #d9b98f;border-radius:8px;padding:2px 8px;cursor:pointer}
+.ed-cm textarea{width:100%;box-sizing:border-box;border:1px solid #d9b98f;border-radius:10px;padding:8px;font:inherit;margin-top:6px}
+.ed-cm-send{margin-top:6px;background:#e8663d;color:#fff;border:0;border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer}

@@ -26,6 +26,11 @@
         }
       }
     },
+    "smartfunComments": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["status"]
+    },
     "smartfunLoanReports": {
       ".read": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true",
       "$id": {
