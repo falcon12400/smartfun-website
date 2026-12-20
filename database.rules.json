@@ -26,6 +26,14 @@
         }
       }
     },
+    "smartfunHistory": {
+      ".read": "auth != null",
+      ".indexOn": ["t"],
+      "$id": {
+        ".write": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true && !data.exists()",
+        ".validate": "newData.hasChildren(['t','who','msg']) && newData.child('msg').isString() && newData.child('msg').val().length <= 300"
+      }
+    },
     "smartfunComments": {
       ".read": "auth != null",
       ".write": "auth != null",

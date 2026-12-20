@@ -35,6 +35,8 @@ def main():
     now = time.time()
     due = {}   # 對象 → [留言說明]
     for act, items in read_comments().items():
+        if act.startswith("_"):
+            continue
         for cid, c in (items or {}).items():
             if c.get("status") == "done":
                 continue
@@ -56,6 +58,7 @@ def main():
         if r.returncode == 0:
             for key, l, _ in rows:
                 state[key].append(l)
+                state.setdefault("_notified_at", {})[f"{key}#{l}"] = time.strftime("%Y-%m-%d %H:%M:%S")
         else:
             print("送訊息失敗：", (r.stderr or r.stdout)[:200])
     if not a.dry_run:

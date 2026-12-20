@@ -102,6 +102,26 @@
     });
   }
 
+  // ───────── 編輯紀錄（誰、何時、改了什麼）─────────
+  async function initHistory() {
+    await window.SmartFunCloud.gate();
+    const root = $("#ed-root"), C = window.SmartFunCloud, { ref, query, orderByChild, limitToLast, get } = C.api;
+    const pad = n => String(n).padStart(2, "0");
+    const when = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const day = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+    root.innerHTML = '<p class="ed-empty">讀取中…</p>';
+    try {
+      const snap = await get(query(ref(C.db, "smartfunHistory"), orderByChild("t"), limitToLast(300)));
+      const rows = Object.values(snap.val() || {}).sort((a, b) => b.t - a.t);
+      if (!rows.length) { root.innerHTML = '<p class="ed-empty">還沒有編輯紀錄。從現在起的修改都會記在這裡。</p>'; return; }
+      let last = "";
+      root.innerHTML = '<h2 style="margin:12px 0 6px">📜 編輯紀錄</h2><small>最近 300 筆，新的在上面（台灣時間）</small>' + rows.map(r => {
+        const d = day(r.t), head = d !== last ? `<h3 style="margin:14px 0 4px">${d}</h3>` : ""; last = d;
+        return head + `<div style="background:#fff;border:2px solid #f3e6d3;border-radius:12px;padding:8px 12px;margin:6px 0"><small>${pad(new Date(r.t).getHours())}:${pad(new Date(r.t).getMinutes())}・<b>${esc(r.who)}</b></small><div>${esc(r.msg)}</div></div>`;
+      }).join("");
+    } catch (e) { root.innerHTML = '<p class="ed-empty">讀取失敗：' + esc(e.message || e) + "</p>"; }
+  }
+
   // ───────── 照片審核清單 ─────────
   async function initReview() {
     await window.SmartFunCloud.gate(); applyOverlay();
@@ -274,7 +294,7 @@
     bar(afterChange, hint, page) {
       const bar = $("#ed-bar"); if (!bar) return;
       bar.innerHTML = `<button type="button" id="ed-cloud" class="ed-cloud"></button><span class="ed-note">✏️ 教具編輯${hint ? `<span class="ed-h1">：${esc(hint)}</span>` : ""}<span class="ed-h1">・修改會自動存到資料庫（全部帳號共用同一份）</span></span><span id="ed-status" class="ed-st"></span>
-        <span class="ed-btns">${page === "review" ? '<a href="index.html" class="ed-rvl">‹ 教具</a>' : '<a href="review.html" class="ed-rvl">🖼 審核</a>'}<a href="status.html" class="ed-rvl">🎨 生圖</a><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
+        <span class="ed-btns">${page === "review" ? '<a href="index.html" class="ed-rvl">‹ 教具</a>' : '<a href="review.html" class="ed-rvl">🖼 審核</a>'}<a href="status.html" class="ed-rvl">🎨 生圖</a><a href="history.html" class="ed-rvl">📜 紀錄</a><button type="button" id="ed-undo">↩ 復原</button><button type="button" id="ed-more">⋯</button></span>
         <div id="ed-menu" hidden><a href="map.html" class="ed-lnk">器材與相簿對應表</a></div>`;
       $("#ed-undo").onclick = () => doUndo();
       $("#ed-more").onclick = e => { e.stopPropagation(); $("#ed-menu").hidden = !$("#ed-menu").hidden; };
@@ -798,5 +818,5 @@
     } catch { /* */ }
   }
 
-  window.SmartFunEdit = { statusKey, ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, esc, drive: Drive, productOf, playsOf, pushUndo, passedDrafts };
+  window.SmartFunEdit = { statusKey, ready: Promise.resolve(), Store, Ui, parsePhoto, parsePhotos, initHome, initItemEditor, initMap, initReview, initHistory, esc, drive: Drive, productOf, playsOf, pushUndo, passedDrafts };
 })();
