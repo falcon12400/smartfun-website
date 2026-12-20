@@ -108,7 +108,7 @@
     const root = $("#ed-root"), C = window.SmartFunCloud, { ref, query, orderByChild, limitToLast, get } = C.api;
     const pad = n => String(n).padStart(2, "0");
     const day = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
-    const KINDS = { edit: "✏️ 編輯內容", photo: "🖼 照片", redo: "🔁 重繪", upload: "⬆️ 上傳／抓取", album: "📷 老師相簿", comment: "💬 留言", system: "⚙️ 系統" };
+    const KINDS = { command: "🗣 人工指令", review: "👀 人工審核", edit: "✏️ 編輯內容", photo: "🖼 照片", redo: "🔁 重繪", upload: "⬆️ 上傳／抓取", album: "📷 老師相簿", comment: "💬 留言", system: "⚙️ 系統" };
     root.innerHTML = '<p class="ed-empty">讀取中…</p>';
     let rows;
     try {
