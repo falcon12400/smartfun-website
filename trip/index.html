@@ -44,6 +44,8 @@ select{width:100%;padding:13px 12px;border:1.5px solid #9cc8e6;border-radius:12p
 h2{font-size:21px;margin:2px 0 6px}
 .why{line-height:1.6}
 .warn{margin-top:6px;font-size:14px;color:#8a5a10}
+.links{margin-top:8px;font-size:14px;line-height:2}
+.links a{display:inline-block;margin-right:12px;color:var(--blue)}
 .stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
 .stars button{background:none;border:0;font-size:40px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
 .hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
@@ -89,6 +91,7 @@ h2{font-size:21px;margin:2px 0 6px}
       <h2 id="name"></h2>
       <p class="why" id="why"></p>
       <p class="warn" id="warn"></p>
+      <p class="links" id="links"></p>
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
     </div>
@@ -136,6 +139,8 @@ function render(){
   const s=SPOTS[i];
   $('region').textContent=s.region;$('name').textContent=s.name;$('why').textContent=s.why;
   $('warn').textContent='留意：'+s.warn;
+  const links=s.links||[];
+  $('links').replaceChildren(...(links.length?['參考：',...links.map(l=>el('a',{href:l.u,target:'_blank',rel:'noopener',textContent:l.t}))]:[]));
   const t=$('track');t.replaceChildren(...s.photos.map((p,k)=>el('figure',{},
     el('img',{src:p.u,alt:p.t||s.name,loading:k<2?'eager':'lazy',referrerPolicy:'no-referrer'}),
     el('figcaption',{},(p.t?p.t+'　':'')+'照片：',el('a',{href:p.p,target:'_blank',rel:'noopener',textContent:p.c})))));

@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>照片檢查</title></head><body>
+<p id="sum">檢查中</p><ul id="bad"></ul>
+<script src="data.js"></script>
+<script>
+const all=SPOTS.flatMap(s=>s.photos.map(p=>({s,p})));let ok=0,ng=0;
+const show=()=>document.getElementById('sum').textContent=`共 ${all.length} 張，成功 ${ok}，失敗 ${ng}`+(ok+ng===all.length?'，完成':'');
+all.forEach(({s,p},k)=>setTimeout(()=>{const i=new Image();i.referrerPolicy='no-referrer';
+ i.onload=()=>{ok++;show()};
+ i.onerror=()=>{ng++;const li=document.createElement('li');li.textContent=s.id+' '+s.name+' '+p.u;document.getElementById('bad').append(li);show()};
+ i.src=p.u},k*150));
+</script></body></html>
