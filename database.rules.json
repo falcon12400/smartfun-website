@@ -10,6 +10,17 @@
       ".read": "auth != null && root.child('smartfunAdmins').child(auth.uid).val() === true",
       ".write": false
     },
+    "smartfunTrip": {
+      "votes": {
+        ".read": true,
+        "$who": {
+          "$spot": {
+            ".write": "newData.exists() && ($who === '修儀' || $who === '小南' || $who === '士誠' || $who === '榮馨') && $spot.matches(/^s[0-9]+$/)",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          }
+        }
+      }
+    },
     "smartfunAdmins": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
