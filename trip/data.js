@@ -10,7 +10,7 @@ window.SPOTS = [
    {
     "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Heping_Island_Park_07.23.jpg/1280px-Heping_Island_Park_07.23.jpg",
     "p": "https://commons.wikimedia.org/wiki/File:Heping_Island_Park_07.23.jpg",
-    "c": "Wikimedia Commons／CC BY 4.0",
+    "c": "Supanut Arunoprayote／CC BY 4.0",
     "t": "從和平島公園的海蝕岩台望向基隆嶼"
    },
    {
