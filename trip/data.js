@@ -906,7 +906,7 @@ window.SPOTS = [
   "name": "粉鳥林＋烏岩角",
   "tag": "山海交界漁港",
   "why": "山直接插進海裡，最像「大海和山就在隔壁」。",
-  "warn": "嚴禁下水，假日停車場常滿。",
+  "warn": "只看景不下水（游泳、SUP 都先當作不行），假日停車場常滿。",
   "photos": [
    {
     "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/2021_Fenniaolin_at_Suao_Township%2C_Yilan%2C_Taiwan_ii.jpg/1280px-2021_Fenniaolin_at_Suao_Township%2C_Yilan%2C_Taiwan_ii.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -931,12 +931,6 @@ window.SPOTS = [
     "p": "https://commons.wikimedia.org/wiki/File:Fenniaolin_%E7%B2%89%E9%B3%A5%E6%9E%97_-_panoramio.jpg",
     "c": "lienyuan lee／CC BY 3.0",
     "t": "堤防消波塊間的藍綠色海水"
-   },
-   {
-    "u": "https://travel.yilan.gov.tw/_api/content/images/attractions/10158/1920x1080_attractions-image-8hrqkkzxpeyimti0cjk0pq.jpg",
-    "p": "https://travel.yilan.gov.tw/zh-tw/attraction/11/",
-    "c": "宜蘭勁好玩",
-    "t": "海蝕洞前的立槳（氛圍照，冬天不一定能玩）"
    },
    {
     "u": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/%E7%B2%89%E9%B3%A5%E6%9E%97%E6%BC%81%E6%B8%AF_Fenniaolin_Fishing_Harbour_-_panoramio_%281%29.jpg/1280px-%E7%B2%89%E9%B3%A5%E6%9E%97%E6%BC%81%E6%B8%AF_Fenniaolin_Fishing_Harbour_-_panoramio_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
