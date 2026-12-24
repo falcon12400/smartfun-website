@@ -56,3 +56,4 @@ body.s4{--blue:#b4432f;--ink:#1d3f40;--soft:#6c6a58;--bg:#f1e6c9;background:#f3e
 .s4 .region,.s4 .why{text-align:center}
 .s4 .stars button{color:#b4432f}
 .s4 .dots i.on,.s4 .bar i{background:#2f7375}
+.s3 .deco svg{display:none}
