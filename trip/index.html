@@ -56,6 +56,7 @@ h2{font-size:21px;margin:2px 0 6px}
 .res b{white-space:nowrap;color:var(--blue)}
 #note{font-size:13px;text-align:center;color:#a33;margin-top:10px}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main>
@@ -68,12 +69,14 @@ h2{font-size:21px;margin:2px 0 6px}
         <path d="M0 80C70 55 120 100 200 80S330 60 400 82V110H0Z" fill="#a9d5ef"/>
       </svg>
     </div>
+    <div class="deco" id="deco"><svg viewBox="0 0 360 170" aria-hidden="true"><rect width="360" height="170" fill="#bfdcd3"/><circle cx="292" cy="40" r="22" fill="#e98a55"/><path d="M0 90Q50 40 112 72T190 96H0Z" fill="#5f8a63"/><rect y="94" width="360" height="76" fill="#2f7375"/><path d="M0 112q30-9 60 0t60 0t60 0t60 0t60 0t60 0M0 130q30-9 60 0t60 0t60 0t60 0t60 0t60 0" fill="none" stroke="#bfdcd3" stroke-width="3"/><path d="M0 146H360V170H0Z" fill="#c9a46b"/><path d="M0 150H360" stroke="#5b4630" stroke-width="3"/><g transform="translate(70 112)"><rect width="150" height="36" rx="9" fill="#fbf3dc" stroke="#1d3f40" stroke-width="3"/><rect y="22" width="150" height="8" fill="#b4432f"/><g fill="#2f7375"><rect x="12" y="7" width="20" height="12"/><rect x="40" y="7" width="20" height="12"/><rect x="68" y="7" width="20" height="12"/><rect x="96" y="7" width="20" height="12"/><rect x="124" y="7" width="16" height="12"/></g><circle cx="30" cy="38" r="6" fill="#1d3f40"/><circle cx="120" cy="38" r="6" fill="#1d3f40"/></g></svg></div>
     <div class="card">
       <label for="who">請選擇你的角色</label>
       <select id="who"><option value="">請選擇你的角色</option></select>
     </div>
     <div class="row"><button class="btn" id="start" disabled>開始評分</button></div>
     <div class="row"><button class="btn ghost" data-go="result">看大家的結果</button></div>
+    <nav class="styles" id="styles"></nav>
   </section>
 
   <section id="vote" class="hidden">
@@ -112,6 +115,10 @@ const PEOPLE=['修儀','小南','士誠','榮馨'];
 const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
 let me='',i=0,votes={},last='home';
+const theme=['2','3','4'].includes(new URLSearchParams(location.search).get('s'))?new URLSearchParams(location.search).get('s'):'1';
+document.body.classList.add('s'+theme);
+['海洋藍白','日系手帳','深色大照片','復古明信片'].forEach((n,k)=>$('styles').append(el('a',{href:'?s='+(k+1),textContent:n,className:String(k+1)===theme?'on':''})));
+if(theme==='3')$('deco').style.setProperty('--photo','url("'+SPOTS[0].photos[0].u+'")');
 
 PEOPLE.forEach(p=>$('who').append(el('option',{value:p,textContent:p})));
 $('who').onchange=e=>$('start').disabled=!e.target.value;

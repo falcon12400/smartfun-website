@@ -1,0 +1,58 @@
+/* 2 日系手帳、3 深色大照片、4 復古明信片；1 海洋藍白是 index.html 內建樣式 */
+.styles{display:flex;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap;font-size:13px}
+.styles a{padding:5px 11px;border-radius:99px;border:1px solid var(--blue);color:var(--blue);text-decoration:none}
+.styles a.on{background:var(--blue);color:#fff}
+.deco{display:none}
+
+/* ===== 2 手帳 ===== */
+body.s2{--blue:#d8663f;--ink:#54392a;--soft:#8a7062;--bg:#f8f0df;background:#fbf6ea radial-gradient(#e9dcc2 1px,transparent 1.4px) 0 0/16px 16px;font-family:"jf open huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.s2 .hero{position:relative;padding-top:44px}
+.s2 .hero::before,.s2 .hero::after{content:"";position:absolute;top:8px;width:120px;height:26px;opacity:.85;background:repeating-linear-gradient(45deg,#bfe0dd 0 7px,#e8f5f2 7px 14px)}
+.s2 .hero::before{left:-18px;transform:rotate(-9deg)}
+.s2 .hero::after{right:-18px;transform:rotate(8deg);background:repeating-linear-gradient(-45deg,#f6cfa8 0 7px,#fbe8d4 7px 14px)}
+.s2 .card{background:#fffdf6;border:2px solid #b79a80;border-radius:14px;box-shadow:4px 5px 0 rgba(120,90,60,.16)}
+.s2 select{background:#fffdf6;border:2px solid #b79a80;color:var(--ink)}
+.s2 .btn{border-radius:99px;border:2px solid #8a5a3c;background:#ee9355;box-shadow:3px 4px 0 rgba(120,90,60,.2)}
+.s2 .btn.ghost{background:#fffdf6;color:#4d7f8c}
+.s2 #count{background:#bfe0dd;color:var(--ink);padding:3px 12px;transform:rotate(-1.5deg)}
+.s2 .gallery{background:#fff;border:12px solid #fff;border-bottom-width:34px;border-radius:4px;box-shadow:0 0 0 2px #cdb79d,6px 8px 18px rgba(90,60,30,.18);transform:rotate(-1deg)}
+.s2 .stars button{color:#eeb23f}
+.s2 h2,.s2 .region{text-align:center}
+.s2 .dots i.on,.s2 .bar i{background:#8a5a3c}
+
+/* ===== 3 深色 ===== */
+body.s3{--blue:#e2b66a;--ink:#f4f1ea;--soft:#a9b6c6;--bg:#0c1626;background:radial-gradient(circle at 50% 0,#1d3352,#0a1220 70%) fixed #0a1220;color-scheme:dark}
+.s3 #home{position:relative}
+.s3 .hero h1{font-size:38px;text-shadow:0 3px 14px #000;margin-top:70px}
+.s3 .hero{min-height:330px}
+.s3 .sea{display:none}
+.s3 .deco{display:block;position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(8,16,30,.35),rgba(8,16,30,.92)),var(--photo) center/cover}
+.s3 .card{background:rgba(24,40,62,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);box-shadow:none}
+.s3 select{background:#13233a;border-color:rgba(255,255,255,.22);color:var(--ink)}
+.s3 .btn{background:linear-gradient(#f0cd8b,#d6a453);border-color:#f0cd8b;color:#2a1d05}
+.s3 .btn.ghost{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3);color:var(--ink)}
+.s3 .gallery{aspect-ratio:4/5;margin:0 -16px;border-radius:0;background:#13233a}
+.s3 .warn{color:#e9c98d}
+.s3 .stars{justify-content:flex-start}
+.s3 .dots i{background:#46566d}.s3 .dots i.on{background:#fff}
+.s3 .bar{background:#22344f}
+.s3 .res li{border-color:rgba(255,255,255,.12)}
+.s3 #note{color:#ffb4a8}
+
+/* ===== 4 明信片 ===== */
+body.s4{--blue:#b4432f;--ink:#1d3f40;--soft:#6c6a58;--bg:#f1e6c9;background:#f3e9cf radial-gradient(#e3d3a8 1px,transparent 1.5px) 0 0/22px 22px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}
+.s4 .hero h1{color:#2f7375;font-size:36px;letter-spacing:2px;text-shadow:2px 2px 0 #fff8e2}
+.s4 .hero h1::after{content:"台灣海線紀行";display:table;margin:10px auto 0;font-size:14px;color:var(--ink);border-top:1px solid;border-bottom:1px solid;padding:3px 14px;letter-spacing:4px;text-shadow:none}
+.s4 .hero p{display:none}
+.s4 .sea{display:none}
+.s4 .deco{display:block;margin:14px 0}
+.s4 .deco svg{width:100%;height:auto;display:block;border:8px solid #fff8e2;box-shadow:0 0 0 1px #c9b47f}
+.s4 .card{background:#fbf3dc;border:2px solid #b4432f;outline:4px solid #fbf3dc;box-shadow:0 0 0 6px #b4432f33;border-radius:8px}
+.s4 select{background:#fffaf0;border:2px solid #2f7375;border-radius:6px;color:var(--ink)}
+.s4 .btn{background:#b4432f;border-color:#8c2f1f;border-radius:8px;letter-spacing:2px;box-shadow:inset 0 0 0 2px #f3e9cf}
+.s4 .btn.ghost{background:#2f7375;border-color:#1d5052;color:#fbf3dc}
+.s4 .gallery{background:#fbf3dc;border:11px solid #fbf3dc;border-radius:0;outline:8px dotted #fbf3dc;outline-offset:-2px;box-shadow:0 0 0 14px #2f7375;width:calc(100% - 28px);margin:14px auto}
+.s4 h2{color:#b4432f;text-align:center;font-size:24px}
+.s4 .region,.s4 .why{text-align:center}
+.s4 .stars button{color:#b4432f}
+.s4 .dots i.on,.s4 .bar i{background:#2f7375}
