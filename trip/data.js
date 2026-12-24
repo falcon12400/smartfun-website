@@ -328,6 +328,66 @@ window.SPOTS = [
     "p": "https://commons.wikimedia.org/wiki/File:Zhengbin_Fishing_Port,_Keelung,_Taiwan_2019.jpg",
     "c": "bryan...／CC BY-SA 2.0",
     "t": "從船頭看港灣與彩色屋"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG20240925160140-4.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：店內與餐點"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG_7974.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：一樓座位"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG_7979.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：烤魚"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG_7955.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：鐵板牡蠣"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG_7948.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：蒜味油封小卷"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/IMG_7987.jpg",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我：牛排"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/image-16.webp",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我菜單：冷盤、主餐"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/image-14.webp",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我菜單：鐵板、湯、麵"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/image-15.webp",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我菜單：炸物、輕食"
+   },
+   {
+    "u": "https://mymarcy.tw/wp-content/uploads/2026/03/image-13-01ub9.webp",
+    "p": "https://mymarcy.tw/me-amp-island/",
+    "c": "鄭小七（瑪西）",
+    "t": "嶼我菜單：今日限定"
    }
   ],
   "links": [
@@ -338,8 +398,13 @@ window.SPOTS = [
    {
     "t": "基隆美食推薦（食尚玩家）",
     "u": "https://supertaste.tvbs.com.tw/travel/347174"
+   },
+   {
+    "t": "嶼我食記與菜單",
+    "u": "https://mymarcy.tw/me-amp-island/"
    }
-  ]
+  ],
+  "info": "🍽 港邊餐廳：嶼我 Me & Island\n地址：基隆市中正區正濱路25號（彩色屋旁）\n電話：02-2462-0535，可線上訂位\n時間：12:00–20:30；熱食主菜 12:00–14:30、16:30–20:30，限一樓。公休日各網站說法不同，請先問\n低消：每人 NT$300\n價格：冷盤 280–340、鐵板 360–420、麵 280、炸物 240–380、主餐 680–1,280\n例：蒜味小卷 280、鐵板牡蠣 420、牛小排 880（菜單照片在左右滑的最後幾張，實際以店家為準）"
  },
  {
   "id": 8,

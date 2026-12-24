@@ -46,6 +46,7 @@ h2{font-size:21px;margin:2px 0 6px}
 .warn{margin-top:6px;font-size:14px;color:#8a5a10}
 .links{margin-top:8px;font-size:14px;line-height:2}
 .links a{display:inline-block;margin-right:12px;color:var(--blue)}
+.info{margin-top:10px;font-size:14px;line-height:1.7;white-space:pre-line;text-align:left}
 .stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
 .stars button{background:none;border:0;font-size:40px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
 .hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
@@ -94,6 +95,7 @@ h2{font-size:21px;margin:2px 0 6px}
       <h2 id="name"></h2>
       <p class="why" id="why"></p>
       <p class="warn" id="warn"></p>
+      <p class="info" id="info"></p>
       <p class="links" id="links"></p>
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
@@ -107,7 +109,7 @@ h2{font-size:21px;margin:2px 0 6px}
   </section>
   <p id="note"></p>
 </main>
-<script src="data.js"></script>
+<script src="data.js?v=3"></script>
 <script src="../assets/firebase-config.js"></script>
 <script src="store.js"></script>
 <script>
@@ -146,6 +148,7 @@ function render(){
   const s=SPOTS[i];
   $('region').textContent=s.region;$('name').textContent=s.name;$('why').textContent=s.why;
   $('warn').textContent='留意：'+s.warn;
+  $('info').textContent=s.info||'';
   const links=s.links||[];
   $('links').replaceChildren(...(links.length?['參考：',...links.map(l=>el('a',{href:l.u,target:'_blank',rel:'noopener',textContent:l.t}))]:[]));
   const t=$('track');t.replaceChildren(...s.photos.map((p,k)=>el('figure',{},
