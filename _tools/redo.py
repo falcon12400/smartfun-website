@@ -495,6 +495,7 @@ def _publish(done):
             except Exception as e:
                 print("編輯紀錄寫入略過：", e)
             if item["fid"]:
+                cleared_notify.append(item["fid"])
                 cleared_notify.append(item["key"])
         print(f"{item['key']}：{msg_ok if ok else msg_fail}")
     _clear_notified_keys(cleared_notify)
@@ -897,9 +898,17 @@ def _is_audit_item(it):
 def _audit_eq_rank(it):
     eq = (it.get("aid") or "").split("-")[0]
     try:
-        return (AUDIT_EQ_ORDER.index(eq), eq, it.get("aid") or "", it.get("key") or "")
+        return (AUDIT_EQ_ORDER.index(eq), eq, it.get("aid") or "", it.get("key") or "", it.get("fid") or "")
     except ValueError:
-        return (len(AUDIT_EQ_ORDER), eq, it.get("aid") or "", it.get("key") or "")
+        return (len(AUDIT_EQ_ORDER), eq, it.get("aid") or "", it.get("key") or "", it.get("fid") or "")
+
+
+def _notify_id(it):
+    return it.get("fid") or it["key"]
+
+
+def _seen_entry(seen, it):
+    return seen.get(_notify_id(it)) or seen.get(it["key"]) or {}
 
 
 def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
@@ -918,16 +927,16 @@ def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
     esc = _load_qa_escalated()
     marked = [
         it for it in items
-        if it["fid"] and esc.get(it["key"], {}).get("sig") != Breaker.sig(it)
+        if it["fid"] and (esc.get(it["fid"], {}) or esc.get(it["key"], {})).get("sig") != Breaker.sig(it)
     ]
     sig = lambda it: f"{it['version']}|{note_text(it['note'])}|{json.dumps(it.get('opts') or {}, sort_keys=True, ensure_ascii=False)}"
-    keep = {it["key"]: seen[it["key"]] for it in marked if it["key"] in seen}
+    keep = {_notify_id(it): _seen_entry(seen, it) for it in marked if _seen_entry(seen, it)}
 
     manual = [it for it in marked if not _is_audit_item(it)]
     auto_all = [it for it in marked if _is_audit_item(it)]
 
-    fresh_manual = [it for it in manual if seen.get(it["key"], {}).get("sig") != sig(it)]
-    auto_in_flight = [it for it in auto_all if seen.get(it["key"], {}).get("sig") == sig(it)]
+    fresh_manual = [it for it in manual if _seen_entry(seen, it).get("sig") != sig(it)]
+    auto_in_flight = [it for it in auto_all if _seen_entry(seen, it).get("sig") == sig(it)]
 
     fresh_auto = []
     if not auto_in_flight and auto_all:
@@ -938,7 +947,7 @@ def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
 
     sent_keys = []
     if fresh_manual:
-        lines = [f"{it['key']} {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh_manual]
+        lines = [f"{it['key']} ({it['fid']}) {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh_manual]
         msg = (
             "📢 審核頁有 %d 張標了「重繪」的照片（redo.py 不自動生圖；請先全盤檢視該器材整份資料夾與所有留言找出共通問題，且每畫完一張重查一次 photoStatus／photoNotes 確認有無新增備註）：\n"
             % len(fresh_manual)
@@ -946,7 +955,7 @@ def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
         try:
             (send or _send_hub)(msg)
             for it in fresh_manual:
-                keep[it["key"]] = {"sig": sig(it), "at": now}
+                keep[_notify_id(it)] = {"sig": sig(it), "at": now}
                 sent_keys.append(it["key"])
         except Exception as e:
             print(f"通知 agy（手動重繪）失敗（下次再試）：{e}")
@@ -954,7 +963,7 @@ def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
     if fresh_auto:
         eq = (fresh_auto[0].get("aid") or "").split("-")[0]
         remaining = len(auto_all) - len(fresh_auto)
-        lines = [f"{it['key']} {it['title']}：{note_text(it['note'])[:140]}" for it in fresh_auto]
+        lines = [f"{it['key']} ({it['fid']}) {it['title']}：{note_text(it['note'])[:140]}" for it in fresh_auto]
         msg = (
             f"📢【自動體檢重繪排程｜器材 {eq} 本批 {len(fresh_auto)} 張（尚餘 {remaining} 張排隊中）】\n"
             "請先全盤檢視該器材整份資料夾與過往體檢問題，每畫完一張送入 photoCandidate 並重查 photoStatus／photoNotes；"
@@ -964,7 +973,7 @@ def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
         try:
             (send or _send_hub)(msg)
             for it in fresh_auto:
-                keep[it["key"]] = {"sig": sig(it), "at": now}
+                keep[_notify_id(it)] = {"sig": sig(it), "at": now}
                 sent_keys.append(it["key"])
         except Exception as e:
             print(f"通知 agy（自動體檢批次）失敗（下次再試）：{e}")

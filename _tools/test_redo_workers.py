@@ -217,9 +217,13 @@ def test_notify_redo_batches_audit_queue_and_prioritizes_manual():
         assert len(sent) == 2 and "條紋不見了" in sent[1]
 
         # Third tick after p03 moved to candidate (removed from todo): p27 automatically advances!
-        keys3 = redo.notify_redo([p27_a, manual], send=sent.append, batch_limit=2)
-        assert keys3 == ["p27-01_v01"]
-        assert len(sent) == 3 and "器材 p27" in sent[2]
+        p27_dup1 = {"aid": "p27-02", "fid": "fid_d1", "key": "p27-02_v02", "version": 2, "note": "[自動體檢] 問題A", "title": "拖胎"}
+        p27_dup2 = {"aid": "p27-02", "fid": "fid_d2", "key": "p27-02_v02", "version": 2, "note": "[自動體檢] 問題B", "title": "拖胎"}
+        keys3 = redo.notify_redo([p27_a, p27_dup1, p27_dup2, manual], send=sent.append, batch_limit=3)
+        assert keys3 == ["p27-01_v01", "p27-02_v02", "p27-02_v02"]
+        assert len(sent) == 3 and "器材 p27" in sent[2] and "fid_d1" in sent[2] and "fid_d2" in sent[2]
+        # Fourth tick: same duplicate-key p27 items must NOT re-notify!
+        assert redo.notify_redo([p27_a, p27_dup1, p27_dup2, manual], send=sent.append, batch_limit=3) == []
     finally:
         redo.REDO_NOTIFY, redo.ART = old_notify, old_art
 
