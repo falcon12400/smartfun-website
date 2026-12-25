@@ -885,35 +885,93 @@ def run_worker(name, a):
 
 REDO_NOTIFY = ART / "_redo_notified.json"
 REDO_OWNER = "hub:74165077"
+AUDIT_NOTE_PREFIX = "[自動體檢]"
+AUDIT_BATCH_LIMIT = 8
+AUDIT_EQ_ORDER = ["p03", "p27", "p06", "p19", "p22", "p10", "p01", "rock"]
 
 
-def notify_redo(items, send=None, now=None):
-    """標「重生」的照片不自動生圖；有新的（或留言／版本改過的）就傳訊息給 agy 去讀留言精修。
-    去重：同一張＋同一則留言＋同一版本只通知一次（記在 _redo_notified.json）；已不在重生清單的紀錄會清掉。"""
+def _is_audit_item(it):
+    return note_text(it.get("note", "")).startswith(AUDIT_NOTE_PREFIX)
+
+
+def _audit_eq_rank(it):
+    eq = (it.get("aid") or "").split("-")[0]
+    try:
+        return (AUDIT_EQ_ORDER.index(eq), eq, it.get("aid") or "", it.get("key") or "")
+    except ValueError:
+        return (len(AUDIT_EQ_ORDER), eq, it.get("aid") or "", it.get("key") or "")
+
+
+def notify_redo(items, send=None, now=None, batch_limit=AUDIT_BATCH_LIMIT):
+    """標「重生」的照片不自動生圖；改由排程通知 agy 讀留言精修。
+    優先序與分批（使用者 #3446/#5098）：
+    1. 略過已在 _qa_escalated.json 紀錄三次未過（且留言未改）的項目，不卡住後續排隊。
+    2. 使用者手動標的重繪（備註非 [自動體檢] 開頭）一律立刻通知、優先插隊。
+    3. [自動體檢] 排隊項目一次只餵「1 個器材、最多 batch_limit 張」；若上一批自動體檢項目仍在待辦中
+       （已通知但尚未進 photoCandidate 或改為 done／escalated），本輪不重複洗版也不提前餵下一批。
+    """
     now = time.time() if now is None else now
     try:
         seen = json.loads(REDO_NOTIFY.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         seen = {}
-    marked = [it for it in items if it["fid"]]
+    esc = _load_qa_escalated()
+    marked = [
+        it for it in items
+        if it["fid"] and esc.get(it["key"], {}).get("sig") != Breaker.sig(it)
+    ]
     sig = lambda it: f"{it['version']}|{note_text(it['note'])}|{json.dumps(it.get('opts') or {}, sort_keys=True, ensure_ascii=False)}"
-    fresh = [it for it in marked if seen.get(it["key"], {}).get("sig") != sig(it)]
     keep = {it["key"]: seen[it["key"]] for it in marked if it["key"] in seen}
-    if fresh:
-        lines = [f"{it['key']} {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh]
+
+    manual = [it for it in marked if not _is_audit_item(it)]
+    auto_all = [it for it in marked if _is_audit_item(it)]
+
+    fresh_manual = [it for it in manual if seen.get(it["key"], {}).get("sig") != sig(it)]
+    auto_in_flight = [it for it in auto_all if seen.get(it["key"], {}).get("sig") == sig(it)]
+
+    fresh_auto = []
+    if not auto_in_flight and auto_all:
+        ordered = sorted(auto_all, key=_audit_eq_rank)
+        first_eq = (ordered[0].get("aid") or "").split("-")[0]
+        same_eq = [it for it in ordered if (it.get("aid") or "").split("-")[0] == first_eq]
+        fresh_auto = same_eq[:batch_limit]
+
+    sent_keys = []
+    if fresh_manual:
+        lines = [f"{it['key']} {it['title']}：{note_text(it['note']) or '（沒留言）'}" for it in fresh_manual]
         msg = (
             "📢 審核頁有 %d 張標了「重繪」的照片（redo.py 不自動生圖；請先全盤檢視該器材整份資料夾與所有留言找出共通問題，且每畫完一張重查一次 photoStatus／photoNotes 確認有無新增備註）：\n"
-            % len(fresh)
+            % len(fresh_manual)
         ) + "\n".join(lines)
         try:
             (send or _send_hub)(msg)
-            for it in fresh:
+            for it in fresh_manual:
                 keep[it["key"]] = {"sig": sig(it), "at": now}
+                sent_keys.append(it["key"])
         except Exception as e:
-            print(f"通知 agy 失敗（下次再試）：{e}")
+            print(f"通知 agy（手動重繪）失敗（下次再試）：{e}")
+
+    if fresh_auto:
+        eq = (fresh_auto[0].get("aid") or "").split("-")[0]
+        remaining = len(auto_all) - len(fresh_auto)
+        lines = [f"{it['key']} {it['title']}：{note_text(it['note'])[:140]}" for it in fresh_auto]
+        msg = (
+            f"📢【自動體檢重繪排程｜器材 {eq} 本批 {len(fresh_auto)} 張（尚餘 {remaining} 張排隊中）】\n"
+            "請先全盤檢視該器材整份資料夾與過往體檢問題，每畫完一張送入 photoCandidate 並重查 photoStatus／photoNotes；"
+            "本批全部進候選（或三次未過紀錄）後，排程將自動餵下一批：\n"
+            + "\n".join(lines)
+        )
+        try:
+            (send or _send_hub)(msg)
+            for it in fresh_auto:
+                keep[it["key"]] = {"sig": sig(it), "at": now}
+                sent_keys.append(it["key"])
+        except Exception as e:
+            print(f"通知 agy（自動體檢批次）失敗（下次再試）：{e}")
+
     if keep != seen:
         REDO_NOTIFY.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
-    return [it["key"] for it in fresh]
+    return sent_keys
 
 
 def _send_hub(message):

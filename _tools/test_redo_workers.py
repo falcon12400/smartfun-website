@@ -194,6 +194,36 @@ def test_redo_marked_not_drawn_but_notified_once():
     assert len(sent) == 2 and "鎚桿" in sent[0]
 
 
+def test_notify_redo_batches_audit_queue_and_prioritizes_manual():
+    sent = []
+    old_notify, old_art = redo.REDO_NOTIFY, redo.ART
+    tmp = Path(tempfile.mkdtemp())
+    redo.REDO_NOTIFY = tmp / "n.json"
+    redo.ART = tmp
+    try:
+        p03_a = {"aid": "p03-02", "fid": "x_a", "key": "p03-02_v00_a", "version": 0, "note": "[自動體檢] 第1關未過", "title": "步道"}
+        p03_b = {"aid": "p03-13", "fid": "fid_b", "key": "p03-13_v02", "version": 2, "note": "[自動體檢] 第1關未過", "title": "踏步"}
+        p27_a = {"aid": "p27-01", "fid": "fid_c", "key": "p27-01_v01", "version": 1, "note": "[自動體檢] 彈力繩太細", "title": "彈力繩"}
+        manual = {"aid": "rock-04", "fid": "fid_m", "key": "rock-04_v03", "version": 3, "note": "條紋不見了", "title": "彩虹梯"}
+
+        # First tick: only p03 (highest priority eq) is fed, NOT p27
+        keys1 = redo.notify_redo([p27_a, p03_b, p03_a], send=sent.append, batch_limit=2)
+        assert keys1 == ["p03-02_v00_a", "p03-13_v02"]
+        assert len(sent) == 1 and "器材 p03" in sent[0] and "尚餘 1 張" in sent[0]
+
+        # Second tick while p03 is still in-flight: manual redo cuts in immediately, p27 still waits
+        keys2 = redo.notify_redo([p27_a, p03_b, p03_a, manual], send=sent.append, batch_limit=2)
+        assert keys2 == ["rock-04_v03"]
+        assert len(sent) == 2 and "條紋不見了" in sent[1]
+
+        # Third tick after p03 moved to candidate (removed from todo): p27 automatically advances!
+        keys3 = redo.notify_redo([p27_a, manual], send=sent.append, batch_limit=2)
+        assert keys3 == ["p27-01_v01"]
+        assert len(sent) == 3 and "器材 p27" in sent[2]
+    finally:
+        redo.REDO_NOTIFY, redo.ART = old_notify, old_art
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     for name, fn in list(globals().items()):
