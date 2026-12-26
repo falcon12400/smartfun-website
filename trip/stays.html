@@ -32,10 +32,11 @@ select{width:100%;padding:12px;border:1.5px solid #9cc8e6;border-radius:12px;bac
 .gallery{position:relative;border-radius:18px;overflow:hidden;background:#d9e8f2;aspect-ratio:4/3}
 .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
-.track figure{flex:0 0 100%;scroll-snap-align:start;position:relative;height:100%}
+.track figure{flex:0 0 100%;scroll-snap-align:start;position:relative;height:100%;cursor:zoom-in}
 .track img{width:100%;height:100%;object-fit:cover;display:block}
-.track figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.68))}
-.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.88);font-size:20px;color:#345;cursor:pointer}
+.track figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 86px 8px 12px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.zoom-pill{position:absolute;right:8px;bottom:8px;z-index:2;border:0;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700;background:rgba(16,32,44,.82);color:#fff;cursor:pointer}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.88);font-size:20px;color:#345;cursor:pointer;z-index:2}
 .arrow.l{left:8px}.arrow.r{right:8px}
 .dots{display:flex;justify-content:center;gap:7px;margin:8px 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:#c6d5df}
@@ -51,7 +52,7 @@ h2{font-size:20px;margin:3px 0 6px}
 .links a{color:var(--blue);font-weight:700;text-decoration:none}
 .mapbox{margin-top:10px;border-top:1px solid #e6eff5;padding-top:10px}
 .mapbox summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--blue)}
-.mapbox img{width:100%;border-radius:12px;margin-top:8px;display:block;border:1px solid #d9e8f2}
+.mapbox img{width:100%;border-radius:12px;margin-top:8px;display:block;border:1px solid #d9e8f2;cursor:zoom-in}
 .mapbox small{display:block;color:var(--soft);font-size:12px;margin-top:4px}
 .stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
 .stars button{background:none;border:0;font-size:38px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
@@ -61,6 +62,27 @@ h2{font-size:20px;margin:3px 0 6px}
 .res small{display:block;color:var(--soft);font-size:12px}
 .res b{white-space:nowrap;color:var(--blue)}
 #note{font-size:13px;text-align:center;color:#a33;margin-top:10px}
+
+/* 全螢幕燈箱（支援單張大圖與小圖排列切換） */
+.lb{position:fixed;inset:0;z-index:99;background:rgba(10,16,24,.94);color:#fff;display:flex;flex-direction:column}
+.lb-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.lb-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-modes{display:flex;gap:6px;flex:none}
+.lb-btn{border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer}
+.lb-btn.on{background:var(--blue);border-color:var(--blue)}
+.lb-body{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lb-single{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:12px}
+.lb-single img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:24px;cursor:pointer}
+.lb-nav.l{left:10px}.lb-nav.r{right:10px}
+.lb-grid{width:100%;height:100%;overflow-y:auto;padding:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-content:start}
+@media(min-width:600px){.lb-grid{grid-template-columns:repeat(3,1fr)}}
+.lb-grid button{border:2px solid transparent;border-radius:12px;overflow:hidden;background:#1a2634;padding:0;cursor:pointer;aspect-ratio:4/3;position:relative}
+.lb-grid button.on{border-color:var(--blue)}
+.lb-grid img{width:100%;height:100%;object-fit:cover;display:block}
+.lb-grid span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
+.lb-foot{padding:10px 14px 14px;text-align:center;font-size:13px;color:#cfe3f2;border-top:1px solid rgba(255,255,255,.12)}
+.lb-foot a{color:#7cc8ff;font-weight:700;text-decoration:none;margin-left:10px}
 </style>
 </head>
 <body>
@@ -73,7 +95,7 @@ h2{font-size:20px;margin:3px 0 6px}
   <section id="home">
     <div class="hero">
       <h1>看海旅行 住宿投票</h1>
-      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>含即時參考價、房況、免費取消與相對位置地圖</p>
+      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>點照片可開燈箱放大／切換小圖排列</p>
     </div>
     <div class="card">
       <label for="who">請選擇你的角色</label>
@@ -92,6 +114,7 @@ h2{font-size:20px;margin:3px 0 6px}
       <div class="track" id="track"></div>
       <button class="arrow l" id="pl" type="button" aria-label="上一張">‹</button>
       <button class="arrow r" id="pr" type="button" aria-label="下一張">›</button>
+      <button class="zoom-pill" id="openLb" type="button">🔍 燈箱／小圖</button>
     </div>
     <div class="dots" id="dots"></div>
     <div class="card">
@@ -103,7 +126,7 @@ h2{font-size:20px;margin:3px 0 6px}
       <div class="links" id="links"></div>
       <details class="mapbox" id="mapbox">
         <summary>🗺️ 查看這區 6 間住宿相對位置地圖截圖</summary>
-        <a id="mapLink" target="_blank" rel="noopener"><img id="mapImg" alt="區域住宿位置地圖" loading="lazy"></a>
+        <img id="mapImg" alt="區域住宿位置地圖" loading="lazy">
         <small id="mapLabel"></small>
       </details>
       <div class="stars" id="stars"></div>
@@ -119,7 +142,31 @@ h2{font-size:20px;margin:3px 0 6px}
   <p id="note"></p>
 </main>
 
-<script src="stays-data.js?v=1"></script>
+<!-- 全螢幕燈箱 -->
+<div class="lb hidden" id="lb" role="dialog" aria-modal="true" aria-label="照片燈箱">
+  <div class="lb-bar">
+    <div class="lb-title" id="lbTitle"></div>
+    <div class="lb-modes">
+      <button class="lb-btn on" id="lbModeSingle" type="button">🖼️ 單張</button>
+      <button class="lb-btn" id="lbModeGrid" type="button">⊞ 小圖</button>
+      <button class="lb-btn" id="lbClose" type="button" aria-label="關閉">✕</button>
+    </div>
+  </div>
+  <div class="lb-body" id="lbBody">
+    <div class="lb-single" id="lbSingle">
+      <img id="lbImg" alt="" referrerpolicy="no-referrer">
+      <button class="lb-nav l" id="lbPrev" type="button" aria-label="上一張">‹</button>
+      <button class="lb-nav r" id="lbNext" type="button" aria-label="下一張">›</button>
+    </div>
+    <div class="lb-grid hidden" id="lbGrid"></div>
+  </div>
+  <div class="lb-foot">
+    <span id="lbCap"></span>
+    <a id="lbMore" target="_blank" rel="noopener">📸 去 Google 地圖看更多實拍</a>
+  </div>
+</div>
+
+<script src="stays-data.js?v=2"></script>
 <script src="../assets/firebase-config.js"></script>
 <script>
 // 獨立於景點投票的 Firebase 節點：smartfunTrip/stayVotes/{名字}/h{住宿id} = 1~5
@@ -168,6 +215,65 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let me = '', i = 0, votes = {}, last = 'home';
 
+// ===== 燈箱狀態 =====
+let lbItems = [], lbIdx = 0, lbMode = 'single', lbTouchX = 0;
+function openLightbox(items, startIdx, title, moreUrl, mode = 'single') {
+  lbItems = items; lbIdx = startIdx; lbMode = mode;
+  $('lbTitle').textContent = title;
+  $('lbMore').href = moreUrl || MY_MAPS_URL;
+  $('lbMore').classList.toggle('hidden', !moreUrl);
+  $('lb').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  renderLightbox();
+}
+function closeLightbox() {
+  $('lb').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+function renderLightbox() {
+  const isGrid = lbMode === 'grid';
+  $('lbModeSingle').classList.toggle('on', !isGrid);
+  $('lbModeGrid').classList.toggle('on', isGrid);
+  $('lbSingle').classList.toggle('hidden', isGrid);
+  $('lbGrid').classList.toggle('hidden', !isGrid);
+  const cur = lbItems[lbIdx] || lbItems[0];
+  if (!isGrid && cur) {
+    $('lbImg').src = cur.u;
+    $('lbImg').alt = cur.t || '';
+    $('lbPrev').classList.toggle('hidden', lbItems.length < 2);
+    $('lbNext').classList.toggle('hidden', lbItems.length < 2);
+    $('lbCap').textContent = `${lbIdx + 1} / ${lbItems.length}　${cur.t || ''}${cur.c ? '（' + cur.c + '）' : ''}`;
+  } else {
+    $('lbCap').textContent = `共 ${lbItems.length} 張（點小圖放大）`;
+    $('lbGrid').replaceChildren(...lbItems.map((p, k) => {
+      const b = el('button', { type: 'button', className: k === lbIdx ? 'on' : '' },
+        el('img', { src: p.u, alt: p.t || '', loading: 'lazy', referrerPolicy: 'no-referrer' }),
+        el('span', { textContent: String(k + 1) })
+      );
+      b.onclick = () => { lbIdx = k; lbMode = 'single'; renderLightbox(); };
+      return b;
+    }));
+  }
+}
+$('lbModeSingle').onclick = () => { lbMode = 'single'; renderLightbox(); };
+$('lbModeGrid').onclick = () => { lbMode = 'grid'; renderLightbox(); };
+$('lbClose').onclick = closeLightbox;
+$('lbPrev').onclick = () => { lbIdx = (lbIdx - 1 + lbItems.length) % lbItems.length; renderLightbox(); };
+$('lbNext').onclick = () => { lbIdx = (lbIdx + 1) % lbItems.length; renderLightbox(); };
+$('lbSingle').addEventListener('touchstart', e => { lbTouchX = e.touches[0].clientX; }, { passive: true });
+$('lbSingle').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - lbTouchX;
+  if (Math.abs(dx) > 40 && lbItems.length > 1) { lbIdx = (lbIdx + (dx < 0 ? 1 : -1) + lbItems.length) % lbItems.length; renderLightbox(); }
+});
+document.addEventListener('keydown', e => {
+  if ($('lb').classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (lbMode === 'single' && lbItems.length > 1) {
+    if (e.key === 'ArrowLeft') { lbIdx = (lbIdx - 1 + lbItems.length) % lbItems.length; renderLightbox(); }
+    if (e.key === 'ArrowRight') { lbIdx = (lbIdx + 1) % lbItems.length; renderLightbox(); }
+  }
+});
+
 $('mymapsBtn').href = MY_MAPS_URL;
 PEOPLE.forEach(p => $('who').append(el('option', { value: p, textContent: p })));
 $('who').onchange = e => $('start').disabled = !e.target.value;
@@ -195,6 +301,7 @@ $('start').onclick = () => {
 
 function render() {
   const s = STAYS[i];
+  const gmapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.q);
   $('region').textContent = s.region;
   $('name').textContent = s.name;
   $('score').textContent = s.score;
@@ -207,21 +314,27 @@ function render() {
   $('why').textContent = s.why;
   $('links').replaceChildren(
     el('a', { href: s.booking, target: '_blank', rel: 'noopener', textContent: '🔗 Booking 查即時房況' }),
-    el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.q), target: '_blank', rel: 'noopener', textContent: '📍 Google 地圖' }),
+    el('a', { href: gmapsUrl, target: '_blank', rel: 'noopener', textContent: '📸 Google 地圖看更多照片' }),
     el('a', { href: MY_MAPS_URL, target: '_blank', rel: 'noopener', textContent: '🗺️ 我的地圖' })
   );
   const mp = STAY_MAPS[s.region];
   if (mp) {
     $('mapImg').src = mp.img;
-    $('mapLink').href = MY_MAPS_URL;
-    $('mapLabel').textContent = mp.label + '（點圖開啟互動地圖）';
+    $('mapImg').onclick = () => openLightbox([{ u: mp.img, t: mp.label, c: 'Google 我的地圖截圖' }], 0, s.region + ' 地圖', MY_MAPS_URL, 'single');
+    $('mapLabel').textContent = mp.label + '（點圖放大查看）';
   }
   const t = $('track');
-  t.replaceChildren(...s.photos.map((p, k) => el('figure', {},
-    el('img', { src: p.u, alt: p.t || s.name, loading: k < 2 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' }),
-    el('figcaption', {}, (p.t ? p.t + '　' : '') + '來源：' + p.c)
-  )));
+  t.replaceChildren(...s.photos.map((p, k) => {
+    const fig = el('figure', {},
+      el('img', { src: p.u, alt: p.t || s.name, loading: k < 2 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' }),
+      el('figcaption', {}, (p.t ? p.t + '　' : '') + '來源：' + p.c)
+    );
+    fig.onclick = () => openLightbox(s.photos, k, s.name, gmapsUrl, 'single');
+    return fig;
+  }));
   t.scrollLeft = 0;
+  $('openLb').textContent = s.photos.length > 1 ? `🔍 全部 ${s.photos.length} 張` : '🔍 放大查看';
+  $('openLb').onclick = () => openLightbox(s.photos, at(), s.name, gmapsUrl, s.photos.length > 1 ? 'grid' : 'single');
   $('dots').replaceChildren(...s.photos.map((_, k) => el('i', { className: k ? '' : 'on' })));
   $('pl').classList.toggle('hidden', s.photos.length < 2);
   $('pr').classList.toggle('hidden', s.photos.length < 2);
@@ -267,11 +380,13 @@ function result() {
   const boxes = [...new Set(STAYS.map(s => s.region))].map(r => {
     const list = STAYS.filter(s => s.region === r).sort((a, b) => score(b) - score(a));
     const mp = STAY_MAPS[r];
+    const mapImgEl = mp ? el('img', { src: mp.img, alt: mp.label, loading: 'lazy' }) : null;
+    if (mapImgEl) mapImgEl.onclick = () => openLightbox([{ u: mp.img, t: mp.label, c: 'Google 我的地圖截圖' }], 0, r + ' 地圖', MY_MAPS_URL, 'single');
     return el('div', { className: 'card res' },
       el('h3', { textContent: r }),
       mp ? el('details', { className: 'mapbox' },
-        el('summary', { textContent: '🗺️ 看這區相對位置地圖截圖' }),
-        el('a', { href: MY_MAPS_URL, target: '_blank', rel: 'noopener' }, el('img', { src: mp.img, alt: mp.label, loading: 'lazy' }))
+        el('summary', { textContent: '🗺️ 看這區相對位置地圖截圖（點圖放大）' }),
+        mapImgEl
       ) : '',
       el('ul', {}, ...list.map(s => el('li', {},
         el('span', {}, s.name + '（' + s.price.split('／')[0] + '）',
