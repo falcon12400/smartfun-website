@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>看海旅行 住宿投票</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
-:root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
+:root{--blue:#2492d1;--red:#e04836;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(#fdfeff,var(--bg));min-height:100vh;min-height:100dvh}
 main{max-width:480px;margin:0 auto;padding:14px 16px 32px}
@@ -50,10 +51,19 @@ h2{font-size:20px;margin:3px 0 6px}
 .why{font-size:14px;color:var(--soft);line-height:1.6;margin-top:8px}
 .links{margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:14px}
 .links a{color:var(--blue);font-weight:700;text-decoration:none}
-.mapbox{margin-top:10px;border-top:1px solid #e6eff5;padding-top:10px}
-.mapbox summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--blue)}
-.mapbox img{width:100%;border-radius:12px;margin-top:8px;display:block;border:1px solid #d9e8f2;cursor:zoom-in}
-.mapbox small{display:block;color:var(--soft);font-size:12px;margin-top:4px}
+
+/* 互動相對位置地圖（只顯示當晚 6 間住宿＋地標，紅標＝目前這間） */
+.mapbox{margin-top:12px;border-top:1px solid #e6eff5;padding-top:10px}
+.maphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
+.maphead b{color:var(--blue)}
+.maphead span{color:var(--soft);font-size:12px}
+.lmap{width:100%;height:270px;border-radius:14px;border:1px solid #cfe2ef;z-index:1}
+.pin-stay{background:#2492d1;color:#fff;border:2px solid #fff;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);transform:translate(-50%,-50%)}
+.pin-stay.cur{background:#e04836;font-size:13px;padding:3px 10px;box-shadow:0 3px 10px rgba(224,72,54,.55);z-index:900!important}
+.pin-lm{background:#f5a623;color:#1d1600;border:2px solid #fff;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:translate(-50%,-50%)}
+.leaflet-div-icon{background:none;border:0}
+.pop-jump{margin-top:6px;padding:4px 10px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+
 .stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
 .stars button{background:none;border:0;font-size:38px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
 .hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
@@ -64,7 +74,7 @@ h2{font-size:20px;margin:3px 0 6px}
 #note{font-size:13px;text-align:center;color:#a33;margin-top:10px}
 
 /* 全螢幕燈箱（支援單張大圖與小圖排列切換） */
-.lb{position:fixed;inset:0;z-index:99;background:rgba(10,16,24,.94);color:#fff;display:flex;flex-direction:column}
+.lb{position:fixed;inset:0;z-index:999;background:rgba(10,16,24,.94);color:#fff;display:flex;flex-direction:column}
 .lb-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
 .lb-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lb-modes{display:flex;gap:6px;flex:none}
@@ -95,7 +105,7 @@ h2{font-size:20px;margin:3px 0 6px}
   <section id="home">
     <div class="hero">
       <h1>看海旅行 住宿投票</h1>
-      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>點照片可開燈箱放大／切換小圖排列</p>
+      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>含實景燈箱＋6 間住宿標名互動地圖</p>
     </div>
     <div class="card">
       <label for="who">請選擇你的角色</label>
@@ -103,7 +113,7 @@ h2{font-size:20px;margin:3px 0 6px}
     </div>
     <div class="row"><button class="btn" id="start" disabled>開始幫住宿打星</button></div>
     <div class="row"><button class="btn ghost" data-go="result">看大家的住宿評分</button></div>
-    <div class="row"><a class="btn ghost" id="mymapsBtn" target="_blank" rel="noopener">🗺️ 開啟 Google 我的地圖（18 間總覽）</a></div>
+    <div class="row"><a class="btn ghost" id="mymapsBtn" target="_blank" rel="noopener">🗺️ 開啟 Google 我的地圖（總覽）</a></div>
   </section>
 
   <section id="vote" class="hidden">
@@ -124,11 +134,10 @@ h2{font-size:20px;margin:3px 0 6px}
       <ul class="meta" id="meta"></ul>
       <p class="why" id="why"></p>
       <div class="links" id="links"></div>
-      <details class="mapbox" id="mapbox">
-        <summary>🗺️ 查看這區 6 間住宿相對位置地圖截圖</summary>
-        <img id="mapImg" alt="區域住宿位置地圖" loading="lazy">
-        <small id="mapLabel"></small>
-      </details>
+      <div class="mapbox">
+        <div class="maphead"><b>🗺️ 這區 6 間住宿相對位置</b><span>🔴 目前這間｜🔵 其他候選｜⭐ 地標</span></div>
+        <div class="lmap" id="stayMap"></div>
+      </div>
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
     </div>
@@ -166,10 +175,10 @@ h2{font-size:20px;margin:3px 0 6px}
   </div>
 </div>
 
-<script src="stays-data.js?v=3"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="stays-data.js?v=4"></script>
 <script src="../assets/firebase-config.js"></script>
 <script>
-// 獨立於景點投票的 Firebase 節點：smartfunTrip/stayVotes/{名字}/h{住宿id} = 1~5
 const StayStore = (() => {
   const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, '') + '/smartfunTrip/stayVotes';
   let votes = {}, onData = () => {}, onError = () => {}, writing = Promise.resolve();
@@ -214,6 +223,61 @@ const PEOPLE = ['修儀','小南','士誠','榮馨'];
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 let me = '', i = 0, votes = {}, last = 'home';
+
+// ===== 互動地圖（Leaflet + OSM）=====
+let mapInst = null, mapLayer = null;
+function renderStayMap(curStay) {
+  if (typeof L === 'undefined') return;
+  if (!mapInst) {
+    mapInst = L.map('stayMap', { scrollWheelZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(mapInst);
+    mapLayer = L.layerGroup().addTo(mapInst);
+  }
+  mapLayer.clearLayers();
+  const sameRegion = STAYS.filter(s => s.region === curStay.region && s.lat && s.lng);
+  const landmarks = (STAY_LANDMARKS[curStay.region] || []);
+  const pts = [];
+
+  // 地標（黃標）
+  landmarks.forEach(lm => {
+    pts.push([lm.lat, lm.lng]);
+    const icon = L.divIcon({ html: `<div class="pin-lm">${lm.name}</div>`, iconSize: null });
+    L.marker([lm.lat, lm.lng], { icon, zIndexOffset: 200 }).addTo(mapLayer);
+  });
+
+  // 6 間住宿（藍標／目前這間紅標，微調重疊標籤如尹媽媽與雲海軒）
+  sameRegion.forEach((s, idx) => {
+    const isCur = s.id === curStay.id;
+    let lat = s.lat, lng = s.lng;
+    // 尹媽媽與雲海軒在隔壁，把其中一個標籤微移方便同時看清
+    if (s.id === 'y3') { lat -= 0.0022; }
+    pts.push([lat, lng]);
+    const icon = L.divIcon({
+      html: `<div class="pin-stay${isCur ? ' cur' : ''}">${idx + 1} ${s.short}</div>`,
+      iconSize: null
+    });
+    const m = L.marker([lat, lng], { icon, zIndexOffset: isCur ? 1000 : 400 + idx }).addTo(mapLayer);
+    const globalIdx = STAYS.findIndex(x => x.id === s.id);
+    const popDiv = document.createElement('div');
+    popDiv.innerHTML = `<b>${s.name}</b><br>${s.price.split('／')[0]}｜${s.score}`;
+    if (!isCur) {
+      const btn = document.createElement('button');
+      btn.className = 'pop-jump';
+      btn.textContent = '跳到這間評分';
+      btn.onclick = () => { i = globalIdx; render(); };
+      popDiv.append(document.createElement('br'), btn);
+    }
+    m.bindPopup(popDiv);
+  });
+
+  setTimeout(() => {
+    mapInst.invalidateSize();
+    if (pts.length) mapInst.fitBounds(pts, { padding: [36, 36], maxZoom: 16 });
+  }, 60);
+}
 
 // ===== 燈箱狀態 =====
 let lbItems = [], lbIdx = 0, lbMode = 'single', lbTouchX = 0;
@@ -317,12 +381,6 @@ function render() {
     el('a', { href: gmapsUrl, target: '_blank', rel: 'noopener', textContent: '📸 Google 地圖看更多照片' }),
     el('a', { href: MY_MAPS_URL, target: '_blank', rel: 'noopener', textContent: '🗺️ 我的地圖' })
   );
-  const mp = STAY_MAPS[s.region];
-  if (mp) {
-    $('mapImg').src = mp.img;
-    $('mapImg').onclick = () => openLightbox([{ u: mp.img, t: mp.label, c: 'Google 我的地圖截圖' }], 0, s.region + ' 地圖', MY_MAPS_URL, 'single');
-    $('mapLabel').textContent = mp.label + '（點圖放大查看）';
-  }
   const t = $('track');
   t.replaceChildren(...s.photos.map((p, k) => {
     const fig = el('figure', {},
@@ -341,6 +399,7 @@ function render() {
   $('prev').disabled = i === 0;
   $('next').textContent = i === STAYS.length - 1 ? '完成，看結果' : '下一間';
   paint();
+  renderStayMap(s);
 }
 
 function paint() {
@@ -379,15 +438,8 @@ function result() {
   };
   const boxes = [...new Set(STAYS.map(s => s.region))].map(r => {
     const list = STAYS.filter(s => s.region === r).sort((a, b) => score(b) - score(a));
-    const mp = STAY_MAPS[r];
-    const mapImgEl = mp ? el('img', { src: mp.img, alt: mp.label, loading: 'lazy' }) : null;
-    if (mapImgEl) mapImgEl.onclick = () => openLightbox([{ u: mp.img, t: mp.label, c: 'Google 我的地圖截圖' }], 0, r + ' 地圖', MY_MAPS_URL, 'single');
     return el('div', { className: 'card res' },
       el('h3', { textContent: r }),
-      mp ? el('details', { className: 'mapbox' },
-        el('summary', { textContent: '🗺️ 看這區相對位置地圖截圖（點圖放大）' }),
-        mapImgEl
-      ) : '',
       el('ul', {}, ...list.map(s => el('li', {},
         el('span', {}, s.name + '（' + s.price.split('／')[0] + '）',
           el('small', { textContent: PEOPLE.map(p => p + ' ' + ((votes[p] || {})[s.id] || '－')).join('　') })
