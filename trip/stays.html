@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>看海旅行 住宿投票</title>
+<style>
+:root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(#fdfeff,var(--bg));min-height:100vh;min-height:100dvh}
+main{max-width:480px;margin:0 auto;padding:14px 16px 32px}
+button,select{font:inherit}
+.hidden{display:none!important}
+.topbar{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}
+.topbar a{color:var(--blue);text-decoration:none;font-weight:700}
+.hero{text-align:center;padding:18px 0 12px}
+.hero h1{font-size:28px;margin-bottom:6px}
+.hero p{color:var(--soft);font-size:14px;line-height:1.5}
+.card{background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(20,90,140,.1);padding:16px;margin-bottom:12px}
+label{display:block;font-weight:700;margin-bottom:8px}
+select{width:100%;padding:12px;border:1.5px solid #9cc8e6;border-radius:12px;background:#f3f9fd;font-size:16px}
+.btn{width:100%;padding:13px;border-radius:14px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;text-decoration:none;display:block}
+.btn.ghost{background:#fff;color:var(--blue)}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:10px;margin-top:12px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);margin-bottom:8px}
+.link{background:none;border:0;color:var(--blue);padding:6px 0;cursor:pointer;font-weight:700}
+.bar{height:7px;background:#d9e8f2;border-radius:9px;overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;background:var(--blue)}
+#jump{margin-bottom:10px;font-size:15px;padding:10px}
+.gallery{position:relative;border-radius:18px;overflow:hidden;background:#d9e8f2;aspect-ratio:4/3}
+.track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.track figure{flex:0 0 100%;scroll-snap-align:start;position:relative;height:100%}
+.track img{width:100%;height:100%;object-fit:cover;display:block}
+.track figcaption{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.68))}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.88);font-size:20px;color:#345;cursor:pointer}
+.arrow.l{left:8px}.arrow.r{right:8px}
+.dots{display:flex;justify-content:center;gap:7px;margin:8px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:#c6d5df}
+.dots i.on{background:var(--blue)}
+.region{font-size:13px;color:var(--blue);font-weight:700}
+h2{font-size:20px;margin:3px 0 6px}
+.score{font-size:13px;color:#1a6d9e;font-weight:700;margin-bottom:8px}
+.meta{list-style:none;font-size:14px;line-height:1.6;margin:8px 0}
+.meta li{padding:5px 0;border-top:1px solid #eef4f8}
+.meta b{color:var(--ink)}
+.why{font-size:14px;color:var(--soft);line-height:1.6;margin-top:8px}
+.links{margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:14px}
+.links a{color:var(--blue);font-weight:700;text-decoration:none}
+.mapbox{margin-top:10px;border-top:1px solid #e6eff5;padding-top:10px}
+.mapbox summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--blue)}
+.mapbox img{width:100%;border-radius:12px;margin-top:8px;display:block;border:1px solid #d9e8f2}
+.mapbox small{display:block;color:var(--soft);font-size:12px;margin-top:4px}
+.stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
+.stars button{background:none;border:0;font-size:38px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
+.hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
+.res h3{font-size:17px;margin-bottom:8px}
+.res li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #e6eff5}
+.res small{display:block;color:var(--soft);font-size:12px}
+.res b{white-space:nowrap;color:var(--blue)}
+#note{font-size:13px;text-align:center;color:#a33;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <a href="index.html">‹ 景點投票</a>
+    <a href="days.html">每日行程 ›</a>
+  </div>
+
+  <section id="home">
+    <div class="hero">
+      <h1>看海旅行 住宿投票</h1>
+      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>含即時參考價、房況、免費取消與相對位置地圖</p>
+    </div>
+    <div class="card">
+      <label for="who">請選擇你的角色</label>
+      <select id="who"><option value="">請選擇你的角色</option></select>
+    </div>
+    <div class="row"><button class="btn" id="start" disabled>開始幫住宿打星</button></div>
+    <div class="row"><button class="btn ghost" data-go="result">看大家的住宿評分</button></div>
+    <div class="row"><a class="btn ghost" id="mymapsBtn" target="_blank" rel="noopener">🗺️ 開啟 Google 我的地圖（18 間總覽）</a></div>
+  </section>
+
+  <section id="vote" class="hidden">
+    <div class="top"><button class="link" data-go="home">‹ 換角色</button><span id="count"></span><button class="link" data-go="result">看結果</button></div>
+    <div class="bar"><i id="prog"></i></div>
+    <select id="jump" aria-label="跳到住宿"></select>
+    <div class="gallery">
+      <div class="track" id="track"></div>
+      <button class="arrow l" id="pl" type="button" aria-label="上一張">‹</button>
+      <button class="arrow r" id="pr" type="button" aria-label="下一張">›</button>
+    </div>
+    <div class="dots" id="dots"></div>
+    <div class="card">
+      <div class="region" id="region"></div>
+      <h2 id="name"></h2>
+      <div class="score" id="score"></div>
+      <ul class="meta" id="meta"></ul>
+      <p class="why" id="why"></p>
+      <div class="links" id="links"></div>
+      <details class="mapbox" id="mapbox">
+        <summary>🗺️ 查看這區 6 間住宿相對位置地圖截圖</summary>
+        <a id="mapLink" target="_blank" rel="noopener"><img id="mapImg" alt="區域住宿位置地圖" loading="lazy"></a>
+        <small id="mapLabel"></small>
+      </details>
+      <div class="stars" id="stars"></div>
+      <p class="hint" id="hint"></p>
+    </div>
+    <div class="row"><button class="btn ghost" id="prev">上一間</button><button class="btn" id="next">下一間</button></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="top"><button class="link" id="back">‹ 回去</button><span>大家的住宿評分</span><span></span></div>
+    <div id="table"></div>
+  </section>
+  <p id="note"></p>
+</main>
+
+<script src="stays-data.js?v=1"></script>
+<script src="../assets/firebase-config.js"></script>
+<script>
+// 獨立於景點投票的 Firebase 節點：smartfunTrip/stayVotes/{名字}/h{住宿id} = 1~5
+const StayStore = (() => {
+  const base = window.SMARTFUN_FIREBASE_CONFIG.databaseURL.replace(/\/$/, '') + '/smartfunTrip/stayVotes';
+  let votes = {}, onData = () => {}, onError = () => {}, writing = Promise.resolve();
+  const pending = new Map();
+  const emit = () => {
+    pending.forEach(({ person, stayId, stars }) => { (votes[person] = votes[person] || {})[stayId] = stars; });
+    onData(votes);
+  };
+  async function refresh() {
+    try {
+      const r = await fetch(base + '.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const data = (await r.json()) || {};
+      votes = {};
+      for (const [person, items] of Object.entries(data))
+        votes[person] = Object.fromEntries(Object.entries(items).map(([k, v]) => [k.slice(1), v]));
+      emit();
+    } catch (e) { onError(e); }
+  }
+  return {
+    watch(cb, err) {
+      onData = cb; onError = err || onError;
+      refresh();
+      setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    },
+    save(person, stayId, stars) {
+      const key = person + '/' + stayId, item = { person, stayId, stars };
+      pending.set(key, item); emit();
+      const run = async () => {
+        const r = await fetch(`${base}/${encodeURIComponent(person)}/h${stayId}.json`, { method: 'PUT', body: JSON.stringify(stars) });
+        if (!r.ok) throw new Error(r.status);
+      };
+      const done = writing.then(run, run).then(() => { if (pending.get(key) === item) pending.delete(key); });
+      writing = done;
+      return done;
+    }
+  };
+})();
+
+const PEOPLE = ['修儀','小南','士誠','榮馨'];
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let me = '', i = 0, votes = {}, last = 'home';
+
+$('mymapsBtn').href = MY_MAPS_URL;
+PEOPLE.forEach(p => $('who').append(el('option', { value: p, textContent: p })));
+$('who').onchange = e => $('start').disabled = !e.target.value;
+[...new Set(STAYS.map(s => s.region))].forEach(r => {
+  const g = el('optgroup', { label: r });
+  STAYS.forEach((s, k) => { if (s.region === r) g.append(el('option', { value: k })); });
+  $('jump').append(g);
+});
+
+const mine = () => votes[me] || {};
+function show(view) {
+  if (view === 'result') { last = me && !$('vote').classList.contains('hidden') ? 'vote' : 'home'; result(); }
+  ['home', 'vote', 'result'].forEach(v => $(v).classList.toggle('hidden', v !== view));
+  scrollTo(0, 0);
+}
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+$('back').onclick = () => show(last);
+$('start').onclick = () => {
+  me = $('who').value;
+  const k = STAYS.findIndex(s => !mine()[s.id]);
+  i = k < 0 ? 0 : k;
+  show('vote');
+  render();
+};
+
+function render() {
+  const s = STAYS[i];
+  $('region').textContent = s.region;
+  $('name').textContent = s.name;
+  $('score').textContent = s.score;
+  $('meta').replaceChildren(
+    el('li', {}, el('b', { textContent: '💰 價格：' }), s.price),
+    el('li', {}, el('b', { textContent: '🛏️ 房況：' }), s.room),
+    el('li', {}, el('b', { textContent: '🔄 取消：' }), s.cancel),
+    el('li', {}, el('b', { textContent: '📍 位置：' }), s.loc)
+  );
+  $('why').textContent = s.why;
+  $('links').replaceChildren(
+    el('a', { href: s.booking, target: '_blank', rel: 'noopener', textContent: '🔗 Booking 查即時房況' }),
+    el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.q), target: '_blank', rel: 'noopener', textContent: '📍 Google 地圖' }),
+    el('a', { href: MY_MAPS_URL, target: '_blank', rel: 'noopener', textContent: '🗺️ 我的地圖' })
+  );
+  const mp = STAY_MAPS[s.region];
+  if (mp) {
+    $('mapImg').src = mp.img;
+    $('mapLink').href = MY_MAPS_URL;
+    $('mapLabel').textContent = mp.label + '（點圖開啟互動地圖）';
+  }
+  const t = $('track');
+  t.replaceChildren(...s.photos.map((p, k) => el('figure', {},
+    el('img', { src: p.u, alt: p.t || s.name, loading: k < 2 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' }),
+    el('figcaption', {}, (p.t ? p.t + '　' : '') + '來源：' + p.c)
+  )));
+  t.scrollLeft = 0;
+  $('dots').replaceChildren(...s.photos.map((_, k) => el('i', { className: k ? '' : 'on' })));
+  $('pl').classList.toggle('hidden', s.photos.length < 2);
+  $('pr').classList.toggle('hidden', s.photos.length < 2);
+  $('prev').disabled = i === 0;
+  $('next').textContent = i === STAYS.length - 1 ? '完成，看結果' : '下一間';
+  paint();
+}
+
+function paint() {
+  const s = STAYS[i], v = mine()[s.id] || 0, done = STAYS.filter(x => mine()[x.id]).length;
+  $('stars').replaceChildren(...[1,2,3,4,5].map(n => el('button', {
+    type: 'button', textContent: n <= v ? '★' : '☆', ariaLabel: n + ' 顆星',
+    onclick: () => {
+      (votes[me] = votes[me] || {})[s.id] = n;
+      paint();
+      StayStore.save(me, s.id, n).catch(() => $('note').textContent = '沒有存成功，請檢查網路後再點一次星星');
+    }
+  })));
+  $('hint').textContent = v ? me + ' 的評分：' + v + ' 顆星' : '點星星評分（5＝最想住）';
+  $('count').textContent = me + '｜' + (i + 1) + ' / ' + STAYS.length + '（已評 ' + done + '）';
+  $('prog').style.width = done / STAYS.length * 100 + '%';
+  [...$('jump').querySelectorAll('option')].forEach(opt => {
+    const x = STAYS[opt.value];
+    opt.textContent = (mine()[x.id] ? '★' + mine()[x.id] + ' ' : '　　') + x.name + '（' + x.price.split('／')[0] + '）';
+  });
+  $('jump').value = i;
+}
+
+const at = () => Math.round($('track').scrollLeft / $('track').clientWidth);
+const to = k => { const n = STAYS[i].photos.length; $('track').scrollTo({ left: ((k + n) % n) * $('track').clientWidth, behavior: 'smooth' }); };
+$('pl').onclick = () => to(at() - 1);
+$('pr').onclick = () => to(at() + 1);
+$('track').onscroll = () => [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === at()));
+$('prev').onclick = () => { i--; render(); scrollTo(0, 0); };
+$('next').onclick = () => { if (i === STAYS.length - 1) return show('result'); i++; render(); scrollTo(0, 0); };
+$('jump').onchange = e => { i = +e.target.value; render(); };
+
+function result() {
+  const score = s => {
+    const a = PEOPLE.map(p => (votes[p] || {})[s.id]).filter(Boolean);
+    return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+  };
+  const boxes = [...new Set(STAYS.map(s => s.region))].map(r => {
+    const list = STAYS.filter(s => s.region === r).sort((a, b) => score(b) - score(a));
+    const mp = STAY_MAPS[r];
+    return el('div', { className: 'card res' },
+      el('h3', { textContent: r }),
+      mp ? el('details', { className: 'mapbox' },
+        el('summary', { textContent: '🗺️ 看這區相對位置地圖截圖' }),
+        el('a', { href: MY_MAPS_URL, target: '_blank', rel: 'noopener' }, el('img', { src: mp.img, alt: mp.label, loading: 'lazy' }))
+      ) : '',
+      el('ul', {}, ...list.map(s => el('li', {},
+        el('span', {}, s.name + '（' + s.price.split('／')[0] + '）',
+          el('small', { textContent: PEOPLE.map(p => p + ' ' + ((votes[p] || {})[s.id] || '－')).join('　') })
+        ),
+        el('b', { textContent: score(s) ? '★' + score(s).toFixed(1) : '－' })
+      )))
+    );
+  });
+  $('table').replaceChildren(...boxes);
+}
+
+StayStore.watch(v => {
+  votes = v;
+  if (!$('vote').classList.contains('hidden')) paint();
+  if (!$('result').classList.contains('hidden')) result();
+}, () => $('note').textContent = '讀不到大家的住宿評分，請檢查網路');
+</script>
+</body>
+</html>

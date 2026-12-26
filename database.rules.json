@@ -19,6 +19,15 @@
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
           }
         }
+      },
+      "stayVotes": {
+        ".read": true,
+        "$who": {
+          "$stay": {
+            ".write": "newData.exists() && ($who === '修儀' || $who === '小南' || $who === '士誠' || $who === '榮馨') && $stay.matches(/^h[yjt][1-6]$/)",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          }
+        }
       }
     },
     "smartfunAdmins": {

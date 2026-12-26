@@ -135,7 +135,7 @@ const card=x=>`<div class="card opt"><h3>${x.n}${x.t?`<span class="tag ${x.t[0]=
 const cards=l=>l.length<2?l.map(card).join(""):`<div class="sw"><div class="track">${l.map(card).join("")}</div><button class="arrow l" type="button" aria-label="上一個">‹</button><button class="arrow r" type="button" aria-label="下一個">›</button><div class="count">1／${l.length}　左右切換</div></div>`;
 const r=D.route;
 document.title=`${D.date} ${D.area}｜看海旅行`;
-app.innerHTML=`<div class="topbar"><a href="index.html">‹ 回景點投票</a><span>2027/1/31–2/4</span></div>
+app.innerHTML=`<div class="topbar"><a href="index.html">‹ 景點投票</a><a href="stays.html">🛏️ 住宿投票</a><span>2027/1/31–2/4</span></div>
 <nav>${DAYS.map((d,k)=>`<a class="${k==i?"on":""}" href="?d=${k+1}">${d.date}<small>${d.area}</small></a>`).join("")}</nav>
 <h1>第 ${i+1} 天　${D.area}</h1><p class="sub">2027/${D.date}（${D.w}）｜時間為估計</p>
 <h2>🕘 行程</h2><div class="card"><ul class="tl">${D.tl.map(t=>`<li><b>${t[0]}</b><span>${t[1]}</span></li>`).join("")}</ul></div>
