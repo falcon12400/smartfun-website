@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>看海旅行 每日行程</title>
+<style>
+:root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:#eef7fc}
+main{max-width:480px;margin:0 auto;padding:12px 16px 32px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
+.topbar a{color:var(--blue);text-decoration:none;font-weight:700}
+.topbar span{color:var(--soft);font-size:13px}
+nav{display:flex;gap:6px}
+nav a{flex:1;text-align:center;text-decoration:none;color:var(--blue);border:1.5px solid var(--blue);border-radius:12px;padding:6px 0;font-weight:700;background:#fff}
+nav a small{display:block;font-weight:400;font-size:12px}
+nav a.on{background:var(--blue);color:#fff}
+h1{font-size:25px;margin:16px 0 2px}.sub{color:var(--soft);font-size:14px}
+h2{font-size:18px;margin:20px 0 8px}
+.card{background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,90,140,.1);padding:14px;margin-bottom:10px}
+.tl{list-style:none}
+.tl li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #e5eef4}.tl li:last-child{border:0}
+.tl b{width:48px;color:var(--blue);flex:none}
+iframe{width:100%;height:300px;border:0;border-radius:16px;background:#d9e8f2}
+.btn{display:block;text-align:center;padding:11px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;text-decoration:none;margin-top:8px}
+.opt h3{font-size:16px;margin-bottom:4px;line-height:1.4}.opt p{font-size:14px;color:var(--soft);line-height:1.6}
+.opt a{display:inline-block;margin:6px 14px 0 0;color:var(--blue);font-size:14px;text-decoration:none;font-weight:600}
+.tag{font-size:12px;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:1px;background:#e3f1fa;color:#1a6d9e;font-weight:700;white-space:nowrap}
+.tag.w{background:#fdf0d5;color:#8a5a10}
+.meal{font-weight:700;color:var(--blue);font-size:13px;margin:12px 0 6px}
+.empty{border:1.5px dashed #9cc8e6;border-radius:16px;padding:12px;text-align:center;color:var(--soft);font-size:14px;margin-bottom:10px}
+.sw{position:relative;margin-bottom:10px}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.track::-webkit-scrollbar{display:none}
+.track .card{flex:0 0 100%;scroll-snap-align:start;margin:0;padding:14px 46px;min-height:124px}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:20px;cursor:pointer;line-height:1}
+.arrow.l{left:6px}.arrow.r{right:6px}
+.count{text-align:center;font-size:13px;color:var(--soft);margin-top:5px}
+.note{font-size:13px;color:var(--soft);line-height:1.6;margin-top:16px;padding:10px 12px;background:#fff;border-radius:12px}
+</style></head><body><main id="app"></main><script>
+// o(名稱, 標籤, 說明, 地圖搜尋字)；標籤以 ? 開頭＝待確認／未決定
+const o=(n,t,d,q)=>({n,t,d,q});
+const DAYS=[
+{date:"1/31",w:"日",area:"宜蘭",
+ tl:[["07:00","台北出發"],["08:30","梅花湖"],["11:15","午餐：南方澳富美"],["13:00","內埤海灘"],["14:30","賣捌所（下午茶）"],["18:00","晚餐（候選）"]],
+ route:["台北","梅花湖","蘇澳鎮海邊路111號","內埤海灘","宜蘭市康樂路38號"],
+ eat:[
+   ["午餐",[o("富美活海鮮","?要訂位","海鮮大餐｜宜蘭縣蘇澳鎮海邊路111號｜03-996-2807","富美活海鮮 蘇澳鎮海邊路111號")]],
+   ["晚餐（候選 2 選 1）",[
+     o("蘭波 LanPO","?候選","在地食材簡餐、親子友善｜宜蘭市女中路二段185號｜03-935-8516｜週日到 21:00","蘭波LanPO 宜蘭"),
+     o("蘭城晶英 紅樓中餐廳","?需提早訂位","櫻桃霸王鴨五吃｜宜蘭市民權路二段36號6樓","蘭城晶英酒店 紅樓中餐廳")
+   ]]
+ ],
+ stay:[
+   o("尹媽媽溫馨小屋","建議","兩間房參考價 NT$4,700，含早餐（12/25 查價）<br>宜蘭市南橋一路268巷3號","尹媽媽溫馨小屋 宜蘭"),
+   o("行口文旅","?備選","宜蘭火車站旁、近賣捌所，文創商旅（2 間房價依 1/31 重查）","行口文旅 宜蘭"),
+   o("蘭天民宿","?備選","宜蘭市區高評價民宿（2 間房價依 1/31 重查）","蘭天民宿 宜蘭")
+ ]},
+{date:"2/1",w:"一",area:"九份",
+ tl:[["09:00","宜蘭出發"],["11:00","黃金瀑布・陰陽海"],["12:30","午餐：九份老街小吃"],["16:30","九份老街"],["18:00","晚餐：食不厭"]],
+ route:["宜蘭市","黃金瀑布 瑞芳","九份老街"],
+ eat:[
+   ["午餐",[o("九份老街小吃","?現場視營業","芋圓、草仔粿、魚丸湯等邊走邊吃","九份老街")]],
+   ["晚餐",[o("食不厭","?營業日待確認","台菜一夜干名店、現場候位｜瑞芳區金光路221號","食不厭 瑞芳區金光路221號")]]
+ ],
+ stay:[
+   o("九份老街口海景民宿","建議","兩間四人房參考價 NT$4,392，含早餐<br>瑞芳區輕便路43號（步行 30 秒到老街）","九份老街口海景民宿"),
+   o("未央居景觀民宿","?備選","九份高評價景觀民宿（2 間房價依 2/1 重查）","未央居景觀民宿 九份"),
+   o("九份歲月靜好民宿","?備選","九份高評價民宿 Good Time（2 間房價依 2/1 重查）","九份歲月靜好民宿")
+ ]},
+{date:"2/2",w:"二",area:"基隆",
+ tl:[["09:00","九份出發"],["10:00","和平島地質公園"],["12:30","午餐：嶼我"],["14:00","正濱漁港"],["18:00","基隆廟口夜市"]],
+ route:["九份老街","和平島地質公園","正濱漁港","基隆廟口夜市"],
+ eat:[
+   ["午餐",[o("嶼我 Me & Island","?週二營業待確認","正濱漁港旁｜基隆市中正區正濱路25號｜02-2462-0535","嶼我 正濱路25號")]],
+   ["晚餐",[o("基隆廟口夜市","投票 4.75","仁三路一帶，小吃選擇多、暖胃不怕下雨","基隆廟口夜市")]]
+ ],
+ stay:[
+   o("安樓文旅 Enzo House","指定","四人房＋雙人房參考價 NT$7,312｜仁三路11之4號｜02-2425-0220<br>待問：雙人房能否住 2 大 1 小","安樓文旅 基隆"),
+   o("長榮桂冠酒店（基隆）","?備選","附地下免費停車場與室內泳池，步行至廟口約 10 分鐘（2 間房價依 2/2 重查）","長榮桂冠酒店 基隆"),
+   o("集好旅店 KEEBE Hotel","?備選","愛四路廟口夜市旁，下樓即鬧區（2 間房價依 2/2 重查）","集好旅店 基隆")
+ ]},
+{date:"2/3",w:"三",area:"台北",
+ tl:[["09:30","望幽谷・潮境公園"],["12:30","午餐（候選）"],["14:30","迪化街年貨大街"],["18:00","寧夏夜市"]],
+ route:["基隆廟口夜市","潮境公園","迪化街","寧夏夜市"],
+ eat:[
+   ["午餐（候選 3 選 1）",[
+     o("築間幸福鍋物 潮境公園店","?候選","海景火鍋不怕冬天冷｜基隆市北寧路369巷61號3樓｜02-2469-0808｜11:00 起營業","築間幸福鍋物 潮境公園店"),
+     o("食光杯 八斗子店","?候選","海科館旁、週三有開（週一休）｜基隆市漁港三街70號1樓｜0983-194-652","食光杯 基隆八斗子"),
+     o("漁娘船情","?雨天待確認","潮境公園內景觀小吃｜基隆市北寧路369巷內｜11:00 起營業","漁娘船情 潮境公園")
+   ]],
+   ["晚餐",[o("寧夏夜市","投票 4.0","台北大同區寧夏路，住附近走路可達","寧夏夜市")]]
+ ],
+ stay:[
+   o("MEANDER 1948 漫步1948","建議","2 位高級雙人房參考價 NT$2,750，含早餐<br>台北市大同區太原路42號","MEANDER 1948 台北"),
+   o("西悠巢旅 台北館","?備選","步行至寧夏夜市 1–2 分鐘，雙人房平日約 NT$1,700–2,200 起（依 2/3 重查）","西悠巢旅 台北館"),
+   o("藝宿商旅 台北館","?備選","寧夏夜市斜對面，含早餐雙人房平日約 NT$2,000–2,600 起（依 2/3 重查）","藝宿商旅 台北館")
+ ]},
+{date:"2/4",w:"四",area:"新竹",
+ tl:[["09:30","台北出發（連假首日建議早出）"],["11:30","新竹南寮漁港・午餐（候選）"],["14:00","南寮看海散步"],["17:30","新竹晚餐（候選）"]],
+ route:["寧夏夜市","新竹南寮漁港","新竹市北區"],
+ eat:[
+   ["午餐（南寮 3 選 1）",[
+     o("竹風漁市","?候選","原南寮漁產直銷中心（2026/2 遷入），2 樓代客料理與熱炒｜週四 08:00–20:00（週一休）","竹風漁市 新竹南寮"),
+     o("老漁港新海鮮","?候選","新竹區漁會旁｜新竹市北區東大路四段315號｜03-536-6828｜週四 11:00–14:00（週二三休）","老漁港新海鮮 新竹"),
+     o("海岸風情 田媽媽餐廳","?候選","南寮街藍白景觀簡餐、鮮魚套餐｜週四 11:00–14:30（週一休）","海岸風情 南寮")
+   ]],
+   ["晚餐（新竹市區 3 選 1）",[
+     o("新陶芳菜館","?候選","經典客家合菜｜新竹市北區東大路二段65巷22號｜03-533-7959｜17:00–21:00","新陶芳菜館 新竹"),
+     o("享鴨 新竹北大店","?需訂位","王品烤鴨中華料理｜新竹市北區北大路140號｜03-535-8689｜17:30–22:00","享鴨 新竹北大店"),
+     o("新竹牧場餐廳","?春節營業待確認","老字號中式合菜｜新竹市東區中央路159號","新竹牧場餐廳 新竹")
+   ]]
+ ],
+ stay:[]}
+];
+const i=Math.min(Math.max((+new URLSearchParams(location.search).get("d")||1)-1,0),DAYS.length-1),D=DAYS[i],e=encodeURIComponent;
+const card=x=>`<div class="card opt"><h3>${x.n}${x.t?`<span class="tag ${x.t[0]=="?"?"w":""}">${x.t.replace("?","")}</span>`:""}</h3><p>${x.d}</p><a href="https://www.google.com/maps/search/?api=1&query=${e(x.q)}" target="_blank" rel="noopener">📍 地圖</a><a href="https://www.google.com/search?q=${e(x.q+" 評價")}" target="_blank" rel="noopener">⭐ 評價</a></div>`;
+const cards=l=>l.length<2?l.map(card).join(""):`<div class="sw"><div class="track">${l.map(card).join("")}</div><button class="arrow l" type="button" aria-label="上一個">‹</button><button class="arrow r" type="button" aria-label="下一個">›</button><div class="count">1／${l.length}　左右切換</div></div>`;
+const r=D.route;
+document.title=`${D.date} ${D.area}｜看海旅行`;
+app.innerHTML=`<div class="topbar"><a href="index.html">‹ 回景點投票</a><span>2027/1/31–2/4</span></div>
+<nav>${DAYS.map((d,k)=>`<a class="${k==i?"on":""}" href="?d=${k+1}">${d.date}<small>${d.area}</small></a>`).join("")}</nav>
+<h1>第 ${i+1} 天　${D.area}</h1><p class="sub">2027/${D.date}（${D.w}）｜時間為估計</p>
+<h2>🕘 行程</h2><div class="card"><ul class="tl">${D.tl.map(t=>`<li><b>${t[0]}</b><span>${t[1]}</span></li>`).join("")}</ul></div>
+<h2>🗺️ 路線地圖</h2><iframe loading="lazy" src="https://maps.google.com/maps?hl=zh-TW&saddr=${e(r[0])}&daddr=${r.slice(1).map(e).join("+to:")}&output=embed"></iframe>
+<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${e(r[0])}&destination=${e(r.at(-1))}&waypoints=${r.slice(1,-1).map(e).join("%7C")}">用 Google 地圖導航</a>
+<h2>🍽️ 餐廳</h2>${D.eat.map(([m,l])=>`<div class="meal">${m}</div>${l.length?cards(l):'<div class="empty">尚未決定</div>'}`).join("")}
+<h2>🛏️ 住宿</h2>${D.stay.length?cards(D.stay):'<div class="empty">當天不過夜</div>'}
+<p class="note">提醒：2027 春節連假為 2/4–2/10，各餐廳與民宿實際營業日、春節公休與房價以訂位／訂房前電話或官網確認為準。</p>`;
+document.querySelectorAll(".sw").forEach(w=>{const t=w.querySelector(".track"),n=t.children.length,at=()=>Math.round(t.scrollLeft/t.clientWidth);
+const go=k=>t.scrollTo({left:(at()+k+n)%n*t.clientWidth,behavior:"smooth"});
+w.querySelector(".l").onclick=()=>go(-1);w.querySelector(".r").onclick=()=>go(1);
+t.onscroll=()=>w.querySelector(".count").textContent=`${at()+1}／${n}　左右切換`});
+</script></body></html>
