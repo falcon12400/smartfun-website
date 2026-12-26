@@ -1593,5 +1593,155 @@ window.SPOTS = [
     "u": "https://vivianexplore.tw/dadaocheng/"
    }
   ]
+ },
+ {
+  "id": 29,
+  "region": "新竹親子餐廳（2/4）",
+  "name": "卡菲努努親子寵物餐廳",
+  "tag": "景觀＋可愛動物＋沙坑",
+  "why": "四層樓大片落地窗景觀，戶外有草皮、白沙坑與魚池，還能餵梅花鹿、山羊與柯爾鴨，7 歲小孩放電首選，午晚餐都適合。",
+  "warn": "2/4 為春節連假首日，建議提早確認春節營業並預約訂位。",
+  "info": "📍 新竹縣竹東鎮明星一路138號（近竹北交界）\n🕘 每日 11:00–22:00（最後入場 21:00）\n🍽️ 義大利麵、燉飯、排餐、火鍋、下午茶",
+  "photos": [
+   {
+    "u": "https://images.abic.com.tw/photoDB/post/1560318533.jpg",
+    "p": "https://www.abic.com.tw/place/view/id/12183",
+    "c": "愛貝客 abic",
+    "t": "卡菲努努景觀餐廳與戶外空間"
+   },
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2023/02/296894669_2292747767530525_802966188421187448_n.jpg",
+    "p": "https://dramastory2019.com/cafenunu/",
+    "c": "Drama抓媽日常",
+    "t": "園區動物與親子互動空間"
+   }
+  ],
+  "links": [
+   {
+    "t": "📍 Google 地圖",
+    "u": "https://www.google.com/maps/search/?api=1&query=%E5%8D%A1%E8%8F%B2%E5%8A%AA%E5%8A%AA%E8%A6%AA%E5%AD%90%E5%AF%B5%E7%89%A9%E9%A4%90%E5%BB%B3"
+   },
+   {
+    "t": "食記與菜單參考",
+    "u": "https://dramastory2019.com/cafenunu/"
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "region": "新竹親子餐廳（2/4）",
+  "name": "愛兒悅義式餐廳",
+  "tag": "南寮最順路・室內叢林遊戲區",
+  "why": "就在南寮漁港往新竹市區的東大路三段上，前方好停車；有球池、溜滑梯、攀爬網與益智桌遊，冬天風大或下雨躲室內很方便。",
+  "warn": "營業時間約到 19:00（偏午餐／下午茶），進遊戲區大人小孩皆須穿襪子。",
+  "info": "📍 新竹市北區東大路三段222號\n🕘 約 10:00–19:00（建議先確認 2/4 春節場次）\n🍽️ 義式早午餐、義大利麵、燉飯、兒童餐",
+  "photos": [
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2023/12/%E6%84%9B%E5%85%92%E6%82%85%E7%BE%A9%E5%BC%8F%E9%A4%90%E5%BB%B3%E5%85%92%E7%AB%A5%E5%8F%A2%E6%9E%97%E9%81%8A%E6%88%B2%E7%A9%BA%E9%96%939.jpg",
+    "p": "https://dramastory2019.com/amanninocaffe/",
+    "c": "Drama抓媽日常",
+    "t": "愛兒悅義式餐廳與兒童遊戲空間"
+   },
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2023/12/%E6%84%9B%E5%85%92%E6%82%85%E7%BE%A9%E5%BC%8F%E9%A4%90%E5%BB%B3%E5%85%92%E7%AB%A5%E5%8F%A2%E6%9E%97%E9%81%8A%E6%88%B2%E7%A9%BA%E9%96%9321.jpg",
+    "p": "https://dramastory2019.com/amanninocaffe/",
+    "c": "Drama抓媽日常",
+    "t": "室內遊樂設施實景"
+   },
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2023/12/%E6%84%9B%E5%85%92%E6%82%85%E7%BE%A9%E5%BC%8F%E9%A4%90%E5%BB%B3%E5%85%92%E7%AB%A5%E5%8F%A2%E6%9E%97%E9%81%8A%E6%88%B2%E7%A9%BA%E9%96%9310.jpg",
+    "p": "https://dramastory2019.com/amanninocaffe/",
+    "c": "Drama抓媽日常",
+    "t": "用餐環境與遊戲區動線"
+   }
+  ],
+  "links": [
+   {
+    "t": "📍 Google 地圖",
+    "u": "https://www.google.com/maps/search/?api=1&query=%E6%84%9B%E5%85%92%E6%82%85%E7%BE%A9%E5%BC%8F%E9%A4%90%E5%BB%B3"
+   },
+   {
+    "t": "2026 收費與菜單參考",
+    "u": "https://dramastory2019.com/amanninocaffe/"
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "region": "新竹親子餐廳（2/4）",
+  "name": "La Play 樂玩親子空間 x 輕食",
+  "tag": "竹北百坪室內球池＋輕食",
+  "why": "百坪森林風寬敞室內親子餐廳，有大球池、溜滑梯、軌道車與決明子沙坑，餐點評價不錯，用餐區與遊戲區隔開好照看。",
+  "warn": "大人小孩進遊戲區皆須穿襪子，建議先預約訂位並確認春節營業。",
+  "info": "📍 新竹縣竹北市文興路一段308號2樓（入口在嘉政二街1號）\n📞 (03) 550-5340｜約 10:30–21:00（通常週二三公休，週四有開）\n🍽️ 義大利麵、燉飯、排餐、兒童餐",
+  "photos": [
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2024/02/cover5-8.jpg",
+    "p": "https://dramastory2019.com/laplay/",
+    "c": "Drama抓媽日常",
+    "t": "La Play 樂玩親子空間"
+   },
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2024/02/la-paly%E6%A8%82%E7%8E%A91.jpg",
+    "p": "https://dramastory2019.com/laplay/",
+    "c": "Drama抓媽日常",
+    "t": "室內遊戲空間實景"
+   },
+   {
+    "u": "https://dramastory2019.com/wp-content/uploads/2024/02/la-paly%E6%A8%82%E7%8E%A92.jpg",
+    "p": "https://dramastory2019.com/laplay/",
+    "c": "Drama抓媽日常",
+    "t": "餐點與用餐區"
+   }
+  ],
+  "links": [
+   {
+    "t": "📍 Google 地圖",
+    "u": "https://www.google.com/maps/search/?api=1&query=La+Play+%E6%A8%82%E7%8E%A9%E8%A6%AA%E5%AD%90%E7%A9%BA%E9%96%93"
+   },
+   {
+    "t": "2026 收費與菜單參考",
+    "u": "https://dramastory2019.com/laplay/"
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "region": "新竹親子餐廳（2/4）",
+  "name": "恒忻親子共享空間",
+  "tag": "三層樓攀爬架＋跳床放電",
+  "why": "新竹市北區三層樓超大室內空間，三樓有攀爬架與跳床，非常適合 7 歲精力旺盛的國小低年級生放電，提供現做健康輕食。",
+  "warn": "平常每週四公休（2/4 為週四且為春節連假首日），務必先確認當天有無營業。",
+  "info": "📍 新竹市北區士林東路21號\n📞 0983-791-828｜10:00–17:00（常規週四公休）\n🍽️ 現做健康輕食與飲品",
+  "photos": [
+   {
+    "u": "https://eeedaily.com/wp-content/uploads/2026/11/S__334389251_0.jpg",
+    "p": "https://eeedaily.com/hengxinland/",
+    "c": "eeedaily",
+    "t": "恒忻親子共享空間實景"
+   },
+   {
+    "u": "https://eeedaily.com/wp-content/uploads/2026/11/S__334389252_0.jpg",
+    "p": "https://eeedaily.com/hengxinland/",
+    "c": "eeedaily",
+    "t": "遊戲區與活動空間"
+   },
+   {
+    "u": "https://eeedaily.com/wp-content/uploads/2026/11/S__334389253_0.jpg",
+    "p": "https://eeedaily.com/hengxinland/",
+    "c": "eeedaily",
+    "t": "室內遊樂設施"
+   }
+  ],
+  "links": [
+   {
+    "t": "📍 Google 地圖",
+    "u": "https://www.google.com/maps/search/?api=1&query=%E6%81%92%E5%BF%BB%E8%A6%AA%E5%AD%90%E5%85%B1%E4%BA%AB%E7%A9%BA%E9%96%93+%E6%96%B0%E7%AB%B9"
+   },
+   {
+    "t": "空間介紹參考",
+    "u": "https://eeedaily.com/hengxinland/"
+   }
+  ]
  }
 ];
