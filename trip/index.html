@@ -4,30 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>看海旅行 景點投票</title>
+<title>看海旅行｜景點投票</title>
 <style>
 :root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(#fdfeff,var(--bg));min-height:100vh;min-height:100dvh}
-main{max-width:480px;margin:0 auto;padding:16px 16px 28px}
+main{max-width:480px;margin:0 auto;padding:12px 16px 32px}
 button,select{font:inherit}
 .hidden{display:none!important}
-.hero{text-align:center;padding:28px 0 0}
-.hero h1{font-size:30px;margin:8px 0 6px}
-.hero p{color:var(--soft)}
-.sea{display:block;width:calc(100% + 32px);margin:18px -16px 0;height:110px}
-.card{background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(20,90,140,.1);padding:18px}
-label{display:block;font-weight:700;margin-bottom:10px}
-select{width:100%;padding:13px 12px;border:1.5px solid #9cc8e6;border-radius:12px;background:#f3f9fd;font-size:17px}
-.btn{width:100%;padding:14px;border-radius:14px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:700;font-size:17px;cursor:pointer}
+
+/* 統一頂部列與主分頁（兩投票＋一時程） */
+.app-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.app-title{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.3px}
+.role-btn{border:1px solid #b8d6ea;background:#fff;color:var(--ink);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.main-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#dcecf7;padding:4px;border-radius:14px;margin-bottom:10px}
+.main-tabs a{text-align:center;text-decoration:none;color:#35556b;font-size:14px;font-weight:700;padding:8px 4px;border-radius:10px;white-space:nowrap}
+.main-tabs a.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(36,146,209,.28)}
+.sub-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.sub-tabs button{border:1.5px solid #bdd9ec;background:#fff;color:var(--blue);font-size:14px;font-weight:700;padding:8px 6px;border-radius:12px;cursor:pointer}
+.sub-tabs button.on{background:#e3f2fc;border-color:var(--blue);color:#115f8f}
+
+/* 角色未選提示（選完並記住後自動隱藏） */
+.role-banner{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff9eb;border:1px solid #f0d799;border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:13px;color:#6e5010}
+.role-banner button{flex:none;border:0;background:var(--blue);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+
+/* 進度與左右快速切換項目列 */
+.meta-bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft);margin-bottom:5px}
+.bar{height:6px;background:#d9e8f2;border-radius:9px;overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .2s}
+.item-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.item-nav .nav-btn{flex:none;width:42px;height:42px;border-radius:12px;border:1.5px solid var(--blue);background:#fff;color:var(--blue);font-size:22px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.item-nav .nav-btn:active{background:#e3f2fc}
+.item-nav select{flex:1;min-width:0;height:42px;padding:0 10px;border:1.5px solid #9cc8e6;border-radius:12px;background:#f3f9fd;font-size:15px;color:var(--ink)}
+
+.card{background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(20,90,140,.1);padding:16px}
+.btn{width:100%;padding:13px;border-radius:14px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;text-decoration:none;display:block}
 .btn.ghost{background:#fff;color:var(--blue)}
 .btn:disabled{opacity:.4}
-.row{display:flex;gap:12px;margin-top:14px}
-.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);margin-bottom:8px}
-.link{background:none;border:0;color:var(--blue);padding:6px 0;cursor:pointer}
-.bar{height:7px;background:#d9e8f2;border-radius:9px;overflow:hidden;margin-bottom:12px}
-.bar i{display:block;height:100%;background:var(--blue)}
-#jump{margin-bottom:12px;font-size:16px;padding:10px}
+.row{display:flex;gap:10px;margin-top:12px}
 .gallery{position:relative;border-radius:18px;overflow:hidden;background:#d9e8f2;aspect-ratio:1/1}
 .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
@@ -35,10 +49,10 @@ select{width:100%;padding:13px 12px;border:1.5px solid #9cc8e6;border-radius:12p
 .track img{width:100%;height:100%;object-fit:cover;display:block}
 .track figcaption{position:absolute;left:0;right:0;bottom:0;padding:22px 12px 8px;font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 .track figcaption a{color:#fff}
-.arrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.85);font-size:22px;color:#345;cursor:pointer}
-.arrow.l{left:10px}.arrow.r{right:10px}
-.dots{display:flex;justify-content:center;gap:8px;margin:10px 0}
-.dots i{width:8px;height:8px;border-radius:50%;background:#c6d5df}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.85);font-size:20px;color:#345;cursor:pointer}
+.arrow.l{left:8px}.arrow.r{right:8px}
+.dots{display:flex;justify-content:center;gap:8px;margin:8px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:#c6d5df}
 .dots i.on{background:var(--blue)}
 .region{font-size:13px;color:var(--blue);font-weight:700}
 h2{font-size:21px;margin:2px 0 6px}
@@ -51,45 +65,64 @@ h2{font-size:21px;margin:2px 0 6px}
 .stars button{background:none;border:0;font-size:40px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
 .hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
 .res{margin-bottom:12px}
-.res h3{font-size:18px;margin-bottom:8px}
+.res h3{font-size:17px;margin-bottom:8px}
 .res li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #e6eff5}
-.res small{display:block;color:var(--soft)}
+.res small{display:block;color:var(--soft);font-size:12px}
 .res b{white-space:nowrap;color:var(--blue)}
 #note{font-size:13px;text-align:center;color:#a33;margin-top:10px}
+
+/* 角色與風格設定彈窗 */
+.modal-bg{position:fixed;inset:0;z-index:1000;background:rgba(16,32,44,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;color:var(--ink);border-radius:20px;width:100%;max-width:380px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.modal h3{font-size:18px;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--soft);line-height:1.5;margin-bottom:12px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.role-opt{padding:12px 8px;border-radius:12px;border:1.5px solid #b8d6ea;background:#f5fafd;color:var(--ink);font-size:16px;font-weight:700;cursor:pointer}
+.role-opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.modal-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.modal-link{background:none;border:0;color:var(--soft);font-size:13px;cursor:pointer;padding:6px 2px;text-decoration:underline}
+.modal-close{border:0;background:#e6eff5;color:var(--ink);border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer}
+.modal-sec{border-top:1px solid #e6eff5;margin-top:14px;padding-top:12px}
+.modal-sec small{display:block;font-size:12px;color:var(--soft);margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="theme.css?v=2">
 </head>
 <body>
 <main>
-  <section id="home">
-    <div class="hero">
-      <h1>看海旅行<br>景點投票</h1>
-      <p>選出你最想去的看海景點</p>
-      <svg class="sea" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 55C60 20 90 80 160 55S280 30 400 60V110H0Z" fill="#cfe8f7"/>
-        <path d="M0 80C70 55 120 100 200 80S330 60 400 82V110H0Z" fill="#a9d5ef"/>
-      </svg>
-    </div>
-    <div class="deco" id="deco"><svg viewBox="0 0 360 170" aria-hidden="true"><rect width="360" height="170" fill="#bfdcd3"/><circle cx="292" cy="40" r="22" fill="#e98a55"/><path d="M0 90Q50 40 112 72T190 96H0Z" fill="#5f8a63"/><rect y="94" width="360" height="76" fill="#2f7375"/><path d="M0 112q30-9 60 0t60 0t60 0t60 0t60 0t60 0M0 130q30-9 60 0t60 0t60 0t60 0t60 0t60 0" fill="none" stroke="#bfdcd3" stroke-width="3"/><path d="M0 146H360V170H0Z" fill="#c9a46b"/><path d="M0 150H360" stroke="#5b4630" stroke-width="3"/><g transform="translate(70 112)"><rect width="150" height="36" rx="9" fill="#fbf3dc" stroke="#1d3f40" stroke-width="3"/><rect y="22" width="150" height="8" fill="#b4432f"/><g fill="#2f7375"><rect x="12" y="7" width="20" height="12"/><rect x="40" y="7" width="20" height="12"/><rect x="68" y="7" width="20" height="12"/><rect x="96" y="7" width="20" height="12"/><rect x="124" y="7" width="16" height="12"/></g><circle cx="30" cy="38" r="6" fill="#1d3f40"/><circle cx="120" cy="38" r="6" fill="#1d3f40"/></g></svg></div>
-    <div class="card">
-      <label for="who">請選擇你的角色</label>
-      <select id="who"><option value="">請選擇你的角色</option></select>
-    </div>
-    <div class="row"><button class="btn" id="start" disabled>開始評分</button></div>
-    <div class="row"><button class="btn ghost" data-go="result">看大家的結果</button></div>
-    <div class="row"><a class="btn ghost" href="days.html" style="display:block;text-align:center;text-decoration:none">看每日行程（1/31–2/4）</a></div>
-    <div class="row"><a class="btn ghost" href="stays.html" style="display:block;text-align:center;text-decoration:none">住宿投票（宜蘭・九份・台北）</a></div>
-    <nav class="styles" id="styles"></nav>
-  </section>
+  <div class="app-header">
+    <div class="app-title">看海旅行 2027</div>
+    <button class="role-btn" id="roleBtn" type="button">⚙️ 選擇角色</button>
+  </div>
 
-  <section id="vote" class="hidden">
-    <div class="top"><button class="link" data-go="home">‹ 換角色</button><span id="count"></span><button class="link" data-go="result">看結果</button></div>
+  <nav class="main-tabs" aria-label="主選單">
+    <a class="on" href="index.html">🌊 景點投票</a>
+    <a href="stays.html">🏨 住宿投票</a>
+    <a href="days.html">🗓️ 每日行程</a>
+  </nav>
+
+  <div class="sub-tabs" role="tablist">
+    <button class="on" id="tabVote" type="button" role="tab">⭐ 瀏覽與投票</button>
+    <button id="tabResult" type="button" role="tab">📊 看大家結果</button>
+  </div>
+
+  <div class="deco" id="deco"></div>
+
+  <section id="vote">
+    <div class="role-banner hidden" id="roleBanner">
+      <span>目前為純瀏覽，選完角色會自動記住</span>
+      <button type="button" id="bannerPick">選角色</button>
+    </div>
+    <div class="meta-bar"><span id="count"></span><span id="progText"></span></div>
     <div class="bar"><i id="prog"></i></div>
-    <select id="jump" aria-label="跳到景點"></select>
+    <div class="item-nav">
+      <button class="nav-btn" id="topPrev" type="button" aria-label="上一個景點">‹</button>
+      <select id="jump" aria-label="跳到景點"></select>
+      <button class="nav-btn" id="topNext" type="button" aria-label="下一個景點">›</button>
+    </div>
     <div class="gallery">
       <div class="track" id="track"></div>
-      <button class="arrow l" id="pl" aria-label="上一張">‹</button>
-      <button class="arrow r" id="pr" aria-label="下一張">›</button>
+      <button class="arrow l" id="pl" type="button" aria-label="上一張照片">‹</button>
+      <button class="arrow r" id="pr" type="button" aria-label="下一張照片">›</button>
     </div>
     <div class="dots" id="dots"></div>
     <div class="card">
@@ -102,103 +135,199 @@ h2{font-size:21px;margin:2px 0 6px}
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
     </div>
-    <div class="row"><button class="btn ghost" id="prev">上一個</button><button class="btn" id="next">下一個</button></div>
+    <div class="row"><button class="btn ghost" id="prev" type="button">‹ 上一個景點</button><button class="btn" id="next" type="button">下一個景點 ›</button></div>
   </section>
 
   <section id="result" class="hidden">
-    <div class="top"><button class="link" id="back">‹ 回去</button><span>大家的評分</span><span></span></div>
     <div id="table"></div>
   </section>
   <p id="note"></p>
 </main>
+
+<!-- 角色設定彈窗 -->
+<div class="modal-bg hidden" id="roleModal" role="dialog" aria-modal="true" aria-label="設定角色">
+  <div class="modal">
+    <h3>選擇你的角色</h3>
+    <p>選完後會自動記住，下次打開景點投票或住宿投票都不用再選（想換人再點右上角 ⚙️）。</p>
+    <div class="role-grid" id="roleGrid"></div>
+    <div class="modal-actions">
+      <button class="modal-link" id="roleClear" type="button">先純瀏覽（不選角色）</button>
+      <button class="modal-close" id="roleClose" type="button">關閉</button>
+    </div>
+    <div class="modal-sec">
+      <small>介面風格</small>
+      <nav class="styles" id="styles" style="margin-top:0;justify-content:flex-start"></nav>
+    </div>
+  </div>
+</div>
+
 <script src="data.js?v=4"></script>
 <script src="../assets/firebase-config.js"></script>
 <script src="store.js"></script>
 <script>
-const PEOPLE=['修儀','小南','士誠','榮馨'];
-const $=id=>document.getElementById(id);
-const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
-let me='',i=0,votes={},last='home';
-const theme=['2','3','4'].includes(new URLSearchParams(location.search).get('s'))?new URLSearchParams(location.search).get('s'):'1';
-document.body.classList.add('s'+theme);
-['海洋藍白','日系手帳','深色大照片','復古明信片'].forEach((n,k)=>$('styles').append(el('a',{href:'?s='+(k+1),textContent:n,className:String(k+1)===theme?'on':''})));
-if(theme==='3')$('deco').style.setProperty('--photo','url("'+SPOTS[0].photos[0].u+'")');
+const PEOPLE = ['修儀','小南','士誠','榮馨'];
+const ROLE_KEY = 'smartfun_trip_role';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-PEOPLE.forEach(p=>$('who').append(el('option',{value:p,textContent:p})));
-$('who').onchange=e=>$('start').disabled=!e.target.value;
-[...new Set(SPOTS.map(s=>s.region))].forEach(r=>{
-  const g=el('optgroup',{label:r});
-  SPOTS.forEach((s,k)=>{if(s.region===r)g.append(el('option',{value:k}))});
+function getSavedRole() {
+  try { const r = localStorage.getItem(ROLE_KEY) || ''; return PEOPLE.includes(r) ? r : ''; } catch { return ''; }
+}
+function saveRole(r) {
+  try { if (r) localStorage.setItem(ROLE_KEY, r); else localStorage.removeItem(ROLE_KEY); } catch {}
+}
+
+let me = getSavedRole(), i = 0, votes = {}, view = 'vote', pendingStar = null, didInitJump = false;
+
+const theme = ['2','3','4'].includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : '1';
+document.body.classList.add('s' + theme);
+['海洋藍白','日系手帳','深色大照片','復古明信片'].forEach((n, k) => $('styles').append(el('a', { href: '?s=' + (k + 1), textContent: n, className: String(k + 1) === theme ? 'on' : '' })));
+if (theme === '3') $('deco').style.setProperty('--photo', 'url("' + SPOTS[0].photos[0].u + '")');
+
+[...new Set(SPOTS.map(s => s.region))].forEach(r => {
+  const g = el('optgroup', { label: r });
+  SPOTS.forEach((s, k) => { if (s.region === r) g.append(el('option', { value: k })); });
   $('jump').append(g);
 });
 
-const mine=()=>votes[me]||{};
-function show(view){
-  if(view==='result'){last=me&&!$('vote').classList.contains('hidden')?'vote':'home';result()}
-  ['home','vote','result'].forEach(v=>$(v).classList.toggle('hidden',v!==view));
-  scrollTo(0,0);
-}
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
-$('back').onclick=()=>show(last);
-$('start').onclick=()=>{
-  me=$('who').value;
-  const k=SPOTS.findIndex(s=>!mine()[s.id]);
-  i=k<0?0:k;show('vote');render();
-};
+const mine = () => me ? (votes[me] || {}) : {};
 
-function render(){
-  const s=SPOTS[i];
-  $('region').textContent=s.region;$('name').textContent=s.name;$('why').textContent=s.why;
-  $('warn').textContent='留意：'+s.warn;
-  $('info').textContent=s.info||'';
-  const links=s.links||[];
-  $('links').replaceChildren(...(links.length?['參考：',...links.map(l=>el('a',{href:l.u,target:'_blank',rel:'noopener',textContent:l.t}))]:[]));
-  const t=$('track');t.replaceChildren(...s.photos.map((p,k)=>el('figure',{},
-    el('img',{src:p.u,alt:p.t||s.name,loading:k<2?'eager':'lazy',referrerPolicy:'no-referrer'}),
-    el('figcaption',{},(p.t?p.t+'　':'')+'照片：',el('a',{href:p.p,target:'_blank',rel:'noopener',textContent:p.c})))));
-  t.scrollLeft=0;
-  $('dots').replaceChildren(...s.photos.map((_,k)=>el('i',{className:k?'':'on'})));
-  $('prev').disabled=i===0;
-  $('next').textContent=i===SPOTS.length-1?'完成，看結果':'下一個';
+function updateRoleUI() {
+  $('roleBtn').textContent = me ? `⚙️ ${me}` : '⚙️ 選擇角色';
+  $('roleBanner').classList.toggle('hidden', !!me);
+  $('roleGrid').replaceChildren(...PEOPLE.map(p => {
+    const b = el('button', { type: 'button', className: 'role-opt' + (p === me ? ' on' : ''), textContent: p });
+    b.onclick = () => {
+      me = p; saveRole(p);
+      closeRoleModal();
+      if (pendingStar) {
+        const { id, n } = pendingStar; pendingStar = null;
+        (votes[me] = votes[me] || {})[id] = n;
+        Store.save(me, id, n).catch(() => $('note').textContent = '沒有存成功，請檢查網路後再點一次星星');
+      }
+      updateRoleUI(); paint();
+      if (view === 'result') result();
+    };
+    return b;
+  }));
+}
+function openRoleModal() { updateRoleUI(); $('roleModal').classList.remove('hidden'); }
+function closeRoleModal() { $('roleModal').classList.add('hidden'); pendingStar = null; }
+$('roleBtn').onclick = openRoleModal;
+$('bannerPick').onclick = openRoleModal;
+$('roleClose').onclick = closeRoleModal;
+$('roleClear').onclick = () => { me = ''; saveRole(''); closeRoleModal(); updateRoleUI(); paint(); };
+$('roleModal').onclick = e => { if (e.target === $('roleModal')) closeRoleModal(); };
+
+function show(nextView) {
+  view = nextView;
+  $('tabVote').classList.toggle('on', view === 'vote');
+  $('tabResult').classList.toggle('on', view === 'result');
+  $('vote').classList.toggle('hidden', view !== 'vote');
+  $('result').classList.toggle('hidden', view !== 'result');
+  if (view === 'result') result();
+  scrollTo(0, 0);
+}
+$('tabVote').onclick = () => show('vote');
+$('tabResult').onclick = () => show('result');
+
+function stepItem(delta) {
+  didInitJump = true;
+  i = (i + delta + SPOTS.length) % SPOTS.length;
+  render();
+  scrollTo(0, 0);
+}
+
+function render() {
+  const s = SPOTS[i];
+  $('region').textContent = s.region;
+  $('name').textContent = s.name;
+  $('why').textContent = s.why;
+  $('warn').textContent = '留意：' + s.warn;
+  $('info').textContent = s.info || '';
+  const links = s.links || [];
+  $('links').replaceChildren(...(links.length ? ['參考：', ...links.map(l => el('a', { href: l.u, target: '_blank', rel: 'noopener', textContent: l.t }))] : []));
+  const t = $('track');
+  t.replaceChildren(...s.photos.map((p, k) => el('figure', {},
+    el('img', { src: p.u, alt: p.t || s.name, loading: k < 2 ? 'eager' : 'lazy', referrerPolicy: 'no-referrer' }),
+    el('figcaption', {}, (p.t ? p.t + '　' : '') + '照片：', el('a', { href: p.p, target: '_blank', rel: 'noopener', textContent: p.c }))
+  )));
+  t.scrollLeft = 0;
+  $('dots').replaceChildren(...s.photos.map((_, k) => el('i', { className: k ? '' : 'on' })));
+  $('pl').classList.toggle('hidden', s.photos.length < 2);
+  $('pr').classList.toggle('hidden', s.photos.length < 2);
   paint();
 }
-function paint(){
-  const s=SPOTS[i],v=mine()[s.id]||0,done=SPOTS.filter(x=>mine()[x.id]).length;
-  $('stars').replaceChildren(...[1,2,3,4,5].map(n=>el('button',{type:'button',textContent:n<=v?'★':'☆',ariaLabel:n+' 顆星',onclick:()=>{
-    (votes[me]=votes[me]||{})[s.id]=n;paint();Store.save(me,s.id,n).catch(()=>$('note').textContent='沒有存成功，請檢查網路後再點一次星星');
-  }})));
-  $('hint').textContent=v?me+' 的評分：'+v+' 顆星':'點星星評分（5＝超想去）';
-  $('count').textContent=me+'｜'+(i+1)+' / '+SPOTS.length+'（已評 '+done+'）';
-  $('prog').style.width=done/SPOTS.length*100+'%';
-  [...$('jump').querySelectorAll('option')].forEach(o=>{const x=SPOTS[o.value];o.textContent=(mine()[x.id]?'★'+mine()[x.id]+' ':'　　')+x.name});
-  $('jump').value=i;
-}
-const at=()=>Math.round($('track').scrollLeft/$('track').clientWidth);
-const to=k=>{const n=SPOTS[i].photos.length;$('track').scrollTo({left:((k+n)%n)*$('track').clientWidth,behavior:'smooth'})};
-$('pl').onclick=()=>to(at()-1);$('pr').onclick=()=>to(at()+1);
-$('track').onscroll=()=>[...$('dots').children].forEach((d,k)=>d.classList.toggle('on',k===at()));
-$('prev').onclick=()=>{i--;render();scrollTo(0,0)};
-$('next').onclick=()=>{if(i===SPOTS.length-1)return show('result');i++;render();scrollTo(0,0)};
-$('jump').onchange=e=>{i=+e.target.value;render()};
 
-function result(){
-  const score=s=>{const a=PEOPLE.map(p=>(votes[p]||{})[s.id]).filter(Boolean);return a.length?a.reduce((x,y)=>x+y,0)/a.length:0};
-  const boxes=[...new Set(SPOTS.map(s=>s.region))].map(r=>{
-    const list=SPOTS.filter(s=>s.region===r).sort((a,b)=>score(b)-score(a));
-    const top=list.filter(s=>score(s)>=4).length;
-    return el('div',{className:'card res'},el('h3',{textContent:r+'（4 分以上 '+top+' 個）'}),
-      el('ul',{},...list.map(s=>el('li',{},
-        el('span',{},s.name,el('small',{textContent:PEOPLE.map(p=>p+' '+((votes[p]||{})[s.id]||'－')).join('　')})),
-        el('b',{textContent:score(s)?'★'+score(s).toFixed(1):'－'})))));
+function paint() {
+  const s = SPOTS[i], v = mine()[s.id] || 0, done = me ? SPOTS.filter(x => mine()[x.id]).length : 0;
+  $('stars').replaceChildren(...[1,2,3,4,5].map(n => el('button', {
+    type: 'button', textContent: n <= v ? '★' : '☆', ariaLabel: n + ' 顆星',
+    onclick: () => {
+      if (!me) { pendingStar = { id: s.id, n }; openRoleModal(); return; }
+      (votes[me] = votes[me] || {})[s.id] = n;
+      paint();
+      Store.save(me, s.id, n).catch(() => $('note').textContent = '沒有存成功，請檢查網路後再點一次星星');
+    }
+  })));
+  $('hint').textContent = me
+    ? (v ? `${me} 的評分：${v} 顆星` : '點星星評分（5＝超想去，也可直接左右切換瀏覽）')
+    : '點星星會請你選一次角色並記住；純瀏覽可直接按左右鍵';
+  $('count').textContent = `第 ${i + 1} / ${SPOTS.length} 個景點`;
+  $('progText').textContent = me ? `${me} 已評 ${done} / ${SPOTS.length}` : '純瀏覽模式';
+  $('prog').style.width = (me ? done : (i + 1)) / SPOTS.length * 100 + '%';
+  [...$('jump').querySelectorAll('option')].forEach(o => {
+    const x = SPOTS[o.value];
+    o.textContent = (mine()[x.id] ? '★' + mine()[x.id] + ' ' : '') + `${Number(o.value) + 1}. ${x.name}`;
+  });
+  $('jump').value = i;
+}
+
+const at = () => Math.round($('track').scrollLeft / $('track').clientWidth);
+const to = k => { const n = SPOTS[i].photos.length; $('track').scrollTo({ left: ((k + n) % n) * $('track').clientWidth, behavior: 'smooth' }); };
+$('pl').onclick = () => to(at() - 1);
+$('pr').onclick = () => to(at() + 1);
+$('track').onscroll = () => [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === at()));
+$('topPrev').onclick = () => stepItem(-1);
+$('topNext').onclick = () => stepItem(1);
+$('prev').onclick = () => stepItem(-1);
+$('next').onclick = () => stepItem(1);
+$('jump').onchange = e => { i = +e.target.value; render(); };
+document.addEventListener('keydown', e => {
+  if (view !== 'vote' || !$('roleModal').classList.contains('hidden')) return;
+  if (e.key === 'ArrowLeft') stepItem(-1);
+  if (e.key === 'ArrowRight') stepItem(1);
+});
+
+function result() {
+  const score = s => { const a = PEOPLE.map(p => (votes[p] || {})[s.id]).filter(Boolean); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; };
+  const boxes = [...new Set(SPOTS.map(s => s.region))].map(r => {
+    const list = SPOTS.filter(s => s.region === r).sort((a, b) => score(b) - score(a));
+    const top = list.filter(s => score(s) >= 4).length;
+    return el('div', { className: 'card res' },
+      el('h3', { textContent: `${r}（4 分以上 ${top} 個）` }),
+      el('ul', {}, ...list.map(s => el('li', {},
+        el('span', {}, s.name, el('small', { textContent: PEOPLE.map(p => p + ' ' + ((votes[p] || {})[s.id] || '－')).join('　') })),
+        el('b', { textContent: score(s) ? '★' + score(s).toFixed(1) : '－' })
+      )))
+    );
   });
   $('table').replaceChildren(...boxes);
 }
 
-Store.watch(v=>{
-  votes=v;
-  if(!$('vote').classList.contains('hidden'))paint();
-  if(!$('result').classList.contains('hidden'))result();
-},()=>$('note').textContent='讀不到大家的評分，請檢查網路');
+updateRoleUI();
+render();
+
+Store.watch(v => {
+  votes = v;
+  if (!didInitJump && me) {
+    didInitJump = true;
+    const k = SPOTS.findIndex(s => !mine()[s.id]);
+    if (k > 0) { i = k; render(); return; }
+  }
+  if (view === 'vote') paint();
+  if (view === 'result') result();
+}, () => $('note').textContent = '讀不到大家的評分，請檢查網路');
 </script>
 </body>
 </html>

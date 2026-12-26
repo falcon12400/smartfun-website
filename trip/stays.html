@@ -4,32 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>看海旅行 住宿投票</title>
+<title>看海旅行｜住宿投票</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--blue:#2492d1;--red:#e04836;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(#fdfeff,var(--bg));min-height:100vh;min-height:100dvh}
-main{max-width:480px;margin:0 auto;padding:14px 16px 32px}
+main{max-width:480px;margin:0 auto;padding:12px 16px 32px}
 button,select{font:inherit}
 .hidden{display:none!important}
-.topbar{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}
-.topbar a{color:var(--blue);text-decoration:none;font-weight:700}
-.hero{text-align:center;padding:18px 0 12px}
-.hero h1{font-size:28px;margin-bottom:6px}
-.hero p{color:var(--soft);font-size:14px;line-height:1.5}
+
+/* 統一頂部列與主分頁（兩投票＋一時程） */
+.app-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.app-title{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.3px}
+.role-btn{border:1px solid #b8d6ea;background:#fff;color:var(--ink);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.main-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#dcecf7;padding:4px;border-radius:14px;margin-bottom:10px}
+.main-tabs a{text-align:center;text-decoration:none;color:#35556b;font-size:14px;font-weight:700;padding:8px 4px;border-radius:10px;white-space:nowrap}
+.main-tabs a.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(36,146,209,.28)}
+.sub-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.sub-tabs button{border:1.5px solid #bdd9ec;background:#fff;color:var(--blue);font-size:14px;font-weight:700;padding:8px 6px;border-radius:12px;cursor:pointer}
+.sub-tabs button.on{background:#e3f2fc;border-color:var(--blue);color:#115f8f}
+
+/* 角色未選提示（選完並記住後自動隱藏） */
+.role-banner{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff9eb;border:1px solid #f0d799;border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:13px;color:#6e5010}
+.role-banner button{flex:none;border:0;background:var(--blue);color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}
+
+/* 進度與左右快速切換項目列 */
+.meta-bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft);margin-bottom:5px}
+.bar{height:6px;background:#d9e8f2;border-radius:9px;overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .2s}
+.item-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.item-nav .nav-btn{flex:none;width:42px;height:42px;border-radius:12px;border:1.5px solid var(--blue);background:#fff;color:var(--blue);font-size:22px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.item-nav .nav-btn:active{background:#e3f2fc}
+.item-nav select{flex:1;min-width:0;height:42px;padding:0 10px;border:1.5px solid #9cc8e6;border-radius:12px;background:#f3f9fd;font-size:15px;color:var(--ink)}
+
 .card{background:#fff;border-radius:18px;box-shadow:0 8px 24px rgba(20,90,140,.1);padding:16px;margin-bottom:12px}
-label{display:block;font-weight:700;margin-bottom:8px}
-select{width:100%;padding:12px;border:1.5px solid #9cc8e6;border-radius:12px;background:#f3f9fd;font-size:16px}
 .btn{width:100%;padding:13px;border-radius:14px;border:1.5px solid var(--blue);background:var(--blue);color:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:center;text-decoration:none;display:block}
 .btn.ghost{background:#fff;color:var(--blue)}
 .btn:disabled{opacity:.4}
 .row{display:flex;gap:10px;margin-top:12px}
-.top{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft);margin-bottom:8px}
-.link{background:none;border:0;color:var(--blue);padding:6px 0;cursor:pointer;font-weight:700}
-.bar{height:7px;background:#d9e8f2;border-radius:9px;overflow:hidden;margin-bottom:10px}
-.bar i{display:block;height:100%;background:var(--blue)}
-#jump{margin-bottom:10px;font-size:15px;padding:10px}
 .gallery{position:relative;border-radius:18px;overflow:hidden;background:#d9e8f2;aspect-ratio:4/3}
 .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
@@ -52,7 +65,7 @@ h2{font-size:20px;margin:3px 0 6px}
 .links{margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;font-size:14px}
 .links a{color:var(--blue);font-weight:700;text-decoration:none}
 
-/* 互動相對位置地圖（只顯示當晚 6 間住宿＋地標，純編號圓點不互擋＋下方編號對照表） */
+/* 互動相對位置地圖（純編號圓點不互擋＋下方編號對照表） */
 .mapbox{margin-top:12px;border-top:1px solid #e6eff5;padding-top:10px}
 .maphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;gap:6px;flex-wrap:wrap}
 .maphead b{color:var(--blue)}
@@ -102,37 +115,54 @@ h2{font-size:20px;margin:3px 0 6px}
 .lb-grid span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.68);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px}
 .lb-foot{padding:10px 14px 14px;text-align:center;font-size:13px;color:#cfe3f2;border-top:1px solid rgba(255,255,255,.12)}
 .lb-foot a{color:#7cc8ff;font-weight:700;text-decoration:none;margin-left:10px}
+
+/* 角色設定彈窗 */
+.modal-bg{position:fixed;inset:0;z-index:1000;background:rgba(16,32,44,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;color:var(--ink);border-radius:20px;width:100%;max-width:380px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.modal h3{font-size:18px;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--soft);line-height:1.5;margin-bottom:12px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.role-opt{padding:12px 8px;border-radius:12px;border:1.5px solid #b8d6ea;background:#f5fafd;color:var(--ink);font-size:16px;font-weight:700;cursor:pointer}
+.role-opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.modal-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.modal-link{background:none;border:0;color:var(--soft);font-size:13px;cursor:pointer;padding:6px 2px;text-decoration:underline}
+.modal-close{border:0;background:#e6eff5;color:var(--ink);border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
 <main>
-  <div class="topbar">
-    <a href="index.html">‹ 景點投票</a>
-    <a href="days.html">每日行程 ›</a>
+  <div class="app-header">
+    <div class="app-title">看海旅行 2027</div>
+    <button class="role-btn" id="roleBtn" type="button">⚙️ 選擇角色</button>
   </div>
 
-  <section id="home">
-    <div class="hero">
-      <h1>看海旅行 住宿投票</h1>
-      <p>1/31 宜蘭・2/1 九份・2/3 台北，每晚 6 間（共 18 間）<br>含實景燈箱＋6 間住宿標名互動地圖</p>
-    </div>
-    <div class="card">
-      <label for="who">請選擇你的角色</label>
-      <select id="who"><option value="">請選擇你的角色</option></select>
-    </div>
-    <div class="row"><button class="btn" id="start" disabled>開始幫住宿打星</button></div>
-    <div class="row"><button class="btn ghost" data-go="result">看大家的住宿評分</button></div>
-    <div class="row"><a class="btn ghost" id="mymapsBtn" target="_blank" rel="noopener">🗺️ 開啟 Google 我的地圖（總覽）</a></div>
-  </section>
+  <nav class="main-tabs" aria-label="主選單">
+    <a href="index.html">🌊 景點投票</a>
+    <a class="on" href="stays.html">🏨 住宿投票</a>
+    <a href="days.html">🗓️ 每日行程</a>
+  </nav>
 
-  <section id="vote" class="hidden">
-    <div class="top"><button class="link" data-go="home">‹ 換角色</button><span id="count"></span><button class="link" data-go="result">看結果</button></div>
+  <div class="sub-tabs" role="tablist">
+    <button class="on" id="tabVote" type="button" role="tab">⭐ 瀏覽與投票</button>
+    <button id="tabResult" type="button" role="tab">📊 看大家結果</button>
+  </div>
+
+  <section id="vote">
+    <div class="role-banner hidden" id="roleBanner">
+      <span>目前為純瀏覽，選完角色會自動記住</span>
+      <button type="button" id="bannerPick">選角色</button>
+    </div>
+    <div class="meta-bar"><span id="count"></span><span id="progText"></span></div>
     <div class="bar"><i id="prog"></i></div>
-    <select id="jump" aria-label="跳到住宿"></select>
+    <div class="item-nav">
+      <button class="nav-btn" id="topPrev" type="button" aria-label="上一間住宿">‹</button>
+      <select id="jump" aria-label="跳到住宿"></select>
+      <button class="nav-btn" id="topNext" type="button" aria-label="下一間住宿">›</button>
+    </div>
     <div class="gallery">
       <div class="track" id="track"></div>
-      <button class="arrow l" id="pl" type="button" aria-label="上一張">‹</button>
-      <button class="arrow r" id="pr" type="button" aria-label="下一張">›</button>
+      <button class="arrow l" id="pl" type="button" aria-label="上一張照片">‹</button>
+      <button class="arrow r" id="pr" type="button" aria-label="下一張照片">›</button>
       <button class="zoom-pill" id="openLb" type="button">🔍 燈箱／小圖</button>
     </div>
     <div class="dots" id="dots"></div>
@@ -152,12 +182,12 @@ h2{font-size:20px;margin:3px 0 6px}
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
     </div>
-    <div class="row"><button class="btn ghost" id="prev">上一間</button><button class="btn" id="next">下一間</button></div>
+    <div class="row"><button class="btn ghost" id="prev" type="button">‹ 上一間</button><button class="btn" id="next" type="button">下一間 ›</button></div>
   </section>
 
   <section id="result" class="hidden">
-    <div class="top"><button class="link" id="back">‹ 回去</button><span>大家的住宿評分</span><span></span></div>
     <div id="table"></div>
+    <div class="row"><a class="btn ghost" id="mymapsBtn" target="_blank" rel="noopener">🗺️ 開啟 Google 我的地圖（總覽）</a></div>
   </section>
   <p id="note"></p>
 </main>
@@ -183,6 +213,19 @@ h2{font-size:20px;margin:3px 0 6px}
   <div class="lb-foot">
     <span id="lbCap"></span>
     <a id="lbMore" target="_blank" rel="noopener">📸 去 Google 地圖看更多實拍</a>
+  </div>
+</div>
+
+<!-- 角色設定彈窗 -->
+<div class="modal-bg hidden" id="roleModal" role="dialog" aria-modal="true" aria-label="設定角色">
+  <div class="modal">
+    <h3>選擇你的角色</h3>
+    <p>選完後會自動記住，下次打開景點投票或住宿投票都不用再選（想換人再點右上角 ⚙️）。</p>
+    <div class="role-grid" id="roleGrid"></div>
+    <div class="modal-actions">
+      <button class="modal-link" id="roleClear" type="button">先純瀏覽（不選角色）</button>
+      <button class="modal-close" id="roleClose" type="button">關閉</button>
+    </div>
   </div>
 </div>
 
@@ -231,9 +274,18 @@ const StayStore = (() => {
 })();
 
 const PEOPLE = ['修儀','小南','士誠','榮馨'];
+const ROLE_KEY = 'smartfun_trip_role';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let me = '', i = 0, votes = {}, last = 'home';
+
+function getSavedRole() {
+  try { const r = localStorage.getItem(ROLE_KEY) || ''; return PEOPLE.includes(r) ? r : ''; } catch { return ''; }
+}
+function saveRole(r) {
+  try { if (r) localStorage.setItem(ROLE_KEY, r); else localStorage.removeItem(ROLE_KEY); } catch {}
+}
+
+let me = getSavedRole(), i = 0, votes = {}, view = 'vote', pendingStar = null, didInitJump = false;
 
 // ===== 互動地圖（Leaflet + OSM，純編號圓點＋像素防重疊散開＋下方編號對照表）=====
 let mapInst = null, mapLayer = null, mapMarkers = [];
@@ -290,7 +342,6 @@ function renderStayMap(curStay) {
   const landmarks = (STAY_LANDMARKS[curStay.region] || []);
   const pts = [];
 
-  // 地標（黃色星號小圓點，點開看地標名稱）
   landmarks.forEach(lm => {
     pts.push([lm.lat, lm.lng]);
     const cleanName = lm.name.replace(/^⭐\s*/, '');
@@ -300,7 +351,6 @@ function renderStayMap(curStay) {
     mapMarkers.push(m);
   });
 
-  // 6 間住宿（純編號小圓點：紅＝目前、藍＝其他；點圓點看名稱與跳轉）
   sameRegion.forEach((s, idx) => {
     const isCur = s.id === curStay.id;
     pts.push([s.lat, s.lng]);
@@ -315,7 +365,7 @@ function renderStayMap(curStay) {
     if (!isCur) {
       const btn = document.createElement('button');
       btn.className = 'pop-jump';
-      btn.textContent = '跳到這間評分';
+      btn.textContent = '跳到這間';
       btn.onclick = () => { i = globalIdx; render(); };
       popDiv.append(document.createElement('br'), btn);
     }
@@ -323,7 +373,6 @@ function renderStayMap(curStay) {
     mapMarkers.push(m);
   });
 
-  // 地圖下方編號對照清單（點一下直接跳到該間住宿）
   $('mapLegend').replaceChildren(...sameRegion.map((s, idx) => {
     const isCur = s.id === curStay.id;
     const globalIdx = STAYS.findIndex(x => x.id === s.id);
@@ -398,38 +447,75 @@ $('lbSingle').addEventListener('touchend', e => {
   if (Math.abs(dx) > 40 && lbItems.length > 1) { lbIdx = (lbIdx + (dx < 0 ? 1 : -1) + lbItems.length) % lbItems.length; renderLightbox(); }
 });
 document.addEventListener('keydown', e => {
-  if ($('lb').classList.contains('hidden')) return;
-  if (e.key === 'Escape') closeLightbox();
-  if (lbMode === 'single' && lbItems.length > 1) {
-    if (e.key === 'ArrowLeft') { lbIdx = (lbIdx - 1 + lbItems.length) % lbItems.length; renderLightbox(); }
-    if (e.key === 'ArrowRight') { lbIdx = (lbIdx + 1) % lbItems.length; renderLightbox(); }
+  if (!$('lb').classList.contains('hidden')) {
+    if (e.key === 'Escape') closeLightbox();
+    if (lbMode === 'single' && lbItems.length > 1) {
+      if (e.key === 'ArrowLeft') { lbIdx = (lbIdx - 1 + lbItems.length) % lbItems.length; renderLightbox(); }
+      if (e.key === 'ArrowRight') { lbIdx = (lbIdx + 1) % lbItems.length; renderLightbox(); }
+    }
+    return;
+  }
+  if (view === 'vote' && $('roleModal').classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft') stepItem(-1);
+    if (e.key === 'ArrowRight') stepItem(1);
   }
 });
 
 $('mymapsBtn').href = MY_MAPS_URL;
-PEOPLE.forEach(p => $('who').append(el('option', { value: p, textContent: p })));
-$('who').onchange = e => $('start').disabled = !e.target.value;
 [...new Set(STAYS.map(s => s.region))].forEach(r => {
   const g = el('optgroup', { label: r });
   STAYS.forEach((s, k) => { if (s.region === r) g.append(el('option', { value: k })); });
   $('jump').append(g);
 });
 
-const mine = () => votes[me] || {};
-function show(view) {
-  if (view === 'result') { last = me && !$('vote').classList.contains('hidden') ? 'vote' : 'home'; result(); }
-  ['home', 'vote', 'result'].forEach(v => $(v).classList.toggle('hidden', v !== view));
+const mine = () => me ? (votes[me] || {}) : {};
+
+function updateRoleUI() {
+  $('roleBtn').textContent = me ? `⚙️ ${me}` : '⚙️ 選擇角色';
+  $('roleBanner').classList.toggle('hidden', !!me);
+  $('roleGrid').replaceChildren(...PEOPLE.map(p => {
+    const b = el('button', { type: 'button', className: 'role-opt' + (p === me ? ' on' : ''), textContent: p });
+    b.onclick = () => {
+      me = p; saveRole(p);
+      closeRoleModal();
+      if (pendingStar) {
+        const { id, n } = pendingStar; pendingStar = null;
+        (votes[me] = votes[me] || {})[id] = n;
+        StayStore.save(me, id, n).catch(() => $('note').textContent = '沒有存成功，請檢查網路後再點一次星星');
+      }
+      updateRoleUI(); paint();
+      if (view === 'result') result();
+    };
+    return b;
+  }));
+}
+function openRoleModal() { updateRoleUI(); $('roleModal').classList.remove('hidden'); }
+function closeRoleModal() { $('roleModal').classList.add('hidden'); pendingStar = null; }
+$('roleBtn').onclick = openRoleModal;
+$('bannerPick').onclick = openRoleModal;
+$('roleClose').onclick = closeRoleModal;
+$('roleClear').onclick = () => { me = ''; saveRole(''); closeRoleModal(); updateRoleUI(); paint(); };
+$('roleModal').onclick = e => { if (e.target === $('roleModal')) closeRoleModal(); };
+
+function show(nextView) {
+  view = nextView;
+  $('tabVote').classList.toggle('on', view === 'vote');
+  $('tabResult').classList.toggle('on', view === 'result');
+  $('vote').classList.toggle('hidden', view !== 'vote');
+  $('result').classList.toggle('hidden', view !== 'result');
+  if (view === 'result') result();
+  else renderStayMap(STAYS[i]);
   scrollTo(0, 0);
 }
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
-$('back').onclick = () => show(last);
-$('start').onclick = () => {
-  me = $('who').value;
-  const k = STAYS.findIndex(s => !mine()[s.id]);
-  i = k < 0 ? 0 : k;
-  show('vote');
+$('tabVote').onclick = () => show('vote');
+$('tabResult').onclick = () => show('result');
+
+function stepItem(delta) {
+  didInitJump = true;
+  i = (i + delta + STAYS.length) % STAYS.length;
   render();
-};
+  scrollTo(0, 0);
+}
 
 function render() {
   const s = STAYS[i];
@@ -464,28 +550,30 @@ function render() {
   $('dots').replaceChildren(...s.photos.map((_, k) => el('i', { className: k ? '' : 'on' })));
   $('pl').classList.toggle('hidden', s.photos.length < 2);
   $('pr').classList.toggle('hidden', s.photos.length < 2);
-  $('prev').disabled = i === 0;
-  $('next').textContent = i === STAYS.length - 1 ? '完成，看結果' : '下一間';
   paint();
   renderStayMap(s);
 }
 
 function paint() {
-  const s = STAYS[i], v = mine()[s.id] || 0, done = STAYS.filter(x => mine()[x.id]).length;
+  const s = STAYS[i], v = mine()[s.id] || 0, done = me ? STAYS.filter(x => mine()[x.id]).length : 0;
   $('stars').replaceChildren(...[1,2,3,4,5].map(n => el('button', {
     type: 'button', textContent: n <= v ? '★' : '☆', ariaLabel: n + ' 顆星',
     onclick: () => {
+      if (!me) { pendingStar = { id: s.id, n }; openRoleModal(); return; }
       (votes[me] = votes[me] || {})[s.id] = n;
       paint();
       StayStore.save(me, s.id, n).catch(() => $('note').textContent = '沒有存成功，請檢查網路後再點一次星星');
     }
   })));
-  $('hint').textContent = v ? me + ' 的評分：' + v + ' 顆星' : '點星星評分（5＝最想住）';
-  $('count').textContent = me + '｜' + (i + 1) + ' / ' + STAYS.length + '（已評 ' + done + '）';
-  $('prog').style.width = done / STAYS.length * 100 + '%';
+  $('hint').textContent = me
+    ? (v ? `${me} 的評分：${v} 顆星` : '點星星評分（5＝最想住，也可直接左右切換瀏覽）')
+    : '點星星會請你選一次角色並記住；純瀏覽可直接按左右鍵';
+  $('count').textContent = `第 ${i + 1} / ${STAYS.length} 間住宿`;
+  $('progText').textContent = me ? `${me} 已評 ${done} / ${STAYS.length}` : '純瀏覽模式';
+  $('prog').style.width = (me ? done : (i + 1)) / STAYS.length * 100 + '%';
   [...$('jump').querySelectorAll('option')].forEach(opt => {
     const x = STAYS[opt.value];
-    opt.textContent = (mine()[x.id] ? '★' + mine()[x.id] + ' ' : '　　') + x.name + '（' + x.price.split('／')[0] + '）';
+    opt.textContent = (mine()[x.id] ? '★' + mine()[x.id] + ' ' : '') + `${Number(opt.value) + 1}. ${x.short}（${x.price.split('／')[0].replace('NT$', '$')}）`;
   });
   $('jump').value = i;
 }
@@ -495,8 +583,10 @@ const to = k => { const n = STAYS[i].photos.length; $('track').scrollTo({ left: 
 $('pl').onclick = () => to(at() - 1);
 $('pr').onclick = () => to(at() + 1);
 $('track').onscroll = () => [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === at()));
-$('prev').onclick = () => { i--; render(); scrollTo(0, 0); };
-$('next').onclick = () => { if (i === STAYS.length - 1) return show('result'); i++; render(); scrollTo(0, 0); };
+$('topPrev').onclick = () => stepItem(-1);
+$('topNext').onclick = () => stepItem(1);
+$('prev').onclick = () => stepItem(-1);
+$('next').onclick = () => stepItem(1);
 $('jump').onchange = e => { i = +e.target.value; render(); };
 
 function result() {
@@ -519,10 +609,18 @@ function result() {
   $('table').replaceChildren(...boxes);
 }
 
+updateRoleUI();
+render();
+
 StayStore.watch(v => {
   votes = v;
-  if (!$('vote').classList.contains('hidden')) paint();
-  if (!$('result').classList.contains('hidden')) result();
+  if (!didInitJump && me) {
+    didInitJump = true;
+    const k = STAYS.findIndex(s => !mine()[s.id]);
+    if (k > 0) { i = k; render(); return; }
+  }
+  if (view === 'vote') paint();
+  if (view === 'result') result();
 }, () => $('note').textContent = '讀不到大家的住宿評分，請檢查網路');
 </script>
 </body>

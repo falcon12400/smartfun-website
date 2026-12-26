@@ -1,16 +1,21 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>看海旅行 每日行程</title>
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>看海旅行｜每日行程</title>
 <style>
 :root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:#eef7fc}
 main{max-width:480px;margin:0 auto;padding:12px 16px 32px}
-.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px}
-.topbar a{color:var(--blue);text-decoration:none;font-weight:700}
-.topbar span{color:var(--soft);font-size:13px}
-nav{display:flex;gap:6px}
-nav a{flex:1;text-align:center;text-decoration:none;color:var(--blue);border:1.5px solid var(--blue);border-radius:12px;padding:6px 0;font-weight:700;background:#fff}
-nav a small{display:block;font-weight:400;font-size:12px}
-nav a.on{background:var(--blue);color:#fff}
+button{font:inherit}
+.hidden{display:none!important}
+.app-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.app-title{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:.3px}
+.role-btn{border:1px solid #b8d6ea;background:#fff;color:var(--ink);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.main-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#dcecf7;padding:4px;border-radius:14px;margin-bottom:10px}
+.main-tabs a{text-align:center;text-decoration:none;color:#35556b;font-size:14px;font-weight:700;padding:8px 4px;border-radius:10px;white-space:nowrap}
+.main-tabs a.on{background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(36,146,209,.28)}
+nav.days-nav{display:flex;gap:6px}
+nav.days-nav a{flex:1;text-align:center;text-decoration:none;color:var(--blue);border:1.5px solid var(--blue);border-radius:12px;padding:6px 0;font-weight:700;background:#fff}
+nav.days-nav a small{display:block;font-weight:400;font-size:12px}
+nav.days-nav a.on{background:var(--blue);color:#fff}
 h1{font-size:25px;margin:16px 0 2px}.sub{color:var(--soft);font-size:14px}
 h2{font-size:18px;margin:20px 0 8px}
 .card{background:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(20,90,140,.1);padding:14px;margin-bottom:10px}
@@ -32,7 +37,33 @@ iframe{width:100%;height:300px;border:0;border-radius:16px;background:#d9e8f2}
 .arrow.l{left:6px}.arrow.r{right:6px}
 .count{text-align:center;font-size:13px;color:var(--soft);margin-top:5px}
 .note{font-size:13px;color:var(--soft);line-height:1.6;margin-top:16px;padding:10px 12px;background:#fff;border-radius:12px}
-</style></head><body><main id="app"></main><script>
+.modal-bg{position:fixed;inset:0;z-index:1000;background:rgba(16,32,44,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;color:var(--ink);border-radius:20px;width:100%;max-width:380px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.modal h3{font-size:18px;margin-bottom:6px}
+.modal p{font-size:13px;color:var(--soft);line-height:1.5;margin-bottom:12px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.role-opt{padding:12px 8px;border-radius:12px;border:1.5px solid #b8d6ea;background:#f5fafd;color:var(--ink);font-size:16px;font-weight:700;cursor:pointer}
+.role-opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.modal-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.modal-link{background:none;border:0;color:var(--soft);font-size:13px;cursor:pointer;padding:6px 2px;text-decoration:underline}
+.modal-close{border:0;background:#e6eff5;color:var(--ink);border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer}
+</style></head><body><main id="app"></main>
+<div class="modal-bg hidden" id="roleModal" role="dialog" aria-modal="true" aria-label="設定角色">
+  <div class="modal">
+    <h3>選擇你的角色</h3>
+    <p>選完後會自動記住，切換到景點投票或住宿投票時不用再重選。</p>
+    <div class="role-grid" id="roleGrid"></div>
+    <div class="modal-actions">
+      <button class="modal-link" id="roleClear" type="button">改為純瀏覽</button>
+      <button class="modal-close" id="roleClose" type="button">關閉</button>
+    </div>
+  </div>
+</div>
+<script>
+const PEOPLE=["修儀","小南","士誠","榮馨"],ROLE_KEY="smartfun_trip_role";
+const getSavedRole=()=>{try{const r=localStorage.getItem(ROLE_KEY)||"";return PEOPLE.includes(r)?r:""}catch{return""}};
+const saveRole=r=>{try{if(r)localStorage.setItem(ROLE_KEY,r);else localStorage.removeItem(ROLE_KEY)}catch{}};
+let me=getSavedRole();
 // o(名稱, 標籤, 說明, 地圖搜尋字, 訂房連結)；標籤以 ? 開頭＝待確認／未決定
 const o=(n,t,d,q,url)=>({n,t,d,q,url});
 const DAYS=[
@@ -135,8 +166,9 @@ const card=x=>`<div class="card opt"><h3>${x.n}${x.t?`<span class="tag ${x.t[0]=
 const cards=l=>l.length<2?l.map(card).join(""):`<div class="sw"><div class="track">${l.map(card).join("")}</div><button class="arrow l" type="button" aria-label="上一個">‹</button><button class="arrow r" type="button" aria-label="下一個">›</button><div class="count">1／${l.length}　左右切換</div></div>`;
 const r=D.route;
 document.title=`${D.date} ${D.area}｜看海旅行`;
-app.innerHTML=`<div class="topbar"><a href="index.html">‹ 景點投票</a><a href="stays.html">🛏️ 住宿投票</a><span>2027/1/31–2/4</span></div>
-<nav>${DAYS.map((d,k)=>`<a class="${k==i?"on":""}" href="?d=${k+1}">${d.date}<small>${d.area}</small></a>`).join("")}</nav>
+app.innerHTML=`<div class="app-header"><div class="app-title">看海旅行 2027</div><button class="role-btn" id="roleBtn" type="button">${me?"⚙️ "+me:"⚙️ 選擇角色"}</button></div>
+<nav class="main-tabs" aria-label="主選單"><a href="index.html">🌊 景點投票</a><a href="stays.html">🏨 住宿投票</a><a class="on" href="days.html">🗓️ 每日行程</a></nav>
+<nav class="days-nav">${DAYS.map((d,k)=>`<a class="${k==i?"on":""}" href="?d=${k+1}">${d.date}<small>${d.area}</small></a>`).join("")}</nav>
 <h1>第 ${i+1} 天　${D.area}</h1><p class="sub">2027/${D.date}（${D.w}）｜時間為估計</p>
 <h2>🕘 行程</h2><div class="card"><ul class="tl">${D.tl.map(t=>`<li><b>${t[0]}</b><span>${t[1]}</span></li>`).join("")}</ul></div>
 <h2>🗺️ 路線地圖</h2><iframe loading="lazy" src="https://maps.google.com/maps?hl=zh-TW&saddr=${e(r[0])}&daddr=${r.slice(1).map(e).join("+to:")}&output=embed"></iframe>
@@ -149,4 +181,14 @@ document.querySelectorAll(".sw").forEach(w=>{const t=w.querySelector(".track"),n
 const go=k=>t.scrollTo({left:(at()+k+n)%n*t.clientWidth,behavior:"smooth"});
 w.querySelector(".l").onclick=()=>go(-1);w.querySelector(".r").onclick=()=>go(1);
 t.onscroll=()=>w.querySelector(".count").textContent=`${at()+1}／${n}　左右切換`});
+const modal=document.getElementById("roleModal"),grid=document.getElementById("roleGrid"),roleBtn=document.getElementById("roleBtn");
+function renderRoleModal(){
+  roleBtn.textContent=me?"⚙️ "+me:"⚙️ 選擇角色";
+  grid.innerHTML=PEOPLE.map(p=>`<button type="button" class="role-opt${p===me?" on":""}" data-p="${p}">${p}</button>`).join("");
+  grid.querySelectorAll("button").forEach(b=>b.onclick=()=>{me=b.dataset.p;saveRole(me);modal.classList.add("hidden");renderRoleModal()});
+}
+roleBtn.onclick=()=>{renderRoleModal();modal.classList.remove("hidden")};
+document.getElementById("roleClose").onclick=()=>modal.classList.add("hidden");
+document.getElementById("roleClear").onclick=()=>{me="";saveRole("");modal.classList.add("hidden");renderRoleModal()};
+modal.onclick=ev=>{if(ev.target===modal)modal.classList.add("hidden")};
 </script></body></html>
