@@ -33,8 +33,8 @@ iframe{width:100%;height:300px;border:0;border-radius:16px;background:#d9e8f2}
 .count{text-align:center;font-size:13px;color:var(--soft);margin-top:5px}
 .note{font-size:13px;color:var(--soft);line-height:1.6;margin-top:16px;padding:10px 12px;background:#fff;border-radius:12px}
 </style></head><body><main id="app"></main><script>
-// o(名稱, 標籤, 說明, 地圖搜尋字)；標籤以 ? 開頭＝待確認／未決定
-const o=(n,t,d,q)=>({n,t,d,q});
+// o(名稱, 標籤, 說明, 地圖搜尋字, 訂房連結)；標籤以 ? 開頭＝待確認／未決定
+const o=(n,t,d,q,url)=>({n,t,d,q,url});
 const DAYS=[
 {date:"1/31",w:"日",area:"宜蘭",
  tl:[["07:00","台北出發"],["08:30","梅花湖"],["11:15","午餐：南方澳富美"],["13:00","內埤海灘"],["14:30","賣捌所（下午茶）"],["18:00","晚餐（候選）"]],
@@ -47,9 +47,10 @@ const DAYS=[
    ]]
  ],
  stay:[
-   o("尹媽媽溫馨小屋","建議","兩間房參考價 NT$4,700，含早餐（12/25 查價）<br>宜蘭市南橋一路268巷3號","尹媽媽溫馨小屋 宜蘭"),
-   o("行口文旅","?備選","宜蘭火車站旁、近賣捌所，文創商旅（2 間房價依 1/31 重查）","行口文旅 宜蘭"),
-   o("蘭天民宿","?備選","宜蘭市區高評價民宿（2 間房價依 1/31 重查）","蘭天民宿 宜蘭")
+   o("尹媽媽溫馨小屋","?備選","宜蘭市南橋一路268巷3號｜雙人房約 NT$1,700 起（兩間參考價 NT$4,700，含早餐）","尹媽媽溫馨小屋 宜蘭","https://www.booking.com/hotel/tw/yin-mama-warm-house.zh-tw.html?checkin=2027-01-31&checkout=2027-02-01"),
+   o("不想上班 Out and Off","?備選","宜蘭縣員山鄉深洲路103號｜雙人房約 NT$3,400 起（兩間房價依人數查）","不想上班民宿 員山","https://www.booking.com/hotel/tw/bu-xiang-shang-ban-out-and-off.zh-tw.html?checkin=2027-01-31&checkout=2027-02-01"),
+   o("Hsueh House（薛宅）","?備選","宜蘭市民權路三段60巷50號｜雙人房約 NT$2,180 起（兩間房價依人數查）","Hsueh House 宜蘭市民權路三段60巷50號","https://www.booking.com/hotel/tw/hsueh-house-yi-lan-xian.zh-tw.html?checkin=2027-01-31&checkout=2027-02-01"),
+   o("雲海軒 Sky Ocean","?備選","宜蘭市南橋一路268巷1號（尹媽媽隔壁）｜雙人房約 NT$1,890 起，含早餐","雲海軒 宜蘭","https://www.booking.com/hotel/tw/yun-hai-xuan.zh-tw.html?checkin=2027-01-31&checkout=2027-02-01")
  ],
  opt:[
    o("粉鳥林漁港","順路加排","山海交界礁岩漁港，天氣好可接在南方澳後（停留約 1 小時）","粉鳥林漁港 蘇澳"),
@@ -82,9 +83,7 @@ const DAYS=[
    ["晚餐",[o("基隆廟口夜市","投票 4.75","仁三路一帶，小吃選擇多、暖胃不怕下雨","基隆廟口夜市")]]
  ],
  stay:[
-   o("安樓文旅 Enzo House","指定","四人房＋雙人房參考價 NT$7,312｜仁三路11之4號｜02-2425-0220<br>待問：雙人房能否住 2 大 1 小","安樓文旅 基隆"),
-   o("長榮桂冠酒店（基隆）","?備選","附地下免費停車場與室內泳池，步行至廟口約 10 分鐘（2 間房價依 2/2 重查）","長榮桂冠酒店 基隆"),
-   o("集好旅店 KEEBE Hotel","?備選","愛四路廟口夜市旁，下樓即鬧區（2 間房價依 2/2 重查）","集好旅店 基隆")
+   o("安樓文旅 Enzo House","指定","基隆市仁愛區仁三路11之4號｜02-2425-0220（近基隆廟口夜市）","安樓文旅 基隆")
  ],
  opt:[
    o("野柳地質公園","順路加排","女王頭與海蝕奇岩，時間充裕可往萬里延伸（停留約 2 小時）","野柳地質公園"),
@@ -132,7 +131,7 @@ const DAYS=[
  ]}
 ];
 const i=Math.min(Math.max((+new URLSearchParams(location.search).get("d")||1)-1,0),DAYS.length-1),D=DAYS[i],e=encodeURIComponent;
-const card=x=>`<div class="card opt"><h3>${x.n}${x.t?`<span class="tag ${x.t[0]=="?"?"w":""}">${x.t.replace("?","")}</span>`:""}</h3><p>${x.d}</p><a href="https://www.google.com/maps/search/?api=1&query=${e(x.q)}" target="_blank" rel="noopener">📍 地圖</a><a href="https://www.google.com/search?q=${e(x.q+" 評價")}" target="_blank" rel="noopener">⭐ 評價</a></div>`;
+const card=x=>`<div class="card opt"><h3>${x.n}${x.t?`<span class="tag ${x.t[0]=="?"?"w":""}">${x.t.replace("?","")}</span>`:""}</h3><p>${x.d}</p><a href="https://www.google.com/maps/search/?api=1&query=${e(x.q)}" target="_blank" rel="noopener">📍 地圖</a><a href="https://www.google.com/search?q=${e(x.q+" 評價")}" target="_blank" rel="noopener">⭐ 評價</a>${x.url?`<a href="${x.url}" target="_blank" rel="noopener">🔗 Booking</a>`:""}</div>`;
 const cards=l=>l.length<2?l.map(card).join(""):`<div class="sw"><div class="track">${l.map(card).join("")}</div><button class="arrow l" type="button" aria-label="上一個">‹</button><button class="arrow r" type="button" aria-label="下一個">›</button><div class="count">1／${l.length}　左右切換</div></div>`;
 const r=D.route;
 document.title=`${D.date} ${D.area}｜看海旅行`;
