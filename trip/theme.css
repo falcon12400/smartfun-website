@@ -1,59 +1,125 @@
-/* 2 日系手帳、3 深色大照片、4 復古明信片；1 海洋藍白是 index.html 內建樣式 */
-.styles{display:flex;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap;font-size:13px}
-.styles a{padding:5px 11px;border-radius:99px;border:1px solid var(--blue);color:var(--blue);text-decoration:none}
-.styles a.on{background:var(--blue);color:#fff}
+/* 看海旅行 2027 — 四種介面風格（三頁共用：index / stays / days）
+   s1 海洋清新藍白（預設）｜s2 日系手帳插畫｜s3 深色沉浸大照片｜s4 復古旅行明信片 */
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.theme-opt{padding:9px 8px;border-radius:10px;border:1.5px solid #b8d6ea;background:#f5fafd;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;text-align:center}
+.theme-opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .deco{display:none}
 
-/* ===== 2 手帳 ===== */
-body.s2{--blue:#d8663f;--ink:#54392a;--soft:#8a7062;--bg:#f8f0df;background:#fbf6ea radial-gradient(#e9dcc2 1px,transparent 1.4px) 0 0/16px 16px;font-family:"jf open huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
-.s2 .hero{position:relative;padding-top:44px}
-.s2 .hero::before,.s2 .hero::after{content:"";position:absolute;top:8px;width:120px;height:26px;opacity:.85;background:repeating-linear-gradient(45deg,#bfe0dd 0 7px,#e8f5f2 7px 14px)}
-.s2 .hero::before{left:-18px;transform:rotate(-9deg)}
-.s2 .hero::after{right:-18px;transform:rotate(8deg);background:repeating-linear-gradient(-45deg,#f6cfa8 0 7px,#fbe8d4 7px 14px)}
-.s2 .card{background:#fffdf6;border:2px solid #b79a80;border-radius:14px;box-shadow:4px 5px 0 rgba(120,90,60,.16)}
-.s2 select{background:#fffdf6;border:2px solid #b79a80;color:var(--ink)}
-.s2 .btn{border-radius:99px;border:2px solid #8a5a3c;background:#ee9355;box-shadow:3px 4px 0 rgba(120,90,60,.2)}
-.s2 .btn.ghost{background:#fffdf6;color:#4d7f8c}
-.s2 #count{background:#bfe0dd;color:var(--ink);padding:3px 12px;transform:rotate(-1.5deg)}
-.s2 .gallery{background:#fff;border:12px solid #fff;border-bottom-width:34px;border-radius:4px;box-shadow:0 0 0 2px #cdb79d,6px 8px 18px rgba(90,60,30,.18);transform:rotate(-1deg)}
-.s2 .stars button{color:#eeb23f}
-.s2 h2,.s2 .region{text-align:center}
-.s2 .dots i.on,.s2 .bar i{background:#8a5a3c}
+/* ===== s2 日系手帳插畫 ===== */
+body.s2{--blue:#d8663f;--ink:#54392a;--soft:#8a7062;--bg:#f8f0df;background:#fbf6ea radial-gradient(#e6d7b9 1.2px,transparent 1.4px) 0 0/16px 16px;font-family:"jf open huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.s2 .app-title{color:#54392a}
+.s2 .role-btn{background:#fffdf6;border:1.5px solid #b79a80;color:#54392a;box-shadow:2px 2px 0 rgba(120,90,60,.16)}
+.s2 .main-tabs{background:#f0e4cc;border:1.5px solid #cdb79d}
+.s2 .main-tabs a{color:#6e5240}
+.s2 .main-tabs a.on{background:#d8663f;color:#fff;box-shadow:0 2px 0 rgba(120,60,30,.28)}
+.s2 .sub-tabs button{background:#fffdf6;border-color:#cdb79d;color:#4d7f8c}
+.s2 .sub-tabs button.on{background:#e5f2ef;border-color:#4d7f8c;color:#2e5d68}
+.s2 .role-banner{background:#fff8e6;border-color:#d9b882;color:#6e5010}
+.s2 .role-banner button{background:#d8663f}
+.s2 .bar{background:#eadcc4}
+.s2 .bar i,.s2 .dots i.on{background:#8a5a3c}
+.s2 .item-nav .nav-btn,.s2 .item-nav select{background:#fffdf6;border:2px solid #b79a80;color:#54392a}
+.s2 .gallery{background:#fff;border:10px solid #fff;border-bottom-width:22px;border-radius:6px;box-shadow:0 0 0 2px #cdb79d,4px 6px 14px rgba(90,60,30,.16);transform:rotate(-0.5deg)}
+.s2 .card{background:#fffdf6;border:2px solid #b79a80;border-radius:14px;box-shadow:3px 4px 0 rgba(120,90,60,.15)}
+.s2 .region,.s2 .score,.s2 .meal,.s2 .tl b,.s2 .maphead b,.s2 .res b,.s2 .links a,.s2 .opt a{color:#4d7f8c}
+.s2 .meta li,.s2 .res li,.s2 .tl li,.s2 .mapbox{border-color:#eadcc4}
+.s2 .stars button{color:#e6a528}
+.s2 .btn{border-radius:99px;border:2px solid #8a5a3c;background:#e07b42;color:#fff;box-shadow:2px 3px 0 rgba(120,90,60,.2)}
+.s2 .btn.ghost{background:#fffdf6;color:#4d7f8c;border-color:#4d7f8c}
+.s2 .lmap{border:2px solid #b79a80}
+.s2 .map-chip{background:#fffdf6;border-color:#cdb79d;color:#54392a}
+.s2 .map-chip.cur{background:#fdf0e8;border-color:#d8663f}
+.s2 .map-chip .num{background:#4d7f8c}
+.s2 .map-chip.cur .num{background:#d8663f}
+.s2 nav.days-nav a{background:#fffdf6;border-color:#b79a80;color:#54392a}
+.s2 nav.days-nav a.on{background:#d8663f;border-color:#d8663f;color:#fff}
+.s2 .tag{background:#e5f2ef;color:#2e5d68}
+.s2 .tag.w{background:#fce9cf;color:#8a5a10}
+.s2 .note{background:#fffdf6;border:1.5px solid #cdb79d}
+.s2 .empty{border-color:#cdb79d}
+.s2 .modal{background:#fffdf6;border:2px solid #b79a80}
+.s2 .role-opt,.s2 .theme-opt{background:#fbf6ea;border-color:#cdb79d;color:#54392a}
+.s2 .role-opt.on,.s2 .theme-opt.on{background:#d8663f;border-color:#d8663f;color:#fff}
+.s2 .modal-close{background:#eadcc4;color:#54392a}
 
-/* ===== 3 深色 ===== */
-body.s3{--blue:#e2b66a;--ink:#f4f1ea;--soft:#a9b6c6;--bg:#0c1626;background:radial-gradient(circle at 50% 0,#1d3352,#0a1220 70%) fixed #0a1220;color-scheme:dark}
-.s3 #home{position:relative}
-.s3 .hero h1{font-size:38px;text-shadow:0 3px 14px #000;margin-top:70px}
-.s3 .hero{min-height:330px}
-.s3 .sea{display:none}
-.s3 .deco{display:block;position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(8,16,30,.35),rgba(8,16,30,.92)),var(--photo) center/cover}
-.s3 .card{background:rgba(24,40,62,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);box-shadow:none}
-.s3 select{background:#13233a;border-color:rgba(255,255,255,.22);color:var(--ink)}
-.s3 .btn{background:linear-gradient(#f0cd8b,#d6a453);border-color:#f0cd8b;color:#2a1d05}
-.s3 .btn.ghost{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3);color:var(--ink)}
-.s3 .gallery{aspect-ratio:4/5;margin:0 -16px;border-radius:0;background:#13233a}
-.s3 .warn{color:#e9c98d}
-.s3 .stars{justify-content:flex-start}
-.s3 .dots i{background:#46566d}.s3 .dots i.on{background:#fff}
+/* ===== s3 深色沉浸大照片 ===== */
+body.s3{--blue:#e2b66a;--ink:#f4f1ea;--soft:#a9b6c6;--bg:#0a1220;background:radial-gradient(circle at 50% 0,#1d3352,#0a1220 65%) fixed #0a1220;color:#f4f1ea;color-scheme:dark}
+.s3 .app-title{color:#f4f1ea}
+.s3 .role-btn{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:#f4f1ea}
+.s3 .main-tabs{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.s3 .main-tabs a{color:#c4d0df}
+.s3 .main-tabs a.on{background:linear-gradient(#f0cd8b,#d6a453);color:#221604;box-shadow:0 2px 10px rgba(226,182,106,.32)}
+.s3 .sub-tabs button{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#d6e0ec}
+.s3 .sub-tabs button.on{background:rgba(226,182,106,.2);border-color:#e2b66a;color:#f5d89e}
+.s3 .role-banner{background:rgba(226,182,106,.14);border-color:rgba(226,182,106,.4);color:#f3d9a4}
+.s3 .role-banner button{background:linear-gradient(#f0cd8b,#d6a453);color:#221604}
 .s3 .bar{background:#22344f}
-.s3 .res li{border-color:rgba(255,255,255,.12)}
+.s3 .bar i{background:#e2b66a}
+.s3 .item-nav .nav-btn,.s3 .item-nav select{background:#13233a;border-color:rgba(255,255,255,.22);color:#f4f1ea}
+.s3 .gallery{background:#13233a;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.s3 .dots i{background:#46566d}
+.s3 .dots i.on{background:#e2b66a}
+.s3 .card{background:rgba(22,38,60,.82);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.s3 .region,.s3 .score,.s3 .meal,.s3 .tl b,.s3 .maphead b,.s3 .res b,.s3 .links a,.s3 .opt a{color:#e2b66a}
+.s3 .meta li,.s3 .res li,.s3 .tl li,.s3 .mapbox{border-color:rgba(255,255,255,.12)}
+.s3 .meta b{color:#f4f1ea}
+.s3 .warn{color:#f0ca86}
+.s3 .stars button{color:#e2b66a}
+.s3 .btn{background:linear-gradient(#f0cd8b,#d6a453);border-color:#f0cd8b;color:#221604}
+.s3 .btn.ghost{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.28);color:#f4f1ea}
+.s3 .lmap{border-color:rgba(255,255,255,.2)}
+.s3 .map-chip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#f4f1ea}
+.s3 .map-chip.cur{background:rgba(224,72,54,.24);border-color:#e04836}
+.s3 .map-lm-note{color:#b6c3d2}
+.s3 nav.days-nav a{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22);color:#d6e0ec}
+.s3 nav.days-nav a.on{background:linear-gradient(#f0cd8b,#d6a453);border-color:#f0cd8b;color:#221604}
+.s3 .tag{background:rgba(226,182,106,.2);color:#f5d89e}
+.s3 .tag.w{background:rgba(240,173,78,.22);color:#ffd58a}
+.s3 .note{background:rgba(22,38,60,.82);border:1px solid rgba(255,255,255,.14);color:#c4d0df}
+.s3 .empty{border-color:rgba(255,255,255,.24);color:#a9b6c6}
+.s3 .arrow{background:rgba(16,28,46,.82);color:#f4f1ea}
+.s3 .modal{background:#142338;border:1px solid rgba(255,255,255,.18);color:#f4f1ea}
+.s3 .role-opt,.s3 .theme-opt{background:#1d314d;border-color:rgba(255,255,255,.2);color:#f4f1ea}
+.s3 .role-opt.on,.s3 .theme-opt.on{background:linear-gradient(#f0cd8b,#d6a453);border-color:#f0cd8b;color:#221604}
+.s3 .modal-close{background:#253b59;color:#f4f1ea}
+.s3 .modal-sec{border-color:rgba(255,255,255,.14)}
 .s3 #note{color:#ffb4a8}
 
-/* ===== 4 明信片 ===== */
-body.s4{--blue:#b4432f;--ink:#1d3f40;--soft:#6c6a58;--bg:#f1e6c9;background:#f3e9cf radial-gradient(#e3d3a8 1px,transparent 1.5px) 0 0/22px 22px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}
-.s4 .hero h1{color:#2f7375;font-size:36px;letter-spacing:2px;text-shadow:2px 2px 0 #fff8e2}
-.s4 .hero h1::after{content:"台灣海線紀行";display:table;margin:10px auto 0;font-size:14px;color:var(--ink);border-top:1px solid;border-bottom:1px solid;padding:3px 14px;letter-spacing:4px;text-shadow:none}
-.s4 .hero p{display:none}
-.s4 .sea{display:none}
-.s4 .deco{display:block;margin:14px 0}
-.s4 .deco svg{width:100%;height:auto;display:block;border:8px solid #fff8e2;box-shadow:0 0 0 1px #c9b47f}
-.s4 .card{background:#fbf3dc;border:2px solid #b4432f;outline:4px solid #fbf3dc;box-shadow:0 0 0 6px #b4432f33;border-radius:8px}
-.s4 select{background:#fffaf0;border:2px solid #2f7375;border-radius:6px;color:var(--ink)}
-.s4 .btn{background:#b4432f;border-color:#8c2f1f;border-radius:8px;letter-spacing:2px;box-shadow:inset 0 0 0 2px #f3e9cf}
-.s4 .btn.ghost{background:#2f7375;border-color:#1d5052;color:#fbf3dc}
-.s4 .gallery{background:#fbf3dc;border:11px solid #fbf3dc;border-radius:0;outline:8px dotted #fbf3dc;outline-offset:-2px;box-shadow:0 0 0 14px #2f7375;width:calc(100% - 28px);margin:14px auto}
-.s4 h2{color:#b4432f;text-align:center;font-size:24px}
-.s4 .region,.s4 .why{text-align:center}
+/* ===== s4 復古旅行明信片 ===== */
+body.s4{--blue:#b4432f;--ink:#1d3f40;--soft:#6c6a58;--bg:#f1e6c9;background:#f3e9cf radial-gradient(#e2d2a7 1px,transparent 1.4px) 0 0/22px 22px;font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}
+.s4 .app-title{color:#2f7375;letter-spacing:1px}
+.s4 .role-btn{background:#fbf3dc;border:1.5px solid #2f7375;color:#1d3f40;border-radius:6px}
+.s4 .main-tabs{background:#e7d9b4;border:1.5px solid #2f7375;border-radius:10px}
+.s4 .main-tabs a{color:#1d3f40;border-radius:6px}
+.s4 .main-tabs a.on{background:#b4432f;color:#fbf3dc;box-shadow:none}
+.s4 .sub-tabs button{background:#fbf3dc;border-color:#2f7375;color:#2f7375;border-radius:8px}
+.s4 .sub-tabs button.on{background:#2f7375;border-color:#2f7375;color:#fbf3dc}
+.s4 .role-banner{background:#fbf3dc;border-color:#b4432f;color:#7a2e1f;border-radius:8px}
+.s4 .role-banner button{background:#b4432f;color:#fbf3dc;border-radius:6px}
+.s4 .bar{background:#e0d2ad}
+.s4 .bar i,.s4 .dots i.on{background:#2f7375}
+.s4 .item-nav .nav-btn,.s4 .item-nav select{background:#fffaf0;border:1.5px solid #2f7375;color:#1d3f40;border-radius:6px}
+.s4 .gallery{background:#fbf3dc;border:8px solid #fbf3dc;border-radius:3px;box-shadow:0 0 0 2px #2f7375,0 5px 14px rgba(29,63,64,.2)}
+.s4 .card{background:#fbf3dc;border:2px solid #b4432f;border-radius:8px;box-shadow:inset 0 0 0 3px #fbf3dc,inset 0 0 0 4px rgba(180,67,47,.25),0 6px 16px rgba(29,63,64,.12)}
+.s4 h2{color:#b4432f}
+.s4 .region,.s4 .score,.s4 .meal,.s4 .tl b,.s4 .maphead b,.s4 .res b,.s4 .links a,.s4 .opt a{color:#2f7375}
+.s4 .meta li,.s4 .res li,.s4 .tl li,.s4 .mapbox{border-color:#decfa6}
 .s4 .stars button{color:#b4432f}
-.s4 .dots i.on,.s4 .bar i{background:#2f7375}
-.s3 .deco svg{display:none}
+.s4 .btn{background:#b4432f;border-color:#8c2f1f;color:#fbf3dc;border-radius:8px;letter-spacing:1px}
+.s4 .btn.ghost{background:#2f7375;border-color:#1d5052;color:#fbf3dc}
+.s4 .lmap{border:2px solid #2f7375;border-radius:6px}
+.s4 .map-chip{background:#fffaf0;border-color:#c9b47f;color:#1d3f40;border-radius:6px}
+.s4 .map-chip.cur{background:#fae8e3;border-color:#b4432f}
+.s4 .map-chip .num{background:#2f7375}
+.s4 .map-chip.cur .num{background:#b4432f}
+.s4 nav.days-nav a{background:#fbf3dc;border-color:#2f7375;color:#1d3f40;border-radius:8px}
+.s4 nav.days-nav a.on{background:#b4432f;border-color:#b4432f;color:#fbf3dc}
+.s4 .tag{background:#e2eee9;color:#1d5052}
+.s4 .tag.w{background:#f7e4c4;color:#8a4d10}
+.s4 .note{background:#fbf3dc;border:1.5px solid #c9b47f;border-radius:8px}
+.s4 .empty{border-color:#2f7375;border-radius:8px}
+.s4 .modal{background:#fbf3dc;border:2px solid #b4432f;border-radius:10px}
+.s4 .role-opt,.s4 .theme-opt{background:#fffaf0;border-color:#2f7375;color:#1d3f40;border-radius:6px}
+.s4 .role-opt.on,.s4 .theme-opt.on{background:#b4432f;border-color:#b4432f;color:#fbf3dc}
+.s4 .modal-close{background:#e7d9b4;color:#1d3f40;border-radius:6px}
+.s4 .modal-sec{border-color:#decfa6}

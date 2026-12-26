@@ -85,7 +85,7 @@ h2{font-size:21px;margin:2px 0 6px}
 .modal-sec{border-top:1px solid #e6eff5;margin-top:14px;padding-top:12px}
 .modal-sec small{display:block;font-size:12px;color:var(--soft);margin-bottom:6px}
 </style>
-<link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="theme.css?v=3">
 </head>
 <body>
 <main>
@@ -155,8 +155,8 @@ h2{font-size:21px;margin:2px 0 6px}
       <button class="modal-close" id="roleClose" type="button">關閉</button>
     </div>
     <div class="modal-sec">
-      <small>介面風格</small>
-      <nav class="styles" id="styles" style="margin-top:0;justify-content:flex-start"></nav>
+      <small>介面風格（三頁共用並自動記住）</small>
+      <div class="theme-grid" id="styles"></div>
     </div>
   </div>
 </div>
@@ -167,6 +167,8 @@ h2{font-size:21px;margin:2px 0 6px}
 <script>
 const PEOPLE = ['修儀','小南','士誠','榮馨'];
 const ROLE_KEY = 'smartfun_trip_role';
+const THEME_KEY = 'smartfun_trip_theme';
+const THEMES = [['1','🌊 海洋藍白'],['2','📓 日系手帳'],['3','🌙 深色大照片'],['4','📮 復古明信片']];
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
@@ -176,13 +178,24 @@ function getSavedRole() {
 function saveRole(r) {
   try { if (r) localStorage.setItem(ROLE_KEY, r); else localStorage.removeItem(ROLE_KEY); } catch {}
 }
+function getSavedTheme() {
+  const q = new URLSearchParams(location.search).get('s');
+  if (['1','2','3','4'].includes(q)) { try { localStorage.setItem(THEME_KEY, q); } catch {} return q; }
+  try { const t = localStorage.getItem(THEME_KEY); return ['1','2','3','4'].includes(t) ? t : '1'; } catch { return '1'; }
+}
+function applyTheme(t) {
+  document.body.classList.remove('s1','s2','s3','s4');
+  document.body.classList.add('s' + t);
+  try { localStorage.setItem(THEME_KEY, t); } catch {}
+  $('styles').replaceChildren(...THEMES.map(([id, label]) => {
+    const b = el('button', { type: 'button', className: 'theme-opt' + (id === t ? ' on' : ''), textContent: label });
+    b.onclick = () => applyTheme(id);
+    return b;
+  }));
+}
 
 let me = getSavedRole(), i = 0, votes = {}, view = 'vote', pendingStar = null, didInitJump = false;
-
-const theme = ['2','3','4'].includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : '1';
-document.body.classList.add('s' + theme);
-['海洋藍白','日系手帳','深色大照片','復古明信片'].forEach((n, k) => $('styles').append(el('a', { href: '?s=' + (k + 1), textContent: n, className: String(k + 1) === theme ? 'on' : '' })));
-if (theme === '3') $('deco').style.setProperty('--photo', 'url("' + SPOTS[0].photos[0].u + '")');
+applyTheme(getSavedTheme());
 
 [...new Set(SPOTS.map(s => s.region))].forEach(r => {
   const g = el('optgroup', { label: r });

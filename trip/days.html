@@ -47,7 +47,9 @@ iframe{width:100%;height:300px;border:0;border-radius:16px;background:#d9e8f2}
 .modal-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 .modal-link{background:none;border:0;color:var(--soft);font-size:13px;cursor:pointer;padding:6px 2px;text-decoration:underline}
 .modal-close{border:0;background:#e6eff5;color:var(--ink);border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer}
-</style></head><body><main id="app"></main>
+.modal-sec{border-top:1px solid #e6eff5;margin-top:14px;padding-top:12px}
+.modal-sec small{display:block;font-size:12px;color:var(--soft);margin-bottom:6px}
+</style><link rel="stylesheet" href="theme.css?v=3"></head><body><main id="app"></main>
 <div class="modal-bg hidden" id="roleModal" role="dialog" aria-modal="true" aria-label="設定角色">
   <div class="modal">
     <h3>選擇你的角色</h3>
@@ -57,13 +59,25 @@ iframe{width:100%;height:300px;border:0;border-radius:16px;background:#d9e8f2}
       <button class="modal-link" id="roleClear" type="button">改為純瀏覽</button>
       <button class="modal-close" id="roleClose" type="button">關閉</button>
     </div>
+    <div class="modal-sec">
+      <small>介面風格（三頁共用並自動記住）</small>
+      <div class="theme-grid" id="styles"></div>
+    </div>
   </div>
 </div>
 <script>
-const PEOPLE=["修儀","小南","士誠","榮馨"],ROLE_KEY="smartfun_trip_role";
+const PEOPLE=["修儀","小南","士誠","榮馨"],ROLE_KEY="smartfun_trip_role",THEME_KEY="smartfun_trip_theme";
+const THEMES=[["1","🌊 海洋藍白"],["2","📓 日系手帳"],["3","🌙 深色大照片"],["4","📮 復古明信片"]];
 const getSavedRole=()=>{try{const r=localStorage.getItem(ROLE_KEY)||"";return PEOPLE.includes(r)?r:""}catch{return""}};
 const saveRole=r=>{try{if(r)localStorage.setItem(ROLE_KEY,r);else localStorage.removeItem(ROLE_KEY)}catch{}};
-let me=getSavedRole();
+const getSavedTheme=()=>{const q=new URLSearchParams(location.search).get("s");if(["1","2","3","4"].includes(q)){try{localStorage.setItem(THEME_KEY,q)}catch{}return q}try{const t=localStorage.getItem(THEME_KEY);return["1","2","3","4"].includes(t)?t:"1"}catch{return"1"}};
+function applyTheme(t){
+  document.body.classList.remove("s1","s2","s3","s4");document.body.classList.add("s"+t);
+  try{localStorage.setItem(THEME_KEY,t)}catch{}
+  const box=document.getElementById("styles");
+  if(box){box.innerHTML=THEMES.map(([id,l])=>`<button type="button" class="theme-opt${id===t?" on":""}" data-t="${id}">${l}</button>`).join("");box.querySelectorAll("button").forEach(b=>b.onclick=()=>applyTheme(b.dataset.t));}
+}
+let me=getSavedRole();applyTheme(getSavedTheme());
 // o(名稱, 標籤, 說明, 地圖搜尋字, 訂房連結)；標籤以 ? 開頭＝待確認／未決定
 const o=(n,t,d,q,url)=>({n,t,d,q,url});
 const DAYS=[
