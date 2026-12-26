@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>看海旅行｜景點投票</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--blue:#2492d1;--ink:#10202c;--soft:#5b6b78;--bg:#eef7fc}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -61,6 +62,22 @@ h2{font-size:21px;margin:2px 0 6px}
 .links{margin-top:8px;font-size:14px;line-height:2}
 .links a{display:inline-block;margin-right:12px;color:var(--blue)}
 .info{margin-top:10px;font-size:14px;line-height:1.7;white-space:pre-line;text-align:left}
+/* 互動相對位置地圖（顯示同分區所有景點，純編號圓點不互擋＋下方編號對照表） */
+.mapbox{margin-top:12px;border-top:1px solid #e6eff5;padding-top:10px}
+.maphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;gap:6px;flex-wrap:wrap}
+.maphead b{color:var(--blue)}
+.maphead span{color:var(--soft);font-size:12px}
+.lmap{width:100%;height:250px;border-radius:14px;border:1px solid #cfe2ef;z-index:1}
+.pin-dot{width:26px;height:26px;border-radius:50%;background:#2492d1;color:#fff;border:2px solid #fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.38);margin-left:-13px;margin-top:-13px;transition:transform .15s ease}
+.pin-dot.cur{width:30px;height:30px;margin-left:-15px;margin-top:-15px;background:#e04836;font-size:14px;box-shadow:0 3px 10px rgba(224,72,54,.6)}
+.leaflet-div-icon{background:none;border:0}
+.pop-jump{margin-top:6px;padding:4px 10px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.map-legend{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
+.map-chip{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #dbe8f2;border-radius:10px;background:#f7fbfe;color:var(--ink);font-size:12px;text-align:left;cursor:pointer;min-width:0}
+.map-chip.cur{border-color:#e04836;background:#fff4f2;font-weight:700}
+.map-chip .num{flex:none;width:20px;height:20px;border-radius:50%;background:#2492d1;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.map-chip.cur .num{background:#e04836}
+.map-chip .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stars{display:flex;justify-content:center;gap:4px;margin-top:12px}
 .stars button{background:none;border:0;font-size:40px;line-height:1;color:var(--blue);cursor:pointer;padding:2px 5px}
 .hint{text-align:center;font-size:13px;color:var(--soft);margin-top:4px}
@@ -132,6 +149,11 @@ h2{font-size:21px;margin:2px 0 6px}
       <p class="warn" id="warn"></p>
       <p class="info" id="info"></p>
       <p class="links" id="links"></p>
+      <div class="mapbox">
+        <div class="maphead"><b id="mapTitle">🗺️ 這區景點相對位置</b><span>🔴 目前這項｜🔵 同區其他</span></div>
+        <div class="lmap" id="spotMap"></div>
+        <div class="map-legend" id="mapLegend"></div>
+      </div>
       <div class="stars" id="stars"></div>
       <p class="hint" id="hint"></p>
     </div>
@@ -161,7 +183,8 @@ h2{font-size:21px;margin:2px 0 6px}
   </div>
 </div>
 
-<script src="data.js?v=5"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="data.js?v=6"></script>
 <script src="../assets/firebase-config.js"></script>
 <script src="store.js"></script>
 <script>
@@ -239,6 +262,7 @@ function show(nextView) {
   $('vote').classList.toggle('hidden', view !== 'vote');
   $('result').classList.toggle('hidden', view !== 'result');
   if (view === 'result') result();
+  else renderSpotMap(SPOTS[i]);
   scrollTo(0, 0);
 }
 $('tabVote').onclick = () => show('vote');
@@ -249,6 +273,101 @@ function stepItem(delta) {
   i = (i + delta + SPOTS.length) % SPOTS.length;
   render();
   scrollTo(0, 0);
+}
+
+// ===== 互動地圖（Leaflet + OSM，純編號圓點＋像素防重疊散開＋下方編號對照表）=====
+let mapInst = null, mapLayer = null, mapMarkers = [];
+function spreadOverlaps() {
+  if (!mapInst || !mapMarkers.length) return;
+  const minDist = 30;
+  const nodes = mapMarkers.map(m => {
+    const p = mapInst.latLngToLayerPoint(m.getLatLng());
+    return { m, x: p.x, y: p.y, ox: 0, oy: 0 };
+  });
+  for (let pass = 0; pass < 14; pass++) {
+    let moved = false;
+    for (let a = 0; a < nodes.length; a++) {
+      for (let b = a + 1; b < nodes.length; b++) {
+        let dx = (nodes[b].x + nodes[b].ox) - (nodes[a].x + nodes[a].ox);
+        let dy = (nodes[b].y + nodes[b].oy) - (nodes[a].y + nodes[a].oy);
+        let d = Math.hypot(dx, dy);
+        if (d < minDist) {
+          if (d < 0.01) {
+            const ang = (a * 2.1 + b * 1.3);
+            dx = Math.cos(ang); dy = Math.sin(ang); d = 1;
+          }
+          const push = (minDist - d) / 2 + 0.5;
+          const ux = dx / d, uy = dy / d;
+          nodes[a].ox -= ux * push; nodes[a].oy -= uy * push;
+          nodes[b].ox += ux * push; nodes[b].oy += uy * push;
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  nodes.forEach(n => {
+    const dot = n.m.getElement()?.querySelector('.pin-dot');
+    if (dot) dot.style.transform = (Math.abs(n.ox) > 0.5 || Math.abs(n.oy) > 0.5)
+      ? `translate(${n.ox.toFixed(1)}px,${n.oy.toFixed(1)}px)` : '';
+  });
+}
+
+function renderSpotMap(curSpot) {
+  if (typeof L === 'undefined') return;
+  if (!mapInst) {
+    mapInst = L.map('spotMap', { scrollWheelZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(mapInst);
+    mapLayer = L.layerGroup().addTo(mapInst);
+    mapInst.on('zoomend', spreadOverlaps);
+  }
+  mapLayer.clearLayers();
+  mapMarkers = [];
+  const sameRegion = SPOTS.filter(s => s.region === curSpot.region && s.lat && s.lng);
+  $('mapTitle').textContent = `🗺️ ${curSpot.region}（共 ${sameRegion.length} 項）`;
+  const pts = [];
+
+  sameRegion.forEach((s, idx) => {
+    const isCur = s.id === curSpot.id;
+    pts.push([s.lat, s.lng]);
+    const icon = L.divIcon({
+      html: `<div class="pin-dot${isCur ? ' cur' : ''}">${idx + 1}</div>`,
+      iconSize: [0, 0]
+    });
+    const m = L.marker([s.lat, s.lng], { icon, zIndexOffset: isCur ? 1000 : 400 + idx }).addTo(mapLayer);
+    const globalIdx = SPOTS.findIndex(x => x.id === s.id);
+    const popDiv = document.createElement('div');
+    popDiv.innerHTML = `<b>${idx + 1}. ${s.name}</b><br>${s.tag || ''}`;
+    if (!isCur) {
+      const btn = document.createElement('button');
+      btn.className = 'pop-jump';
+      btn.textContent = '跳到這項';
+      btn.onclick = () => { didInitJump = true; i = globalIdx; render(); };
+      popDiv.append(document.createElement('br'), btn);
+    }
+    m.bindPopup(popDiv);
+    mapMarkers.push(m);
+  });
+
+  $('mapLegend').replaceChildren(...sameRegion.map((s, idx) => {
+    const isCur = s.id === curSpot.id;
+    const globalIdx = SPOTS.findIndex(x => x.id === s.id);
+    const b = el('button', { type: 'button', className: 'map-chip' + (isCur ? ' cur' : '') },
+      el('span', { className: 'num', textContent: String(idx + 1) }),
+      el('span', { className: 'txt', textContent: s.short || s.name })
+    );
+    b.onclick = () => { if (!isCur) { didInitJump = true; i = globalIdx; render(); } };
+    return b;
+  }));
+
+  setTimeout(() => {
+    mapInst.invalidateSize();
+    if (pts.length) mapInst.fitBounds(pts, { padding: [32, 32], maxZoom: 15 });
+    setTimeout(spreadOverlaps, 60);
+  }, 60);
 }
 
 function render() {
@@ -270,6 +389,7 @@ function render() {
   $('pl').classList.toggle('hidden', s.photos.length < 2);
   $('pr').classList.toggle('hidden', s.photos.length < 2);
   paint();
+  renderSpotMap(s);
 }
 
 function paint() {

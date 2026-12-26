@@ -65,7 +65,10 @@ window.SPOTS = [
     "t": "2026 四季旅行票（蕃新聞）",
     "u": "https://n.yam.com/Article/20251230642147"
    }
-  ]
+  ],
+  "short": "和平島地質公園",
+  "lat": 25.160614,
+  "lng": 121.763993
  },
  {
   "id": 7,
@@ -127,7 +130,10 @@ window.SPOTS = [
     "t": "野柳一日遊攻略 2026",
     "u": "https://bunnyann.tw/yehliu-play2024/"
    }
-  ]
+  ],
+  "short": "野柳地質公園",
+  "lat": 25.205437,
+  "lng": 121.690023
  },
  {
   "id": 6,
@@ -177,7 +183,10 @@ window.SPOTS = [
     "t": "深澳鐵道自行車攻略 2026",
     "u": "https://bunnyann.tw/bunnyann2852025/"
    }
-  ]
+  ],
+  "short": "深澳鐵道自行車",
+  "lat": 25.128988,
+  "lng": 121.815263
  },
  {
   "id": 3,
@@ -233,7 +242,10 @@ window.SPOTS = [
     "t": "八斗子忘幽谷一日遊（含潮境公園）",
     "u": "https://travel.yam.com/article/128928"
    }
-  ]
+  ],
+  "short": "潮境公園",
+  "lat": 25.144791,
+  "lng": 121.803747
  },
  {
   "id": 5,
@@ -289,7 +301,10 @@ window.SPOTS = [
     "t": "基隆美食與景點（正濱一日遊）",
     "u": "https://supertaste.tvbs.com.tw/food/354106"
    }
-  ]
+  ],
+  "short": "基隆廟口夜市",
+  "lat": 25.128135,
+  "lng": 121.744468
  },
  {
   "id": 2,
@@ -404,7 +419,10 @@ window.SPOTS = [
     "u": "https://mymarcy.tw/me-amp-island/"
    }
   ],
-  "info": "🍽 港邊餐廳：嶼我 Me & Island\n地址：基隆市中正區正濱路25號（彩色屋旁）\n電話：02-2462-0535，可線上訂位\n時間：12:00–20:30；熱食主菜 12:00–14:30、16:30–20:30，限一樓。公休日各網站說法不同，請先問\n低消：每人 NT$300\n價格：冷盤 280–340、鐵板 360–420、麵 280、炸物 240–380、主餐 680–1,280\n例：蒜味小卷 280、鐵板牡蠣 420、牛小排 880（菜單照片在左右滑的最後幾張，實際以店家為準）"
+  "info": "🍽 港邊餐廳：嶼我 Me & Island\n地址：基隆市中正區正濱路25號（彩色屋旁）\n電話：02-2462-0535，可線上訂位\n時間：12:00–20:30；熱食主菜 12:00–14:30、16:30–20:30，限一樓。公休日各網站說法不同，請先問\n低消：每人 NT$300\n價格：冷盤 280–340、鐵板 360–420、麵 280、炸物 240–380、主餐 680–1,280\n例：蒜味小卷 280、鐵板牡蠣 420、牛小排 880（菜單照片在左右滑的最後幾張，實際以店家為準）",
+  "short": "正濱漁港",
+  "lat": 25.153148,
+  "lng": 121.769762
  },
  {
   "id": 8,
@@ -466,7 +484,10 @@ window.SPOTS = [
     "t": "富貴角燈塔遊記",
     "u": "https://travel.yam.com/article/118411"
    }
-  ]
+  ],
+  "short": "白沙灣・富貴角",
+  "lat": 25.268817,
+  "lng": 121.5333
  },
  {
   "id": 4,
@@ -528,7 +549,10 @@ window.SPOTS = [
     "t": "忘憂谷濱海步道遊記",
     "u": "https://vocus.cc/article/6356cc35fd89780001a04d0a"
    }
-  ]
+  ],
+  "short": "望幽谷",
+  "lat": 25.141529,
+  "lng": 121.797126
  },
  {
   "id": 9,
@@ -572,7 +596,10 @@ window.SPOTS = [
     "t": "九份景點攻略 2026",
     "u": "https://bunnyann.tw/chiufenplay/"
    }
-  ]
+  ],
+  "short": "九份老街",
+  "lat": 25.10721,
+  "lng": 121.84241
  },
  {
   "id": 10,
@@ -610,7 +637,10 @@ window.SPOTS = [
     "t": "金瓜石一日遊 2026",
     "u": "https://bunnyann.tw/?p=79446"
    }
-  ]
+  ],
+  "short": "黃金瀑布・陰陽海",
+  "lat": 25.120365,
+  "lng": 121.861898
  },
  {
   "id": 12,
@@ -654,7 +684,10 @@ window.SPOTS = [
     "t": "鼻頭角步道與南雅奇岩遊記",
     "u": "https://travel.yam.com/article/121364"
    }
-  ]
+  ],
+  "short": "南雅奇岩",
+  "lat": 25.120575,
+  "lng": 121.888565
  },
  {
   "id": 11,
@@ -692,7 +725,10 @@ window.SPOTS = [
     "t": "南子吝步道遊記",
     "u": "https://travel.yam.com/article/119713"
    }
-  ]
+  ],
+  "short": "南子吝步道",
+  "lat": 25.120473,
+  "lng": 121.887902
  },
  {
   "id": 13,
@@ -742,7 +778,10 @@ window.SPOTS = [
     "t": "鼻頭角步道與南雅遊記",
     "u": "https://travel.yam.com/article/121364"
    }
-  ]
+  ],
+  "short": "鼻頭角步道",
+  "lat": 25.123739,
+  "lng": 121.916129
  },
  {
   "id": 15,
@@ -792,7 +831,10 @@ window.SPOTS = [
     "t": "舊草嶺隧道到三貂角單車遊",
     "u": "https://travel.yam.com/article/114082"
    }
-  ]
+  ],
+  "short": "福隆・舊草嶺隧道",
+  "lat": 25.018602,
+  "lng": 121.945504
  },
  {
   "id": 14,
@@ -836,7 +878,10 @@ window.SPOTS = [
     "t": "貢寮火車單車一日遊",
     "u": "https://supertaste.tvbs.com.tw/travel/309091"
    }
-  ]
+  ],
+  "short": "三貂角燈塔",
+  "lat": 25.007595,
+  "lng": 122.001527
  },
  {
   "id": 16,
@@ -898,7 +943,10 @@ window.SPOTS = [
     "t": "頭城景點玩透透",
     "u": "https://travel.yam.com/article/137662"
    }
-  ]
+  ],
+  "short": "外澳・烏石港",
+  "lat": 24.878237,
+  "lng": 121.841429
  },
  {
   "id": 18,
@@ -948,7 +996,10 @@ window.SPOTS = [
     "t": "東部特色海灘（含粉鳥林）",
     "u": "https://travel.yam.com/article/123650"
    }
-  ]
+  ],
+  "short": "粉鳥林",
+  "lat": 24.519549,
+  "lng": 121.831982
  },
  {
   "id": 17,
@@ -1010,7 +1061,10 @@ window.SPOTS = [
     "t": "內埤海灘遊記",
     "u": "https://travel.yam.com/article/138383"
    }
-  ]
+  ],
+  "short": "南方澳・內埤海灘",
+  "lat": 24.577688,
+  "lng": 121.867516
  },
  {
   "id": 22,
@@ -1072,7 +1126,10 @@ window.SPOTS = [
     "t": "礁溪親子一日遊 2026",
     "u": "https://bunnyann.tw/jiaoxiattractions2025/"
    }
-  ]
+  ],
+  "short": "礁溪溫泉",
+  "lat": 24.828538,
+  "lng": 121.770055
  },
  {
   "id": 20,
@@ -1134,7 +1191,10 @@ window.SPOTS = [
     "t": "宜蘭景點懶人包 2026",
     "u": "https://bunnyann.tw/?p=21635"
    }
-  ]
+  ],
+  "short": "羅東林業園區",
+  "lat": 24.683931,
+  "lng": 121.771349
  },
  {
   "id": 23,
@@ -1190,7 +1250,10 @@ window.SPOTS = [
     "t": "羅東夜市美食推薦",
     "u": "https://travel.yam.com/article/139582"
    }
-  ]
+  ],
+  "short": "羅東夜市",
+  "lat": 24.675833,
+  "lng": 121.767917
  },
  {
   "id": 19,
@@ -1246,7 +1309,10 @@ window.SPOTS = [
     "t": "宜蘭景點懶人包 2026",
     "u": "https://bunnyann.tw/?p=21635"
    }
-  ]
+  ],
+  "short": "梅花湖",
+  "lat": 24.64496,
+  "lng": 121.730714
  },
  {
   "id": 21,
@@ -1302,7 +1368,10 @@ window.SPOTS = [
     "t": "設治紀念館與文學館遊記",
     "u": "https://travel.yam.com/article/115166"
    }
-  ]
+  ],
+  "short": "宜蘭文學館",
+  "lat": 24.754595,
+  "lng": 121.754161
  },
  {
   "id": 28,
@@ -1364,7 +1433,10 @@ window.SPOTS = [
     "t": "店家資訊（食尚玩家）",
     "u": "https://supertaste.tvbs.com.tw/infocard/12146"
    }
-  ]
+  ],
+  "short": "賣捌所",
+  "lat": 24.755808,
+  "lng": 121.756761
  },
  {
   "id": 24,
@@ -1424,7 +1496,10 @@ window.SPOTS = [
     "t": "宜蘭步道推薦 2026",
     "u": "https://bunnyann.tw/yilan-forest2026/"
    }
-  ]
+  ],
+  "short": "福山植物園",
+  "lat": 24.757351,
+  "lng": 121.604761
  },
  {
   "id": 26,
@@ -1486,7 +1561,10 @@ window.SPOTS = [
     "t": "大稻埕美食景點 2026",
     "u": "https://www.funliday.com/posts/dadaocheng-spots/"
    }
-  ]
+  ],
+  "short": "迪化街",
+  "lat": 25.055618,
+  "lng": 121.510143
  },
  {
   "id": 25,
@@ -1542,7 +1620,10 @@ window.SPOTS = [
     "t": "寧夏夜市必吃（食尚玩家）",
     "u": "https://supertaste.tvbs.com.tw/travel/338010"
    }
-  ]
+  ],
+  "short": "寧夏夜市",
+  "lat": 25.056647,
+  "lng": 121.515357
  },
  {
   "id": 27,
@@ -1592,7 +1673,10 @@ window.SPOTS = [
     "t": "大稻埕河岸散策攻略",
     "u": "https://vivianexplore.tw/dadaocheng/"
    }
-  ]
+  ],
+  "short": "大稻埕碼頭",
+  "lat": 25.056084,
+  "lng": 121.50736
  },
  {
   "id": 29,
@@ -1625,7 +1709,10 @@ window.SPOTS = [
     "t": "食記與菜單參考",
     "u": "https://dramastory2019.com/cafenunu/"
    }
-  ]
+  ],
+  "short": "卡菲努努",
+  "lat": 24.7752,
+  "lng": 121.0549
  },
  {
   "id": 30,
@@ -1664,7 +1751,10 @@ window.SPOTS = [
     "t": "2026 收費與菜單參考",
     "u": "https://dramastory2019.com/amanninocaffe/"
    }
-  ]
+  ],
+  "short": "愛兒悅義式餐廳",
+  "lat": 24.832908,
+  "lng": 120.950916
  },
  {
   "id": 31,
@@ -1703,7 +1793,10 @@ window.SPOTS = [
     "t": "2026 收費與菜單參考",
     "u": "https://dramastory2019.com/laplay/"
    }
-  ]
+  ],
+  "short": "La Play 樂玩",
+  "lat": 24.809286,
+  "lng": 121.030321
  },
  {
   "id": 32,
@@ -1742,6 +1835,9 @@ window.SPOTS = [
     "t": "空間介紹參考",
     "u": "https://eeedaily.com/hengxinland/"
    }
-  ]
+  ],
+  "short": "恒忻親子空間",
+  "lat": 24.819606,
+  "lng": 120.955057
  }
 ];
