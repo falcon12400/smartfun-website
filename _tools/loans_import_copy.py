@@ -1,7 +1,8 @@
 """把「複製取字」版往前爬的記事本資料（borrow-return-copy.json）匯入借還頁資料庫。
 
 內文是從 LINE 拖曳複製的精準文字；日期列是 OCR（可能誤讀），所以借還日期優先採內文的「7/5」，
-沒有才用貼文日期；貼文日期讀不出來就沿用前一筆。用法：python _tools/loans_import_copy.py [--dry-run]
+沒有才用貼文日期；貼文日期讀不出來就沿用前一筆。用法：python _tools/loans_import_copy.py [--source <檔案> --start <爬取日 YYYY-MM-DD>] [--dry-run]
+不帶 --source 時讀 2026-12-19 那批全量資料。
 寫入 smartfunTest/equipmentLoans/records（公開）與 smartfunPrivate/equipmentLoans/records（私有），
 以 (日期, 器材, 數量, 借還) 去重，和既有記錄（聊天、手動記事本）不重複。
 """
@@ -131,10 +132,20 @@ def crop_shot(rec, rid):
 
 def main():
     dry = "--dry-run" in sys.argv
+    sources = SOURCES
+    if "--source" in sys.argv or "--start" in sys.argv:
+        try:
+            src = Path(sys.argv[sys.argv.index("--source") + 1])
+            start = date.fromisoformat(sys.argv[sys.argv.index("--start") + 1])
+        except (ValueError, IndexError):
+            sys.exit("--source 與 --start YYYY-MM-DD 要一起給")
+        if not src.is_file():
+            sys.exit(f"找不到來源檔：{src}")
+        sources = [(src, start)]
     names = equipment_names()
     seen, pub, priv = set(), {}, {}
     work = []
-    for path, start in SOURCES:
+    for path, start in sources:
         if path.exists():
             work += [(r, start) for r in json.loads(path.read_text(encoding="utf-8"))["records"]]
     ref = None
