@@ -45,7 +45,7 @@ def click(wid, x, y):
 
 
 def tiles(wid):
-    found = re.findall(r"ListItem @(-?\d+),(-?\d+) (\d+)×(\d+)", dg("read_ui_tree", f"windowId={wid}"))
+    found = re.findall(r"(?:ListItem|Custom) @(-?\d+),(-?\d+) (\d+)×(\d+)", dg("read_ui_tree", f"windowId={wid}"))
     return [(int(x), int(y), int(w)) for x, y, w, h in found if w == h and int(w) >= 150]
 
 
@@ -86,8 +86,22 @@ def open_media_window():
     dg("restore_window", f"windowId={main['windowId']}", "foreground=true")
     before = {w["windowId"] for w in line_windows()}
     click(main["windowId"], main["width"] - 22, 81)          # 聊天室右上角 ⋮
-    time.sleep(1.2)
-    dg("click", f"x={main['x'] + main['width'] - 110}", f"y={main['y'] + 204}")  # 照片‧影片
+    menu = None
+    for _ in range(6):
+        time.sleep(0.5)
+        popups = [w for w in line_windows() if w["windowId"] not in before and 140 <= w["width"] <= 280 and w["height"] >= 250]
+        if popups:
+            menu = popups[0]
+            break
+    if menu:
+        tree = dg("read_ui_tree", f"windowId={menu['windowId']}")
+        m = re.search(r'\[(\d+)\]\s+Button\s+"照片[・‧]影片"', tree)
+        if m:
+            dg("click", f"windowId={menu['windowId']}", f"elementIndex={m.group(1)}")
+        else:
+            click(menu["windowId"], menu["width"] // 2, 121)
+    else:
+        dg("click", f"x={main['x'] + main['width'] - 110}", f"y={main['y'] + 204}")  # 舊版備援
     for _ in range(15):
         time.sleep(1)
         new = [w for w in line_windows() if w["windowId"] not in before and w["height"] > 600]
@@ -103,8 +117,12 @@ def title_of(wid):
 
 def download(wid, incoming, count):
     click(wid, 520, 741)                                     # 下載
-    time.sleep(3)
-    dlg = next((w for w in line_windows() if w["title"] == "選擇資料夾"), None)
+    dlg = None
+    for _ in range(12):
+        time.sleep(1)
+        dlg = next((w for w in line_windows() if w["title"] == "選擇資料夾"), None)
+        if dlg:
+            break
     if not dlg:
         raise SystemExit("沒有出現「選擇資料夾」視窗，已停止（可能有影片過期，請看 LINE 畫面）")
     d = dlg["windowId"]
