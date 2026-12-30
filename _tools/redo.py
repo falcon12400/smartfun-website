@@ -207,9 +207,14 @@ class Breaker:
 
 
 def firebase(*args):
-    p = subprocess.run([*FIREBASE, *args, *PROJECT], capture_output=True, env={**os.environ, "MSYS_NO_PATHCONV": "1"})
+    p = subprocess.run(
+        [*FIREBASE, *args, *PROJECT, "--account", "s941149@gmail.com"],
+        cwd=str(ROOT),
+        capture_output=True,
+        env={**os.environ, "MSYS_NO_PATHCONV": "1"},
+    )
     if p.returncode:
-        raise SystemExit("資料庫指令失敗：" + p.stderr.decode("utf-8", "replace")[-500:])
+        raise SystemExit("資料庫指令失敗：" + (p.stderr or p.stdout).decode("utf-8", "replace")[-500:])
     return p.stdout.decode("utf-8")
 
 
