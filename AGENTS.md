@@ -149,6 +149,7 @@ node serve.mjs            # http://127.0.0.1:8720/
 - **重繪「已有的照片」不可直接改 `activities/<id>/photos`**：新圖放雲端硬碟後，只寫 `smartfunTest/photoCandidate/<舊鍵>` = `{new:"<新檔案代碼>", aid:"<關卡id>", by:"redo|agy", at:<毫秒>, qa:{pass:true, summary:"..."}}`。審核頁「🆕 新舊對照」由使用者按採用／保留／再重繪。
 - `<舊鍵>`＝審核頁 `statusKey`：雲端照片是檔案代碼；相對路徑舊照片是 `"x_" + 路徑把 . $ # [ ] / 換成 _`（例 `x_p01_real-3-balance_jpg`）。
 - `photoPrev/<新代碼>` = `{old:"<舊鍵>", src:"<舊照片在 photos 裡的原字串>", aid, at}`，按採用時由審核頁寫入，供「還原舊版」使用；腳本不用寫。
+- `photoKeepLog/<紀錄代碼>`（2026-12-31，使用者 #6180）：在「🆕 新舊對照」按「↩ 保留舊版」時，審核頁彈窗讓使用者勾選常用原因／填寫補充說明，並將 `{key, newId, aid, eq, at, reasons?, note?, oldNote?, qaSummary?}` 寫入 `smartfunTest/photoKeepLog/`（同時保留清除前的原 `photoNotes` 體檢理由 `oldNote` 供日後校正 `_tools/qa_gates.py` 審核誤判），也會同步摘要寫進 `smartfunHistory`。
 - 沒有舊圖的新關卡照舊直接 append＋`photoStatus=review`，不走候選。
 
 ## 關卡影片（2026-12-17，使用者 #3408、#3415）

@@ -222,6 +222,12 @@ body{background:#fff8ee;color:#4a352a;font-family:system-ui,"Noto Sans TC","Ping
 .nd-q [data-del]{flex:none;color:#999}
 .nd-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
 .nd-b [data-a="ok"]{background:#d9552e;border:0;color:#fff;font-weight:800}
+.nd-old{background:#fff8ee;border:1px solid #eddcc8;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:12px;color:#5a4636}
+.nd-old small{display:block;color:#8a6d55;font-weight:700;margin-bottom:2px}
+.nd-old div{white-space:pre-wrap;max-height:90px;overflow:auto;line-height:1.45}
+.nd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.nd-chip{font-size:13px!important;padding:6px 10px!important;border-radius:99px!important;border:1px solid #d9c4ad!important;background:#fffaf3!important;color:#5a4636!important;cursor:pointer}
+.nd-chip.on{background:#ffe8d9!important;border-color:#d9552e!important;color:#a83816!important;font-weight:800}
 #plays > .ed-queued{display:none !important}
 #ed-queue{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:16px;padding:12px 14px;border:1px dashed #d9b48f;border-radius:14px;background:#fff6ec;font-size:14px}
 #ed-queue[hidden]{display:none}

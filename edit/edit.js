@@ -80,7 +80,33 @@
   };
   const FLOWS = [["", "照預設"], ["A", "A　純白去背（不留原教室）"], ["B", "B　保留透視，最後換背景"], ["AB", "A、B 各生一張"]];
   const PARTS = [["background", "背景"], ["people", "人物"], ["equipment", "教具"]];
+  const KEEP_REASONS = [
+    "舊圖原本就沒問題（體檢誤判）",
+    "新版器材形狀／細節反而不對",
+    "新版人物／動作／表情變差",
+    "新版背景／構圖變差",
+    "新版 Logo 反而畫壞",
+    "兩張差不多，留舊版即可",
+  ];
   const redoLabel = o => o && (o.parts?.length || o.flow) ? "⚙ " + [o.flow ? "流程" + o.flow : "", o.parts?.length ? "只重繪" + o.parts.map(k => PARTS.find(p => p[0] === k)?.[1]).join("、") : ""].filter(Boolean).join("・") : "";
+  function keepDialog(label, oldAuditNote, onSave) {
+    const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
+    wrap.innerHTML = `<div class="nd-box"><b>↩ 保留舊版${label ? `（${esc(label)}）` : ""}</b><p>記下保留舊版的原因，方便之後調整 AI 審核標準（可複選或填寫，未填也可直接保留）。</p>${oldAuditNote ? `<div class="nd-old"><small>原體檢／重繪理由</small><div>${esc(oldAuditNote)}</div></div>` : ""}<div class="nd-chips">${KEEP_REASONS.map(r => `<button type="button" class="nd-chip" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div><textarea rows="3" placeholder="補充說明（選填，例如：舊圖本來就符合規格，體檢誤判…）"></textarea><div class="nd-b"><button type="button" data-a="cancel">取消</button><button type="button" data-a="ok">確認保留舊版</button></div></div>`;
+    document.body.appendChild(wrap);
+    const ta = $("textarea", wrap), picked = new Set();
+    wrap.addEventListener("click", e => {
+      const chip = e.target.closest(".nd-chip");
+      if (chip) {
+        const r = chip.dataset.r;
+        if (picked.has(r)) { picked.delete(r); chip.classList.remove("on"); }
+        else { picked.add(r); chip.classList.add("on"); }
+        return;
+      }
+      const b = e.target.closest("button[data-a]"); if (!b) return;
+      wrap.remove();
+      if (b.dataset.a === "ok") onSave(ta.value.trim().slice(0, 1000), { reasons: [...picked] });
+    });
+  }
   function noteDialog(old, label, onSave, oldOpts = {}) {
     const wrap = document.createElement("div"); wrap.id = "ed-note-dlg";
     wrap.innerHTML = `<div class="nd-box"><b>📝 重生說明${label ? `（${esc(label)}）` : ""}</b><p>寫下這張圖哪裡不對、希望怎麼改。</p><textarea rows="4"></textarea><div class="nd-q"></div><div class="nd-o"><small>生圖流程</small><div>${FLOWS.map(([v, n]) => `<label><input type="radio" name="nd-flow" value="${v}" ${(oldOpts.flow || "") === v ? "checked" : ""}> ${n}</label>`).join("")}</div><small>只重繪哪裡（都不勾＝整張重做）</small><div>${PARTS.map(([v, n]) => `<label><input type="checkbox" value="${v}" ${(oldOpts.parts || []).includes(v) ? "checked" : ""}> ${n}</label>`).join("")}</div></div><div class="nd-b"><button type="button" data-a="clear">清除說明</button><button type="button" data-a="cancel">取消</button><button type="button" data-a="ok">儲存說明</button></div></div>`;
@@ -214,14 +240,18 @@
         await window.SmartFunCloud.decidePhoto(action, action === "restore" ? Store.data.photoPrev[newId]?.old : statusKey(src), newId, note, opts);
         try { sessionStorage.removeItem(UNDO_KEY); } catch { /* */ }   // 復原紀錄裡是換圖前的關卡，留著會把舊照片寫回去
         applyOverlay(); redraw();
-        Ui.toast({ adopt: "已換成新版（到「已完成」可以還原舊版）", keep: "已保留舊版", redo: "已退回重繪，線上維持舊版", restore: "已還原舊版" }[action]);
+        Ui.toast({ adopt: "已換成新版（到「已完成」可以還原舊版）", keep: (note || opts?.reasons?.length) ? "已保留舊版並登記原因" : "已保留舊版", redo: "已退回重繪，線上維持舊版", restore: "已還原舊版" }[action]);
       } catch (err) { alert(`${title || "這張照片"}\n沒有完成：${err.message || err}`); }
       deciding = false;
     }
     function ask(action, x) {
       const src = x.src, id = x.cand.new, title = candTitle(x);
       if (action === "redo") return noteDialog("", title, (v, o) => { if (v) Store.save(); decide("redo", src, id, title, v, o); });
-      if (confirm(action === "adopt" ? `採用新版？\n${title}\n網站上這張照片會換成新版。` : `保留舊版？\n${title}\n這張新版會從清單移除。`)) decide(action, src, id, title);
+      if (action === "keep") {
+        const oldNote = (Store.data.photoNotes || {})[statusKey(src)] || "";
+        return keepDialog(title, oldNote, (v, o) => decide("keep", src, id, title, v, o));
+      }
+      if (confirm(`採用新版？\n${title}\n網站上這張照片會換成新版。`)) decide(action, src, id, title);
     }
     const candOf = c => collect().cand.find(x => x.src === c.dataset.src && x.cand.new === c.dataset.new);
     // 放大：電腦三欄並排；手機一次一張，底部三段在同一個位置原地切換

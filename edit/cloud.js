@@ -299,6 +299,21 @@
             upd[`photoPrev/${newId}`] = { old: key, src: hit.src, aid: hit.aid, at: Date.now() };
           } else if (action === "keep") {
             upd[`photoStatus/${key}`] = "done";
+            const reasons = Array.isArray(opts?.reasons) ? opts.reasons.map(s => String(s || "").trim()).filter(Boolean) : [];
+            const cleanNote = String(note || "").trim().slice(0, 1000);
+            const oldNote = String(R.photoNotes?.[key] || "").trim().slice(0, 1000);
+            const logId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            upd[`photoKeepLog/${logId}`] = {
+              key,
+              newId,
+              aid: cand.aid || "",
+              eq: (cand.aid || "").split("-")[0] || "",
+              at: Date.now(),
+              ...(reasons.length ? { reasons } : {}),
+              ...(cleanNote ? { note: cleanNote } : {}),
+              ...(oldNote ? { oldNote } : {}),
+              ...(cand.qa?.summary ? { qaSummary: String(cand.qa.summary).slice(0, 500) } : {}),
+            };
           } else if (action === "redo") {
             upd[`photoStatus/${key}`] = "redo";
             if (note) upd[`photoNotes/${key}`] = note;
@@ -307,7 +322,9 @@
         }
         await this.api.update(this.api.ref(this.db, "smartfunTest"), upd);
         this.log(`照片決定 ${action} ${key} ${newId}`);
-        this.logHistory({ kind: action === "redo" ? "redo" : "photo", ...this.ownerOf(key), msg: `照片審核：${{ adopt: "採用新版", keep: "保留舊版", redo: "再重繪", restore: "還原舊版" }[action] || action}` });
+        const keepWhy = action === "keep" ? [...(Array.isArray(opts?.reasons) ? opts.reasons : []), String(note || "").trim()].filter(Boolean).join("；") : "";
+        const histMsg = `照片審核：${{ adopt: "採用新版", keep: "保留舊版", redo: "再重繪", restore: "還原舊版" }[action] || action}${keepWhy ? `（${keepWhy}）` : ""}`;
+        this.logHistory({ kind: action === "redo" ? "redo" : "photo", ...this.ownerOf(key), msg: histMsg.slice(0, 300) });
         await this.loadRemote(); this.applyRemote(); this.lastSync = new Date();
       } finally { this.busy = false; this.render(); }
     },
